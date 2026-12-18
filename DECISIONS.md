@@ -1,0 +1,56 @@
+# DECISIONS — Journal des arbitrages (CTO)
+
+Format : ID · date · décision · arguments · agents concernés · statut.
+Toute modification d'un contrat partagé (API, modèle de données, design tokens) passe par l'Architecte (05) puis une entrée ici.
+
+## Vague 1 — arbitrages du 18/12/2026
+
+**D-001 · Nom de travail : MUTATION.** Nom de store « MUTATION — Outfit DNA ». Plan B : KEEP1. GRAFT, ALLELE, MUTA, LINEAGE écartés ou risqués (conflits trouvés par recherche web, non juridique). Vérification INPI/EUIPO/USPTO obligatoire avant tout dépôt. — 03, 12 · ACCEPTÉ, à valider par luca.
+
+**D-002 · Règle MUTATION précisée.** Pièce principale = Hauts (t-shirt, maillot, hoodie, pull), Couches extérieures (veste, manteau), Bas (jean, baggy, cargo, jogging, short), Sneakers. Accessoires (casquette, bonnet, lunettes, sac, bijoux, accessoires) = secondaires, libres. Une tenue = 3 à 6 pièces principales (≥ 1 haut, ≥ 1 bas, ≥ 1 chaussure) + 0 à 4 secondaires. Une mutation conserve exactement 1 pièce principale du parent et n'en réutilise aucune autre. Validation côté serveur. 1 mutation par utilisateur et par parent. — 01, 02, 05, 09 · ACCEPTÉ.
+
+**D-003 · Modes au MVP : MUTATION + DAILY DROP.** Désaccord 01 (Daily Seed = tenue racine commune) vs 02 (Daily Drop = pièce imposée). Synthèse retenue : le Daily Drop publie chaque jour une tenue racine éditoriale dont la pièce imposée EST la pièce à conserver ; participer = muter cette racine. On garde la promesse du brief (une pièce imposée à tous, 24 h) et on obtient gratuitement un arbre commun par jour, ce qui traite le cold start. — 01, 02 · ACCEPTÉ.
+
+**D-004 · BATTLE = première fonctionnalité post-MVP (V1),** avec CHAOS comme type de point de départ d'une Battle. Vote anonyme en duels, agrégation Bradley-Terry, rating Glicko-2 saisonnier. BLIND FIT V1.1 ; BUDGET BATTLE, SQUAD, CITY WAR en V2 (prix non fiables, coût de dev, densité d'utilisateurs par ville insuffisante). — 01, 02 · ACCEPTÉ.
+
+**D-005 · Catalogue MVP sans visuels de marques.** Pièces génériques produites par nous (illustrations/rendus maison détourés) + uploads détourés des utilisateurs. Marques et modèles en texte uniquement. Catalogues sous licence/affiliation en V1. Avis d'un avocat PI avant lancement public. — 01, 03, 12 · ACCEPTÉ.
+
+**D-006 · Public et protection des mineurs.** Âge minimum 15 ans. Pas de messagerie privée au MVP. Commentaires libres remplacés au MVP par « Critique en 3 tags » (vocabulaire contrôlé) ; commentaires modérés en V1. Ville facultative, jamais affichée par défaut. Stylistes mineurs anonymisés par défaut dans les exports. — 01, 02, 12 · ACCEPTÉ.
+
+**D-007 · Gamification au MVP volontairement légère.** XP (barème 02, plafond 400 XP/jour), les 6 niveaux Rookie→Legend, 1 mission quotidienne, quelques badges, score d'Influence v0 à formule publique. Pas de classements ni de saisons au MVP. Aucun streak qui se remet à zéro : bonus de retour à la place. — 01, 02 · ACCEPTÉ.
+
+**D-008 · Formule d'Influence (02)** : Influence = 1000·D·[0,30 I + 0,25 M + 0,10 P + 0,20 C + 0,15 O], normalisation log, demi-vie 90 j, pénalité de réciprocité. Au MVP, la composante C (compétitions) est à 0 et ses poids sont redistribués au prorata. — 02, 10 · ACCEPTÉ.
+
+**D-009 · Viralité : export « SURVIVOR ».** Le partage de la lignée d'une pièce (« ton cargo a survécu 7 générations ») est le moteur de croissance. MVP : poster 9:16 statique + replay animé dans l'app. Vidéo 15 s en V1, sauf si l'Architecte trouve une voie peu coûteuse (rendu on-device) — à évaluer en vague 2. — 01, 05, 12 · ACCEPTÉ (révisable).
+
+**D-010 · North Star : créateurs mutés par semaine** (créateurs distincts dont une tenue a été mutée par un autre compte authentique, 7 jours glissants). Critère de succès MVP : ≥ 30 % des tenues publiées mutées sous 72 h. — 01, 12 · ACCEPTÉ.
+
+**D-011 · Monétisation : aucune au MVP.** MUTATION+ cible 3,99 €/mois ou 29,99 €/an en V1. Aucun avantage payant en compétition. Pas de publicité native (décision à revoir avant 500k MAU). Refus des collabs ultra fast-fashion. — 12 · ACCEPTÉ.
+
+**D-012 · Lancement : bêta fermée d'une communauté (500–1 500 utilisateurs, ~6 semaines) avant toute ouverture.** Le test manuel de chaînes de mutation sur Instagram/TikTok proposé par 12 implique de publier à l'extérieur : soumis à l'accord de luca. — 01, 12 · EN ATTENTE luca.
+
+**D-013 · Direction artistique : choix de luca** parmi A AFTERHOURS, B SPECIMEN, C TONER, via 3 prototypes interactifs construits sur le même post (G3, lignée MT-7K2Q, pièce héritée = cargo beige). — 03, 04 · EN ATTENTE luca.
+
+**D-014 · Mode silhouette/mannequin hors MVP.** Le flat lay éditorial suffit au MVP. Aucun faux essayage virtuel. — 01, 07 · ACCEPTÉ.
+
+## Vague 2 — arbitrages du 18/12/2026
+
+**D-015 · Participation au Daily Drop.** Désaccord 09 (seules les mutations directes de la racine comptent) vs 05/04 (tout descendant du jour). Retenu : compte comme participation toute tenue publiée dans les 24 h dans l'arbre du Drop du jour ET qui contient la pièce imposée. L'arbre peut ainsi s'approfondir (G1 garde la pièce imposée, G2 peut la garder à son tour). Lève la contradiction relevée par 04 avec la cible « profondeur médiane ≥ 6 ». — 04, 05, 09 · ACCEPTÉ.
+
+**D-016 · Versions.** Prisma épinglé en 7.10.x (le tag `latest` pointe sur une RC 8). Flutter 3.50 / Dart 3.14, Riverpod 3 avec codegen, GoRouter, Dio, Freezed 4, Drift (Isar abandonné, Hive écarté), Node 26 LTS, NestJS sur Fastify, PostgreSQL 18 + pgvector, Redis, BullMQ. Pas de WebSockets au MVP. Versions vérifiées sur les registres le 18/12/2026 par 05. — 05, 09 · ACCEPTÉ.
+
+**D-017 · Contract-first.** docs/api/openapi.yaml fait foi (lint Redocly 0 erreur). Validation des requêtes par Ajv compilé depuis le contrat, types TS générés. Erreurs RFC 9457 ; codes SQL MU0xx de la base traduits par l'API. — 05, 08, 09 · ACCEPTÉ.
+
+**D-018 · Intégrité des mutations garantie en base.** Adjacence + root_id + generation + path uuid[] calculés par trigger et immuables ; règle D-002 vérifiée par trigger différé au COMMIT ; cycle impossible par construction. Testé sur PostgreSQL 16 (cas valides et invalides). — 09 · ACCEPTÉ.
+
+**D-019 · Fashion DNA au MVP : zoom/pan inclus** (proposition 04, contre PRODUCT) car le Drop produira vite de grands arbres. Chargement par fenêtre (paramètre `k`), regroupement des branches au-delà de 3 enfants. — 01, 04, 05 · ACCEPTÉ.
+
+**D-020 · ADN stylistique en % au MVP** : calculé dès le MVP (10) et affiché sur le profil à partir de 3 créations. Le brief le demande et le coût est faible ; PRODUCT le plaçait en V1. — 01, 10 · ACCEPTÉ.
+
+**D-021 · Famille « Chaussures » (et non « Sneakers »)** comme pièce principale, pour accepter derbies, boots, sabots. Corrige D-002. — 02, 09 · ACCEPTÉ.
+
+**D-022 · Rail d'actions du feed ramené à 5** (like, enregistrer, partager, ADN, MUTATE). Suivre reste sur le pseudo, « Défier » arrive avec BATTLE en V1. Inscription différée au moment de publier (âge demandé avant). — 04 · ACCEPTÉ.
+
+**D-023 · Détourage** : on-device d'abord (ML Kit Subject Segmentation sur Android — bêta sans SLA —, Vision sur iOS), repli serveur rembg + BiRefNet (licence MIT) dans un conteneur isolé. BRIA RMBG-2.0 (licence non commerciale) interdit, avec test CI. — 05, 10 · ACCEPTÉ.
+
+**D-024 · Contrastes** : B utilise un texte #111111 sur l'orange #FF4F00 (5,73:1) ; C doit corriger le rose et le jaune en texte (UX §9). Corrections appliquées à la direction retenue uniquement. — 03, 04 · ACCEPTÉ.

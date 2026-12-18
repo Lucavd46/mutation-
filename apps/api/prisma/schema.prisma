@@ -1,0 +1,1434 @@
+// =============================================================================
+// MUTATION — schéma de données (PostgreSQL ≥ 16, Prisma ≥ 7)
+// Agent 09 · Database Engineer · vague 2 · 18/12/2026
+//
+// Doc de référence : docs/DATABASE.md
+// SQL complémentaire (CHECK, triggers, index partiels) :
+//   prisma/migrations-notes/integrity.sql → à COLLER à la fin de la 1re migration
+//   (prisma migrate dev --create-only, puis ajout manuel).
+//
+// Conventions
+// - Tables et colonnes en snake_case (@@map / @map), modèles en PascalCase.
+// - Clés primaires UUID v7 (générées par Prisma Client : ordre ≈ chronologique).
+// - Dates en timestamptz(3).
+// - L'URL de connexion est dans prisma.config.ts (Prisma ≥ 7), pas ici.
+// - Règles métier non exprimables en Prisma : voir integrity.sql (marqué [SQL]).
+//
+// Arbre de mutation (D-002, cf. DATABASE.md §3) :
+//   liste d'adjacence (outfits.parent_id) + root_id + generation + path uuid[]
+//   (chemin matérialisé racine→nœud inclus), calculés par trigger, immuables.
+//   Pas de table Mutation séparée : 1 tenue = au plus 1 parent, fixé à la création.
+// =============================================================================
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  // pgvector (RECOMMENDATION §1) : vecteurs de style 13 d. Vérifié avec pgvector 0.6.0.
+  extensions = [vector]
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  USER
+  OFFICIAL // compte éditorial badgé (@daily.drop, Grand Arbre…)
+  MODERATOR
+  ADMIN
+
+  @@map("user_role")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_DELETION // suppression demandée, purge à deletion_scheduled_for (≤ 30 j)
+
+  @@map("user_status")
+}
+
+enum AuthProvider {
+  EMAIL
+  APPLE
+  GOOGLE
+
+  @@map("auth_provider")
+}
+
+/// Famille de pièce (D-002). ACCESSORY = secondaire, jamais transmissible.
+enum GarmentFamily {
+  TOP // T-shirts, Maillots, Hoodies, Pulls
+  OUTERWEAR // Vestes, Manteaux
+  BOTTOM // Jeans, Baggys, Cargos, Joggings, Shorts
+  FOOTWEAR // Sneakers
+  ACCESSORY // Casquettes, Bonnets, Lunettes, Sacs, Bijoux, Accessoires
+
+  @@map("garment_family")
+}
+
+enum GarmentSource {
+  CATALOG // pièce générique maison (D-005) ou, en V1, catalogue sous licence
+  USER_UPLOAD // pièce détourée d'un dressing utilisateur
+
+  @@map("garment_source")
+}
+
+enum GarmentStatus {
+  ACTIVE
+  HIDDEN // retiré du catalogue / de la recherche, reste affiché dans les tenues existantes
+  VISUAL_WITHDRAWN // visuel retiré par son auteur → silhouette grise partout
+  MODERATED // retiré par la modération → silhouette « pièce retirée »
+
+  @@map("garment_status")
+}
+
+enum LicenseSource {
+  IN_HOUSE // produit par MUTATION (illustration / rendu maison)
+  USER_GRANT // licence CGU accordée par l'utilisateur auteur de la photo
+  PARTNER_FEED // flux sous licence / affiliation (V1)
+  PUBLIC_DOMAIN
+
+  @@map("license_source")
+}
+
+enum UploadKind {
+  GARMENT_CUTOUT
+  AVATAR
+  BANNER
+  OUTFIT_RENDER
+  LINEAGE_EXPORT
+  COLLECTION_COVER
+
+  @@map("upload_kind")
+}
+
+enum UploadStatus {
+  PENDING // URL présignée émise, fichier pas encore reçu
+  PROCESSING // détourage / redimensionnement / modération auto
+  READY
+  REJECTED
+
+  @@map("upload_status")
+}
+
+enum OutfitStatus {
+  PUBLISHED
+  HIDDEN // masqué par la modération en attente de décision
+  GHOST // nœud fantôme : auteur et contenu personnel effacés, squelette conservé
+
+  @@map("outfit_status")
+}
+
+enum GhostReason {
+  AUTHOR_DELETED_OUTFIT
+  ACCOUNT_DELETED
+  MODERATED
+
+  @@map("ghost_reason")
+}
+
+enum OutfitVisibility {
+  PUBLIC
+  FOLLOWERS // compte privé : abonnés acceptés uniquement
+
+  @@map("outfit_visibility")
+}
+
+enum MutationPolicy {
+  OPEN
+  FOLLOWERS_ONLY
+  CLOSED // mutation désactivée par le créateur (n'affecte pas les enfants existants)
+
+  @@map("mutation_policy")
+}
+
+enum OutfitOrigin {
+  ORGANIC
+  DAILY_DROP
+  BATTLE
+  EDITORIAL // racines éditoriales, seeds identifiées comme telles
+  ONBOARDING
+
+  @@map("outfit_origin")
+}
+
+enum FollowStatus {
+  ACCEPTED
+  PENDING // demande vers un compte privé
+
+  @@map("follow_status")
+}
+
+/// « Critique en 3 tags » (D-006) — vocabulaire contrôlé de 12 tags.
+/// Les 4 premiers viennent de GAME_DESIGN §8 n°5, les 8 autres sont PROVISOIRES (à valider 02).
+enum CritiqueTag {
+  SILHOUETTE
+  PALETTE
+  AUDACE
+  COHERENCE
+  PROPORTIONS
+  TEXTURES
+  LAYERING
+  ACCESSOIRES
+  ORIGINALITE
+  REFERENCE_CULTURE
+  PIECE_FORTE
+  MUTATION_LISIBLE
+
+  @@map("critique_tag")
+}
+
+enum CommentStatus {
+  VISIBLE
+  PENDING_REVIEW
+  REMOVED
+
+  @@map("comment_status")
+}
+
+enum CollectionVisibility {
+  PRIVATE
+  PUBLIC
+
+  @@map("collection_visibility")
+}
+
+enum ChallengeKind {
+  DAILY_DROP
+  GRAND_ARBRE // racine saisonnière (V1)
+  SPONSORED // challenge sponsorisé identifié (V2)
+
+  @@map("challenge_kind")
+}
+
+enum ChallengeStatus {
+  SCHEDULED
+  LIVE
+  CLOSED // fenêtre terminée, arbre figé pour la participation classée
+  CANCELLED
+
+  @@map("challenge_status")
+}
+
+enum BattleKind {
+  OPEN
+  DUEL // « défier le créateur » (V1.1)
+  DAILY_DROP_VOTE // vote en paires sur les participations d'un Daily Drop (V1)
+
+  @@map("battle_kind")
+}
+
+enum BattleSeedType {
+  OUTFIT // tenue parente commune
+  GARMENT // pièce imposée
+  CHAOS // 3 pièces tirées au sort (seed journalisée)
+
+  @@map("battle_seed_type")
+}
+
+enum BattleStatus {
+  DRAFT
+  SUBMISSION
+  VOTING
+  TALLYING // batch anti-fraude (≈ 1 h)
+  REVEALED
+  CANCELLED
+
+  @@map("battle_status")
+}
+
+enum VoteOutcome {
+  A
+  B
+  TIE
+  SKIP
+
+  @@map("vote_outcome")
+}
+
+enum NotificationType {
+  OUTFIT_MUTATED
+  LINEAGE_MILESTONE // paliers de descendants (10, 50, 100, 500)
+  PIECE_SURVIVAL // « ton baggy a atteint G7 »
+  NEW_FOLLOWER
+  FOLLOW_REQUEST
+  LIKES_GROUPED
+  CRITIQUE_RECEIVED
+  HERITAGE_THANKS // « Merci d'héritage »
+  DAILY_DROP_LIVE
+  MISSION_AVAILABLE
+  ACHIEVEMENT_UNLOCKED
+  LEVEL_UP
+  BATTLE_CHALLENGE
+  BATTLE_RESULT
+  COMMENT_RECEIVED
+  MODERATION_NOTICE
+  SYSTEM
+
+  @@map("notification_type")
+}
+
+enum ReportTargetType {
+  USER
+  OUTFIT
+  GARMENT
+  COMMENT
+  COLLECTION
+
+  @@map("report_target_type")
+}
+
+enum ReportReason {
+  NUDITY
+  HATE
+  HARASSMENT
+  SPAM
+  IMPERSONATION
+  IP_INFRINGEMENT // droit d'auteur / marque (procédure DSA / DMCA)
+  MINOR_SAFETY
+  SELF_HARM
+  OTHER
+
+  @@map("report_reason")
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  ACTIONED
+  DISMISSED
+
+  @@map("report_status")
+}
+
+enum MissionPeriod {
+  DAILY
+  WEEKLY
+
+  @@map("mission_period")
+}
+
+enum RankingBoard {
+  RATING // Glicko-2 conservateur R − 2·RD
+  INFLUENCE
+  DAILY_DROP
+
+  @@map("ranking_board")
+}
+
+enum DevicePlatform {
+  ANDROID
+  IOS
+
+  @@map("device_platform")
+}
+
+// -----------------------------------------------------------------------------
+// COMPTES, AUTH, PROFIL
+// -----------------------------------------------------------------------------
+
+/// Données d'authentification et légales. Tout ce qui est public est dans Profile.
+model User {
+  id                   String     @id @default(uuid(7)) @db.Uuid
+  /// Email normalisé en minuscules (CHECK en SQL). NULL si compte Apple/Google sans email.
+  email                String?    @unique
+  emailVerifiedAt      DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  /// Argon2id. NULL pour les comptes Apple/Google uniquement.
+  passwordHash         String?    @map("password_hash")
+  /// Âge ≥ 15 ans (D-006) vérifié côté API à l'inscription ; sert au statut mineur.
+  birthDate            DateTime   @map("birth_date") @db.Date
+  role                 UserRole   @default(USER)
+  status               UserStatus @default(ACTIVE)
+  /// Données de démonstration (seed) — exclues des stats produit et des classements.
+  isDemo               Boolean    @default(false) @map("is_demo")
+  termsVersion         String     @map("terms_version")
+  termsAcceptedAt      DateTime   @map("terms_accepted_at") @db.Timestamptz(3)
+  phoneVerifiedAt      DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
+  lastActiveAt         DateTime?  @map("last_active_at") @db.Timestamptz(3)
+  deletionRequestedAt  DateTime?  @map("deletion_requested_at") @db.Timestamptz(3)
+  deletionScheduledFor DateTime?  @map("deletion_scheduled_for") @db.Timestamptz(3)
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  profile            Profile?
+  identities         AuthIdentity[]
+  sessions           Session[]
+  devices            PushDevice[]
+  uploads            Upload[]
+  ownedGarments      Garment[]                @relation("GarmentOwner")
+  wardrobeItems      WardrobeItem[]
+  drafts             OutfitDraft[]
+  outfits            Outfit[]                 @relation("OutfitAuthor")
+  following          Follow[]                 @relation("Follower")
+  followers          Follow[]                 @relation("Followee")
+  likes              Like[]
+  saves              Save[]
+  critiques          Critique[]
+  comments           Comment[]
+  collections        Collection[]
+  blocksGiven        Block[]                  @relation("Blocker")
+  blocksReceived     Block[]                  @relation("Blocked")
+  reportsFiled       Report[]                 @relation("Reporter")
+  reportsHandled     Report[]                 @relation("ReportHandler")
+  notifications      Notification[]           @relation("NotificationRecipient")
+  notificationsActed Notification[]           @relation("NotificationActor")
+  notificationPrefs  NotificationPreference[]
+  challengeEntries   ChallengeEntry[]
+  battleEntries      BattleEntry[]
+  votes              Vote[]
+  battlesCreated     Battle[]                 @relation("BattleCreator")
+  battlesChallenged  Battle[]                 @relation("BattleOpponent")
+  achievements       UserAchievement[]
+  missions           UserMission[]
+  xpEvents           XpEvent[]
+  ratings            PlayerRating[]
+  rankings           Ranking[]
+  influenceSnapshots InfluenceSnapshot[]
+  taste              UserTaste?
+  heritageThanks     HeritageThanks[]
+
+  @@index([status, deletionScheduledFor])
+  @@index([isDemo])
+  @@map("users")
+}
+
+model AuthIdentity {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  userId         String       @map("user_id") @db.Uuid
+  provider       AuthProvider
+  /// `sub` Apple/Google ; email normalisé pour EMAIL.
+  providerUserId String       @map("provider_user_id")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerUserId])
+  @@index([userId])
+  @@map("auth_identities")
+}
+
+/// Refresh token à rotation (famille = une connexion d'appareil ; réutilisation d'un
+/// token déjà tourné ⇒ révocation de toute la famille).
+model Session {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  /// SHA-256 du refresh token (jamais le token en clair).
+  tokenHash    String    @unique @map("token_hash")
+  userAgent    String?   @map("user_agent")
+  /// Pays estimé à la connexion (pas d'IP stockée).
+  countryCode  String?   @map("country_code") @db.Char(2)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastUsedAt   DateTime? @map("last_used_at") @db.Timestamptz(3)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?   @unique @map("replaced_by_id") @db.Uuid
+
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy Session? @relation("SessionRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   Session? @relation("SessionRotation")
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model PushDevice {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  userId     String         @map("user_id") @db.Uuid
+  platform   DevicePlatform
+  pushToken  String         @unique @map("push_token")
+  locale     String?
+  timezone   String?
+  lastSeenAt DateTime       @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_devices")
+}
+
+/// Profil public = « magazine personnel ». 1:1 avec User, supprimé avec lui.
+model Profile {
+  userId             String  @id @map("user_id") @db.Uuid
+  /// Pseudo affiché sans « @ », stocké en minuscules ([a-z0-9._], 3–24) — CHECK en SQL.
+  handle             String  @unique
+  displayName        String? @map("display_name")
+  bio                String?
+  avatarUploadId     String? @map("avatar_upload_id") @db.Uuid
+  bannerUploadId     String? @map("banner_upload_id") @db.Uuid
+  /// Ville facultative, jamais affichée par défaut (D-006).
+  city               String?
+  cityVisible        Boolean @default(false) @map("city_visible")
+  /// Pays (ISO 3166-1 alpha-2) déclaré ou estimé — sert aux stats « pays traversés ».
+  countryCode        String? @map("country_code") @db.Char(2)
+  locale             String  @default("fr")
+  isPrivate          Boolean @default(false) @map("is_private")
+  hideLikeCounts     Boolean @default(false) @map("hide_like_counts")
+  calmMode           Boolean @default(false) @map("calm_mode")
+  influencePublic    Boolean @default(false) @map("influence_public")
+  /// Heures calmes en minutes depuis minuit (défaut 22 h – 8 h).
+  quietStartMin      Int     @default(1320) @map("quiet_start_min") @db.SmallInt
+  quietEndMin        Int     @default(480) @map("quiet_end_min") @db.SmallInt
+  pinnedTitle        String? @map("pinned_title")
+  signatureGarmentId String? @map("signature_garment_id") @db.Uuid
+
+  // --- progression (dénormalisé, source = xp_events / influence_snapshots) ---
+  xpTotal        Int      @default(0) @map("xp_total")
+  level          Int      @default(1) @db.SmallInt
+  influenceScore Int      @default(0) @map("influence_score") @db.SmallInt
+  creationDays   Int      @default(0) @map("creation_days") // jours de création cumulés, jamais remis à 0
+  returnBonusXp  Int      @default(0) @map("return_bonus_xp") // XP restant à doubler (bonus de retour)
+  // --- compteurs (dénormalisés, recalculables, cf. DATABASE.md §6) ---
+  followersCount Int      @default(0) @map("followers_count")
+  followingCount Int      @default(0) @map("following_count")
+  outfitsCount   Int      @default(0) @map("outfits_count")
+  mutationsCount Int      @default(0) @map("mutations_count") // tenues publiées ayant un parent
+  inspiredCount  Int      @default(0) @map("inspired_count") // comptes distincts ayant muté l'une de ses tenues
+  /// ADN stylistique calculé (ex. {"Y2K":45,"Archive":25,...}) — V1.
+  styleDna       Json?    @map("style_dna")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  avatar        Upload?           @relation("ProfileAvatar", fields: [avatarUploadId], references: [id], onDelete: SetNull)
+  banner        Upload?           @relation("ProfileBanner", fields: [bannerUploadId], references: [id], onDelete: SetNull)
+  signatureItem Garment?          @relation("SignatureGarment", fields: [signatureGarmentId], references: [id], onDelete: SetNull)
+  styleTags     ProfileStyleTag[]
+
+  @@map("profiles")
+}
+
+// -----------------------------------------------------------------------------
+// MÉDIAS
+// -----------------------------------------------------------------------------
+
+/// Fichier sur stockage S3-compatible. La base ne stocke que la clé et les métadonnées.
+model Upload {
+  id             String       @id @default(uuid(7)) @db.Uuid
+  /// NULL : fichier maison (catalogue) ou propriétaire supprimé.
+  ownerId        String?      @map("owner_id") @db.Uuid
+  kind           UploadKind
+  status         UploadStatus @default(PENDING)
+  storageKey     String       @unique @map("storage_key")
+  mimeType       String       @map("mime_type")
+  bytes          Int?
+  width          Int?
+  height         Int?
+  sha256         String?
+  /// Verdict de la modération automatique (fournisseur, scores) — jamais exposé.
+  moderation     Json?
+  rejectedReason String?      @map("rejected_reason")
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  readyAt        DateTime?    @map("ready_at") @db.Timestamptz(3)
+
+  owner            User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  garmentImages    Garment[]    @relation("GarmentImage")
+  outfitRenders    Outfit[]     @relation("OutfitRender")
+  avatars          Profile[]    @relation("ProfileAvatar")
+  banners          Profile[]    @relation("ProfileBanner")
+  collectionCovers Collection[]
+
+  @@index([ownerId, kind])
+  @@index([status, createdAt])
+  @@index([sha256])
+  @@map("uploads")
+}
+
+// -----------------------------------------------------------------------------
+// CATALOGUE
+// -----------------------------------------------------------------------------
+
+/// Les 18 catégories du brief, chacune rattachée à une famille (D-002).
+model Category {
+  id        Int           @id @default(autoincrement()) @db.SmallInt
+  slug      String        @unique // "tshirts", "maillots", … , "accessoires"
+  nameFr    String        @map("name_fr")
+  nameEn    String        @map("name_en")
+  family    GarmentFamily
+  sortOrder Int           @default(0) @map("sort_order") @db.SmallInt
+
+  garments Garment[]
+
+  @@index([family])
+  @@map("categories")
+}
+
+/// Marque en TEXTE uniquement (D-005) : aucun logo, aucun visuel.
+model Brand {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String
+  slug      String   @unique
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  garments Garment[]
+
+  @@map("brands")
+}
+
+/// Univers stylistiques (Streetwear, Y2K, Archive, Opium, Skate, Workwear, Gorpcore,
+/// Minimaliste, Techwear, Luxury streetwear, Old school, Football culture, Japanese streetwear).
+model StyleTag {
+  id        Int    @id @default(autoincrement()) @db.SmallInt
+  slug      String @unique
+  nameFr    String @map("name_fr")
+  nameEn    String @map("name_en")
+  sortOrder Int    @default(0) @map("sort_order") @db.SmallInt
+
+  garments GarmentStyleTag[]
+  outfits  OutfitStyleTag[]
+  profiles ProfileStyleTag[]
+
+  @@map("style_tags")
+}
+
+/// Une pièce = identité de transmission. Catalogue maison OU upload utilisateur :
+/// un seul identifiant (garment.id) sert à la règle « exactement 1 pièce commune ».
+model Garment {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  source         GarmentSource
+  /// Propriétaire d'un upload. NULL pour le catalogue ou après suppression du compte.
+  ownerId        String?       @map("owner_id") @db.Uuid
+  categoryId     Int           @map("category_id") @db.SmallInt
+  brandId        String?       @map("brand_id") @db.Uuid
+  /// Description de la pièce (« cargo beige ample »). Jamais de nom de modèle déposé dans le visuel.
+  name           String
+  /// Référence textuelle facultative (« type Jordan 4 ») — D-005.
+  modelRef       String?       @map("model_ref")
+  colorPrimary   String        @map("color_primary") // vocabulaire contrôlé côté API (black, beige…)
+  colors         String[]      @default([])
+  fit            String? // oversize, regular, slim, baggy…
+  seasonTag      String?       @map("season_tag")
+  priceRefCents  Int?          @map("price_ref_cents") // V2 Budget Battle : prix daté et sourcé
+  priceCurrency  String?       @map("price_currency") @db.Char(3)
+  priceRefAt     DateTime?     @map("price_ref_at") @db.Timestamptz(3)
+  imageUploadId  String?       @map("image_upload_id") @db.Uuid
+  /// Obligatoire pour toute image (story 4 : `licenseSource`) — CHECK en SQL.
+  licenseSource  LicenseSource @map("license_source")
+  licenseRef     String?       @map("license_ref")
+  status         GarmentStatus @default(ACTIVE)
+  isDemo         Boolean       @default(false) @map("is_demo")
+  // compteurs dénormalisés (recalculables)
+  usesCount      Int           @default(0) @map("uses_count") // nb de tenues publiées qui l'utilisent
+  inheritedCount Int           @default(0) @map("inherited_count") // nb de fois héritée
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner       User?             @relation("GarmentOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  category    Category          @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand       Brand?            @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  image       Upload?           @relation("GarmentImage", fields: [imageUploadId], references: [id], onDelete: SetNull)
+  styleTags   GarmentStyleTag[]
+  wardrobe    WardrobeItem[]
+  outfitItems OutfitItem[]
+  signatureOf Profile[]         @relation("SignatureGarment")
+
+  @@index([categoryId, status, colorPrimary])
+  @@index([source, ownerId])
+  @@index([brandId])
+  @@index([status, usesCount(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@index([colors], type: Gin, map: "garments_colors_gin") // recherche multi-couleurs
+  @@map("garments")
+}
+
+model GarmentStyleTag {
+  garmentId  String @map("garment_id") @db.Uuid
+  styleTagId Int    @map("style_tag_id") @db.SmallInt
+
+  garment  Garment  @relation(fields: [garmentId], references: [id], onDelete: Cascade)
+  styleTag StyleTag @relation(fields: [styleTagId], references: [id], onDelete: Cascade)
+
+  @@id([garmentId, styleTagId])
+  @@index([styleTagId])
+  @@map("garment_style_tags")
+}
+
+/// Dressing : pièces possédées / favorites d'un utilisateur (catalogue ou uploads).
+/// Pas de table Wardrobe : le dressing d'un utilisateur = ses WardrobeItem.
+model WardrobeItem {
+  userId    String   @map("user_id") @db.Uuid
+  garmentId String   @map("garment_id") @db.Uuid
+  owned     Boolean  @default(true) // false = favori catalogue (« je n'ai pas la pièce »)
+  note      String?
+  addedAt   DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  garment Garment @relation(fields: [garmentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, garmentId])
+  @@index([garmentId])
+  @@map("wardrobe_items")
+}
+
+model ProfileStyleTag {
+  userId     String @map("user_id") @db.Uuid
+  styleTagId Int    @map("style_tag_id") @db.SmallInt
+  /// Choix d'onboarding (3 univers) ; le pourcentage calculé est dans profiles.style_dna.
+  rank       Int    @default(0) @db.SmallInt
+
+  profile  Profile  @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  styleTag StyleTag @relation(fields: [styleTagId], references: [id], onDelete: Cascade)
+
+  @@id([userId, styleTagId])
+  @@map("profile_style_tags")
+}
+
+// -----------------------------------------------------------------------------
+// TENUES & ARBRE DE MUTATION
+// -----------------------------------------------------------------------------
+
+/// Brouillon synchronisé (le Fit Builder travaille en local ; ceci est la sauvegarde
+/// serveur). Une tenue n'entre dans `outfits` qu'à la publication : l'arbre ne
+/// contient jamais de brouillon et une tenue publiée est immuable.
+model OutfitDraft {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  parentOutfitId String?  @map("parent_outfit_id") @db.Uuid
+  /// État du canvas (pièces, transformations, pièce héritée choisie…) — format défini par l'API.
+  payload        Json
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent Outfit? @relation("DraftParent", fields: [parentOutfitId], references: [id], onDelete: SetNull)
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("outfit_drafts")
+}
+
+/// Nœud de l'arbre de mutation. parent_id NULL ⇒ racine (G0).
+/// root_id / generation / path sont CALCULÉS par le trigger outfits_tree_bi et
+/// IMMUABLES (outfits_immutable_bu) : les valeurs envoyées par l'application sont écrasées.
+model Outfit {
+  id               String           @id @default(uuid(7)) @db.Uuid
+  /// NULL ⇔ nœud fantôme (auteur effacé). CHECK en SQL.
+  authorId         String?          @map("author_id") @db.Uuid
+  parentId         String?          @map("parent_id") @db.Uuid
+  /// [trigger] = id pour une racine, parent.root_id sinon. Valeur par défaut = sentinelle écrasée.
+  rootId           String           @default(dbgenerated("'00000000-0000-0000-0000-000000000000'::uuid")) @map("root_id") @db.Uuid
+  /// [trigger] Gn affiché : 0 pour la racine, parent.generation + 1 sinon.
+  generation       Int              @default(0)
+  /// [trigger] Chemin matérialisé racine → ce nœud INCLUS : path[1] = root_id, path[generation+1] = id.
+  path             String[]         @default([]) @db.Uuid
+  /// [trigger] Génération EFFECTIVE (Influence, RECOMMENDATION §5.2) : parent.eff_generation
+  /// + 1 si l'auteur n'est l'auteur d'aucun des 3 ancêtres directs, + 0 sinon (auto-mutation,
+  /// ping-pong A→B→A). 0 pour une racine. Sert au P (profondeur) de D-008.
+  effGeneration    Int              @default(0) @map("eff_generation")
+  status           OutfitStatus     @default(PUBLISHED)
+  ghostReason      GhostReason?     @map("ghost_reason")
+  visibility       OutfitVisibility @default(PUBLIC)
+  mutationPolicy   MutationPolicy   @default(OPEN) @map("mutation_policy")
+  origin           OutfitOrigin     @default(ORGANIC)
+  /// [trigger] true si l'auteur a muté sa propre tenue (neutre en Influence).
+  isSelfMutation   Boolean          @default(false) @map("is_self_mutation")
+  caption          String?
+  renderUploadId   String?          @map("render_upload_id") @db.Uuid
+  /// Fond, cadrage, mode flat lay… (les positions des pièces sont dans outfit_items).
+  canvas           Json?
+  /// Pays de l'auteur au moment de la publication (stats « pays traversés »), figé.
+  countryCode      String?          @map("country_code") @db.Char(2)
+  /// Empreinte de l'ensemble des pièces (anti « supprimer puis republier » pour l'XP).
+  garmentSetHash   String           @map("garment_set_hash")
+  isDemo           Boolean          @default(false) @map("is_demo")
+  // --- compteurs dénormalisés (cf. DATABASE.md §6) ---
+  likesCount       Int              @default(0) @map("likes_count")
+  savesCount       Int              @default(0) @map("saves_count")
+  critiquesCount   Int              @default(0) @map("critiques_count")
+  commentsCount    Int              @default(0) @map("comments_count")
+  /// [trigger] mutations directes.
+  childrenCount    Int              @default(0) @map("children_count")
+  /// [worker] taille du sous-arbre hors nœud (fantômes compris).
+  descendantsCount Int              @default(0) @map("descendants_count")
+  lastMutatedAt    DateTime?        @map("last_mutated_at") @db.Timestamptz(3)
+  publishedAt      DateTime         @default(now()) @map("published_at") @db.Timestamptz(3)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(3)
+  /// Transaction de création : la composition n'est modifiable que dans cette transaction.
+  createdTxid      BigInt           @default(dbgenerated("txid_current()")) @map("created_txid")
+
+  author          User?            @relation("OutfitAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  parent          Outfit?          @relation("OutfitTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children        Outfit[]         @relation("OutfitTree")
+  root            Outfit           @relation("OutfitRoot", fields: [rootId], references: [id], onDelete: Restrict)
+  treeMembers     Outfit[]         @relation("OutfitRoot")
+  render          Upload?          @relation("OutfitRender", fields: [renderUploadId], references: [id], onDelete: SetNull)
+  lineage         Lineage?
+  items           OutfitItem[]
+  styleTags       OutfitStyleTag[]
+  likes           Like[]
+  saves           Save[]
+  critiques       Critique[]
+  comments        Comment[]
+  collectionItems CollectionItem[]
+  drafts          OutfitDraft[]    @relation("DraftParent")
+  challengeRoot   Challenge?       @relation("ChallengeRoot")
+  challengeEntry  ChallengeEntry?
+  battleEntries   BattleEntry[]
+  battleSeeds     Battle[]         @relation("BattleSeedOutfit")
+  notifications   Notification[]
+  heritageThanks  HeritageThanks[]
+  features        OutfitFeatures?
+
+  // NB : unicité (author_id, parent_id) = « 1 mutation par utilisateur et par parent »
+  //      → index unique PARTIEL en SQL (author_id IS NOT NULL AND parent_id IS NOT NULL).
+  @@index([parentId, publishedAt(sort: Desc)])
+  @@index([rootId, generation])
+  @@index([authorId, publishedAt(sort: Desc)])
+  @@index([publishedAt(sort: Desc)])
+  @@index([authorId, garmentSetHash])
+  // Pas d'index GIN sur path : le sous-arbre de X (génération g) se lit par
+  // root_id = X.root_id AND generation > g AND path[g+1] = X sur (root_id, generation),
+  // ~70× plus rapide que path @> ARRAY[X] au bench (DATABASE.md §5.2), sans coût d'écriture O(profondeur).
+  @@map("outfits")
+}
+
+/// Pièce posée dans une tenue. Composition figée à la publication.
+/// La pièce héritée pointe vers la pièce du parent (inherited_from_item_id).
+model OutfitItem {
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  outfitId            String        @map("outfit_id") @db.Uuid
+  garmentId           String        @map("garment_id") @db.Uuid
+  /// [trigger] copiée de categories.family à l'insertion (instantané).
+  family              GarmentFamily @default(ACCESSORY)
+  /// [trigger] family <> ACCESSORY.
+  isMain              Boolean       @default(false) @map("is_main")
+  /// Pièce du PARENT conservée. Au plus 1 par tenue, exactement 1 si la tenue a un parent.
+  inheritedFromItemId String?       @map("inherited_from_item_id") @db.Uuid
+  /// [trigger] pièce où ce vêtement est entré dans la lignée (soi-même si non hérité).
+  originItemId        String?       @map("origin_item_id") @db.Uuid
+  /// [trigger] générations consécutives de présence (1 = introduite ici ; cargo G2→G3 = 2).
+  survivalGenerations Int           @default(1) @map("survival_generations") @db.SmallInt
+  // transformations du canvas (flat lay), coordonnées normalisées 0..1
+  posX                Float         @default(0.5) @map("pos_x") @db.Real
+  posY                Float         @default(0.5) @map("pos_y") @db.Real
+  scale               Float         @default(1) @db.Real
+  rotationDeg         Float         @default(0) @map("rotation_deg") @db.Real
+  zIndex              Int           @default(0) @map("z_index") @db.SmallInt
+
+  outfit        Outfit       @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  garment       Garment      @relation(fields: [garmentId], references: [id], onDelete: Restrict)
+  inheritedFrom OutfitItem?  @relation("ItemInheritance", fields: [inheritedFromItemId], references: [id], onDelete: Restrict)
+  inheritedBy   OutfitItem[] @relation("ItemInheritance")
+  origin        OutfitItem?  @relation("ItemOrigin", fields: [originItemId], references: [id], onDelete: Restrict)
+  descendants   OutfitItem[] @relation("ItemOrigin")
+  imposedBy     Challenge[]  @relation("ChallengeImposedItem")
+
+  @@unique([outfitId, garmentId]) // une même pièce ne peut figurer 2× dans une tenue
+  @@index([garmentId])
+  @@index([inheritedFromItemId])
+  @@index([originItemId, survivalGenerations(sort: Desc)])
+  @@map("outfit_items")
+}
+
+model OutfitStyleTag {
+  outfitId   String  @map("outfit_id") @db.Uuid
+  styleTagId Int     @map("style_tag_id") @db.SmallInt
+  isPrimary  Boolean @default(false) @map("is_primary")
+
+  outfit   Outfit   @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  styleTag StyleTag @relation(fields: [styleTagId], references: [id], onDelete: Cascade)
+
+  @@id([outfitId, styleTagId])
+  @@index([styleTagId])
+  @@map("outfit_style_tags")
+}
+
+/// Un arbre (lignée) = une racine. Code public court (« MT-7K2Q ») et statistiques
+/// agrégées recalculées par un worker (cf. DATABASE.md §5 et §6).
+model Lineage {
+  rootOutfitId      String    @id @map("root_outfit_id") @db.Uuid
+  /// Format MT-XXXX (Crockford base32, 4 à 8 car.) — CHECK en SQL.
+  code              String    @unique
+  nodeCount         Int       @default(1) @map("node_count") // racine incluse, fantômes compris
+  maxGeneration     Int       @default(0) @map("max_generation")
+  stylistCount      Int       @default(1) @map("stylist_count")
+  countryCount      Int       @default(0) @map("country_count")
+  leafCount         Int       @default(1) @map("leaf_count") // « branches » affichées
+  /// Pièce la plus durable : item d'origine + nb de générations consécutives.
+  topSurvivorItemId String?   @map("top_survivor_item_id") @db.Uuid
+  topSurvivorGens   Int       @default(1) @map("top_survivor_gens") @db.SmallInt
+  mutations24h      Int       @default(0) @map("mutations_24h") // « arbres en éruption »
+  lastMutationAt    DateTime? @map("last_mutation_at") @db.Timestamptz(3)
+  statsComputedAt   DateTime? @map("stats_computed_at") @db.Timestamptz(3)
+  isDemo            Boolean   @default(false) @map("is_demo")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  root Outfit @relation(fields: [rootOutfitId], references: [id], onDelete: Cascade)
+
+  @@index([mutations24h(sort: Desc)])
+  @@index([nodeCount(sort: Desc)])
+  @@map("lineages")
+}
+
+/// « Merci d'héritage » : visible par le seul destinataire, sans compteur public.
+model HeritageThanks {
+  outfitId   String   @map("outfit_id") @db.Uuid // l'enfant remercié
+  fromUserId String   @map("from_user_id") @db.Uuid // l'auteur du parent
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  outfit Outfit @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  from   User   @relation(fields: [fromUserId], references: [id], onDelete: Cascade)
+
+  @@id([outfitId, fromUserId])
+  @@map("heritage_thanks")
+}
+
+// -----------------------------------------------------------------------------
+// SOCIAL
+// -----------------------------------------------------------------------------
+
+model Follow {
+  followerId String       @map("follower_id") @db.Uuid
+  followeeId String       @map("followee_id") @db.Uuid
+  status     FollowStatus @default(ACCEPTED)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  follower User @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followee User @relation("Followee", fields: [followeeId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followeeId])
+  @@index([followeeId, status, createdAt(sort: Desc)])
+  @@map("follows")
+}
+
+model Like {
+  userId    String   @map("user_id") @db.Uuid
+  outfitId  String   @map("outfit_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outfit Outfit @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+
+  @@id([userId, outfitId])
+  @@index([outfitId, createdAt(sort: Desc)])
+  @@map("likes")
+}
+
+/// Enregistrement (signet privé). Distinct des collections (moodboards nommés).
+model Save {
+  userId    String   @map("user_id") @db.Uuid
+  outfitId  String   @map("outfit_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  outfit Outfit @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+
+  @@id([userId, outfitId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([outfitId])
+  @@map("saves")
+}
+
+/// MVP : « Critique en 3 tags » (D-006) — 1 à 3 tags, une critique par auteur et par tenue.
+/// Le créateur ne voit qu'une synthèse anonyme.
+model Critique {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  outfitId  String        @map("outfit_id") @db.Uuid
+  authorId  String?       @map("author_id") @db.Uuid
+  tags      CritiqueTag[]
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  outfit Outfit @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([outfitId, authorId])
+  @@index([authorId])
+  @@map("critiques")
+}
+
+/// V1 : commentaires libres modérés (hors MVP, D-006). Un niveau de réponse.
+model Comment {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  outfitId  String        @map("outfit_id") @db.Uuid
+  authorId  String?       @map("author_id") @db.Uuid
+  parentId  String?       @map("parent_id") @db.Uuid
+  body      String
+  status    CommentStatus @default(VISIBLE)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  editedAt  DateTime?     @map("edited_at") @db.Timestamptz(3)
+  deletedAt DateTime?     @map("deleted_at") @db.Timestamptz(3)
+
+  outfit  Outfit    @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  author  User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  @@index([outfitId, createdAt(sort: Desc)])
+  @@index([authorId])
+  @@index([parentId])
+  @@map("comments")
+}
+
+model Collection {
+  id            String               @id @default(uuid(7)) @db.Uuid
+  ownerId       String               @map("owner_id") @db.Uuid
+  title         String
+  description   String?
+  visibility    CollectionVisibility @default(PRIVATE)
+  coverUploadId String?              @map("cover_upload_id") @db.Uuid
+  itemsCount    Int                  @default(0) @map("items_count")
+  savesCount    Int                  @default(0) @map("saves_count") // badge Archiviste (V1)
+  createdAt     DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  owner User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  cover Upload?          @relation(fields: [coverUploadId], references: [id], onDelete: SetNull)
+  items CollectionItem[]
+
+  @@index([ownerId, updatedAt(sort: Desc)])
+  @@map("collections")
+}
+
+model CollectionItem {
+  collectionId String   @map("collection_id") @db.Uuid
+  outfitId     String   @map("outfit_id") @db.Uuid
+  position     Int      @default(0)
+  addedAt      DateTime @default(now()) @map("added_at") @db.Timestamptz(3)
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  outfit     Outfit     @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, outfitId])
+  @@index([outfitId])
+  @@map("collection_items")
+}
+
+model Block {
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("blocks")
+}
+
+/// Signalement polymorphe : pas de FK vers la cible (le signalement doit survivre à
+/// sa suppression) ; `snapshot` fige ce qui a été signalé (preuve DSA).
+model Report {
+  id         String           @id @default(uuid(7)) @db.Uuid
+  reporterId String?          @map("reporter_id") @db.Uuid
+  targetType ReportTargetType @map("target_type")
+  targetId   String           @map("target_id") @db.Uuid
+  reason     ReportReason
+  details    String?
+  snapshot   Json?
+  status     ReportStatus     @default(OPEN)
+  handlerId  String?          @map("handler_id") @db.Uuid
+  resolution String?
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt DateTime?        @map("resolved_at") @db.Timestamptz(3)
+
+  reporter User? @relation("Reporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  handler  User? @relation("ReportHandler", fields: [handlerId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([reporterId])
+  @@map("reports")
+}
+
+// -----------------------------------------------------------------------------
+// NOTIFICATIONS
+// -----------------------------------------------------------------------------
+
+model Notification {
+  id          String           @id @default(uuid(7)) @db.Uuid
+  recipientId String           @map("recipient_id") @db.Uuid
+  type        NotificationType
+  actorId     String?          @map("actor_id") @db.Uuid
+  outfitId    String?          @map("outfit_id") @db.Uuid
+  /// Clé de regroupement (« 3 personnes ont muté ta tenue ») : type + cible + fenêtre.
+  groupKey    String?          @map("group_key")
+  groupCount  Int              @default(1) @map("group_count")
+  payload     Json?
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt      DateTime?        @map("read_at") @db.Timestamptz(3)
+  pushedAt    DateTime?        @map("pushed_at") @db.Timestamptz(3)
+
+  recipient User    @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor     User?   @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  outfit    Outfit? @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, createdAt(sort: Desc)])
+  @@index([recipientId, groupKey])
+  @@index([createdAt]) // purge > 90 j
+  @@map("notifications")
+}
+
+model NotificationPreference {
+  userId String           @map("user_id") @db.Uuid
+  type   NotificationType
+  push   Boolean          @default(true)
+  inApp  Boolean          @default(true) @map("in_app")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, type])
+  @@map("notification_preferences")
+}
+
+// -----------------------------------------------------------------------------
+// DAILY DROP (Challenge) — MVP
+// -----------------------------------------------------------------------------
+
+/// D-003 : chaque Daily Drop = une tenue racine éditoriale ; la pièce imposée EST la pièce
+/// à conserver ; participer = muter cette racine en gardant imposed_item_id.
+model Challenge {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  kind              ChallengeKind   @default(DAILY_DROP)
+  /// Marché (ex. "FR") : une heure de révélation par fuseau.
+  market            String          @db.VarChar(8)
+  timezone          String
+  dropDate          DateTime        @map("drop_date") @db.Date
+  title             String
+  rootOutfitId      String          @unique @map("root_outfit_id") @db.Uuid
+  /// Pièce imposée = un outfit_item de la racine (CHECK d'appartenance en SQL).
+  imposedItemId     String          @map("imposed_item_id") @db.Uuid
+  sponsorName       String?         @map("sponsor_name") // V2, toujours affiché
+  startsAt          DateTime        @map("starts_at") @db.Timestamptz(3)
+  endsAt            DateTime        @map("ends_at") @db.Timestamptz(3)
+  status            ChallengeStatus @default(SCHEDULED)
+  seasonId          String?         @map("season_id") @db.Uuid
+  participantsCount Int             @default(0) @map("participants_count")
+  isDemo            Boolean         @default(false) @map("is_demo")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  root        Outfit           @relation("ChallengeRoot", fields: [rootOutfitId], references: [id], onDelete: Restrict)
+  imposedItem OutfitItem       @relation("ChallengeImposedItem", fields: [imposedItemId], references: [id], onDelete: Restrict)
+  season      Season?          @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  entries     ChallengeEntry[]
+  battles     Battle[]
+
+  @@unique([kind, market, dropDate])
+  @@index([status, startsAt])
+  @@map("challenges")
+}
+
+/// Participation = une mutation directe de la racine (vérifiée par trigger SQL).
+model ChallengeEntry {
+  challengeId String   @map("challenge_id") @db.Uuid
+  outfitId    String   @unique @map("outfit_id") @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  /// Résultat V1 (percentile du vote en paires) ; NULL au MVP.
+  percentile  Float?   @db.Real
+
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  outfit    Outfit    @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([challengeId, userId]) // 1 participation par jour et par utilisateur
+  @@map("challenge_entries")
+}
+
+// -----------------------------------------------------------------------------
+// COMPÉTITION (V1) : Battle, Vote, Saisons, Classements
+// -----------------------------------------------------------------------------
+
+model Season {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  number          Int      @unique @db.SmallInt
+  name            String // « S1 — Patient Zéro »
+  theme           String?
+  startsAt        DateTime @map("starts_at") @db.Timestamptz(3)
+  endsAt          DateTime @map("ends_at") @db.Timestamptz(3) // 10 semaines
+  offseasonEndsAt DateTime @map("offseason_ends_at") @db.Timestamptz(3) // + 1 semaine
+  grandTreeRootId String?  @map("grand_tree_root_id") @db.Uuid
+  /// Constantes publiées (x_ref d'Influence, τ Glicko…) — recalibrées 1×/saison.
+  constants       Json?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  challenges Challenge[]
+  battles    Battle[]
+  ratings    PlayerRating[]
+  rankings   Ranking[]
+
+  @@index([startsAt])
+  @@map("seasons")
+}
+
+model Battle {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  kind             BattleKind
+  seedType         BattleSeedType @map("seed_type")
+  seedOutfitId     String?        @map("seed_outfit_id") @db.Uuid
+  /// Pièces de seed (GARMENT : 1 ; CHAOS : 3) + graine RNG journalisée.
+  seedGarmentIds   String[]       @default([]) @map("seed_garment_ids") @db.Uuid
+  chaosRngSeed     String?        @map("chaos_rng_seed")
+  challengeId      String?        @map("challenge_id") @db.Uuid // kind = DAILY_DROP_VOTE
+  seasonId         String?        @map("season_id") @db.Uuid
+  createdById      String?        @map("created_by_id") @db.Uuid
+  opponentId       String?        @map("opponent_id") @db.Uuid // DUEL
+  status           BattleStatus   @default(DRAFT)
+  submissionEndsAt DateTime       @map("submission_ends_at") @db.Timestamptz(3)
+  votingEndsAt     DateTime       @map("voting_ends_at") @db.Timestamptz(3)
+  revealedAt       DateTime?      @map("revealed_at") @db.Timestamptz(3)
+  entriesCount     Int            @default(0) @map("entries_count")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  seedOutfit Outfit?       @relation("BattleSeedOutfit", fields: [seedOutfitId], references: [id], onDelete: SetNull)
+  challenge  Challenge?    @relation(fields: [challengeId], references: [id], onDelete: SetNull)
+  season     Season?       @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  createdBy  User?         @relation("BattleCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  opponent   User?         @relation("BattleOpponent", fields: [opponentId], references: [id], onDelete: SetNull)
+  entries    BattleEntry[]
+  votes      Vote[]
+
+  @@index([status, votingEndsAt])
+  @@index([seasonId])
+  @@map("battles")
+}
+
+model BattleEntry {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  battleId       String    @map("battle_id") @db.Uuid
+  outfitId       String    @map("outfit_id") @db.Uuid
+  userId         String?   @map("user_id") @db.Uuid
+  /// Force Bradley-Terry à la clôture, duels pondérés, rang et percentile.
+  btStrength     Float?    @map("bt_strength")
+  weightedDuels  Float     @default(0) @map("weighted_duels")
+  rank           Int?
+  percentile     Float?    @db.Real
+  disqualifiedAt DateTime? @map("disqualified_at") @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  battle   Battle @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  outfit   Outfit @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+  user     User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  votesAsA Vote[] @relation("VoteEntryA")
+  votesAsB Vote[] @relation("VoteEntryB")
+
+  @@unique([battleId, outfitId])
+  @@unique([battleId, userId])
+  @@index([battleId, btStrength(sort: Desc)])
+  @@map("battle_entries")
+}
+
+/// Vote en paires, anonyme. Poids w = T·Q·Rel calculé à l'écriture puis révisable par
+/// le batch anti-fraude (weight_final).
+model Vote {
+  id          String      @id @default(uuid(7)) @db.Uuid
+  battleId    String      @map("battle_id") @db.Uuid
+  voterId     String?     @map("voter_id") @db.Uuid
+  entryAId    String      @map("entry_a_id") @db.Uuid
+  entryBId    String      @map("entry_b_id") @db.Uuid
+  outcome     VoteOutcome
+  /// Paire de contrôle (1/20, reproposée inversée) — mesure la cohérence Q.
+  isControl   Boolean     @default(false) @map("is_control")
+  decisionMs  Int?        @map("decision_ms")
+  weight      Float       @default(1) @db.Real
+  weightFinal Float?      @map("weight_final") @db.Real
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  battle Battle      @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  voter  User?       @relation(fields: [voterId], references: [id], onDelete: SetNull)
+  entryA BattleEntry @relation("VoteEntryA", fields: [entryAId], references: [id], onDelete: Cascade)
+  entryB BattleEntry @relation("VoteEntryB", fields: [entryBId], references: [id], onDelete: Cascade)
+
+  @@unique([voterId, entryAId, entryBId, isControl])
+  @@index([battleId, createdAt])
+  @@index([entryAId])
+  @@index([entryBId])
+  @@map("votes")
+}
+
+/// État Glicko-2 par joueur et par saison.
+model PlayerRating {
+  seasonId   String   @map("season_id") @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  rating     Float    @default(1500)
+  rd         Float    @default(350)
+  volatility Float    @default(0.06)
+  contests   Int      @default(0)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  season Season @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([seasonId, userId])
+  @@map("player_ratings")
+}
+
+/// Instantané figé d'un classement (fin de période). Le classement vivant est un
+/// sorted set Redis (cf. DATABASE.md §10).
+model Ranking {
+  id          String       @id @default(uuid(7)) @db.Uuid
+  board       RankingBoard
+  seasonId    String?      @map("season_id") @db.Uuid
+  periodStart DateTime     @map("period_start") @db.Date
+  userId      String       @map("user_id") @db.Uuid
+  rank        Int
+  score       Float
+  division    String?
+  computedAt  DateTime     @default(now()) @map("computed_at") @db.Timestamptz(3)
+
+  season Season? @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([board, periodStart, userId])
+  @@index([board, periodStart, rank])
+  @@map("rankings")
+}
+
+// -----------------------------------------------------------------------------
+// PROGRESSION : XP, missions, succès, Influence
+// -----------------------------------------------------------------------------
+
+/// Grand livre d'XP (append-only). Idempotence par (user_id, action, ref_id).
+model XpEvent {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  action    String // PUBLISH_G0, PUBLISH_MUTATION, GOT_MUTATED, DAILY_DROP, VOTE, MISSION…
+  refId     String?  @map("ref_id") @db.Uuid
+  amount    Int      @db.SmallInt // après plafond et bonus de retour (peut être 0)
+  rawAmount Int      @map("raw_amount") @db.SmallInt
+  day       DateTime @db.Date // jour local de l'utilisateur, pour les plafonds journaliers
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, action, refId])
+  @@index([userId, day])
+  @@map("xp_events")
+}
+
+model MissionDefinition {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  code      String        @unique
+  period    MissionPeriod
+  titleFr   String        @map("title_fr")
+  titleEn   String        @map("title_en")
+  xpReward  Int           @map("xp_reward") @db.SmallInt
+  /// Critère machine (ex. {"event":"PUBLISH_MUTATION","inheritedFamily":"FOOTWEAR","count":1}).
+  criteria  Json
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  assignments UserMission[]
+
+  @@map("mission_definitions")
+}
+
+/// Mission attribuée. « En banque » : reste valable jusqu'à expires_at (3 jours).
+model UserMission {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  missionId   String    @map("mission_id") @db.Uuid
+  assignedFor DateTime  @map("assigned_for") @db.Date
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(3)
+  progress    Int       @default(0)
+  target      Int       @default(1)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  rerolled    Boolean   @default(false)
+
+  user    User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mission MissionDefinition @relation(fields: [missionId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, missionId, assignedFor])
+  @@index([userId, expiresAt])
+  @@map("user_missions")
+}
+
+model Achievement {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  code          String   @unique // PATIENT_ZERO, FOSSILE, PASSEPORT…
+  nameFr        String   @map("name_fr")
+  nameEn        String   @map("name_en")
+  descriptionFr String   @map("description_fr")
+  descriptionEn String   @map("description_en")
+  criteria      Json
+  isSeasonal    Boolean  @default(false) @map("is_seasonal")
+  sortOrder     Int      @default(0) @map("sort_order") @db.SmallInt
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  holders UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  userId        String   @map("user_id") @db.Uuid
+  achievementId String   @map("achievement_id") @db.Uuid
+  unlockedAt    DateTime @default(now()) @map("unlocked_at") @db.Timestamptz(3)
+  /// Contexte (ex. tenue ou lignée qui a déclenché le badge).
+  context       Json?
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Restrict)
+
+  @@id([userId, achievementId])
+  @@index([achievementId])
+  @@map("user_achievements")
+}
+
+/// Calcul d'Influence (D-008), conservé pour la transparence (« comment est calculée
+/// mon influence ») et l'audit. Au MVP, C = 0 et poids redistribués.
+model InfluenceSnapshot {
+  id             String   @id @default(uuid(7)) @db.Uuid
+  userId         String   @map("user_id") @db.Uuid
+  computedAt     DateTime @default(now()) @map("computed_at") @db.Timestamptz(3)
+  formulaVersion String   @map("formula_version")
+  score          Int      @db.SmallInt
+  inspired       Float // I brut
+  mutations      Float // M brut
+  depth          Float // P brut
+  competition    Float // C brut
+  originality    Float // O ∈ [0,1]
+  diversity      Float // D
+  components     Json? // N(x) et poids effectifs
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, computedAt(sort: Desc)])
+  @@map("influence_snapshots")
+}
+
+// -----------------------------------------------------------------------------
+// RECOMMANDATION (demande de l'agent 10, RECOMMENDATION §2-§4) — pgvector
+// -----------------------------------------------------------------------------
+// Ordre fixe des 13 dimensions (cf. RECOMMENDATION §2.1) : Streetwear, Y2K, Archive,
+// Opium, Skate, Workwear, Gorpcore, Minimaliste, Techwear, Luxury streetwear,
+// Old school, Football culture, Japanese streetwear. Vecteurs ≥ 0, somme = 1.
+// Index HNSW cosinus : integrity.sql §10 (non exprimable en Prisma).
+
+/// Caractéristiques calculées d'une tenue à la publication (synchrone, < 5 ms).
+model OutfitFeatures {
+  outfitId  String                    @id @map("outfit_id") @db.Uuid
+  style     Unsupported("vector(13)")
+  /// Index (0..12) de l'univers dominant.
+  dominant  Int                       @db.SmallInt
+  /// Palette Lab / harmonies (format défini par 10).
+  palette   Json?
+  updatedAt DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  outfit Outfit @relation(fields: [outfitId], references: [id], onDelete: Cascade)
+
+  @@index([dominant])
+  @@map("outfit_features")
+}
+
+/// Goût d'un utilisateur (vecteur 13 d. décroissant) — donnée personnelle, purgée avec le compte.
+model UserTaste {
+  userId    String                    @id @map("user_id") @db.Uuid
+  vec       Unsupported("vector(13)")
+  /// Masse accumulée (nombre d'événements pondérés).
+  mass      Float                     @default(0) @db.Real
+  updatedAt DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_taste")
+}

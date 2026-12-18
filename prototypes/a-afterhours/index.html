@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>MUTATION — Direction A · Afterhours</title>
+<meta name="claude:search" content="Prototype interactif de l'écran d'accueil de MUTATION, réseau social de tenues streetwear où chaque post se mute en gardant une pièce. Direction artistique A « Afterhours » : sombre, photo au flash direct, accent vert électrique. Feed vertical, flux MUTATE, lignée des générations, Fit Builder, Daily Drop et profil, avec des données de démonstration.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ——— DIRECTION A — AFTERHOURS · tokens (docs/BRANDING.md §4.A) ——— */
+:root{
+  --bg:#080808; --s1:#121212; --s2:#202020; --line:#2C2C2A;
+  --tx:#F5F5F0; --tx2:#8E8E87; --dim:#4A4A46;
+  --acc:#C3FF00; --acc2:#FF3D2E; --warn:#FFB020;
+  --out:cubic-bezier(.2,.8,.2,1); --in:cubic-bezier(.4,0,1,1);
+  --micro:120ms; --std:240ms; --scr:360ms;
+  --fd:'Anton', Impact, 'Arial Narrow', sans-serif;
+  --fs:'Instrument Serif', Georgia, serif;
+  --fu:'Inter Tight', system-ui, sans-serif;
+  --fm:'JetBrains Mono', ui-monospace, monospace;
+  --sb:32px;          /* barre d'état simulée */
+  --nav:70px;         /* 56 + zone de sécurité */
+  --k:1;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:#121211;color:var(--tx);font:400 15px/1.4 var(--fu);-webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input{font:inherit;color:inherit;border-radius:0}
+:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg{display:block}
+
+/* ---------- échelle typographique ---------- */
+.disp{font:400 88px/.86 var(--fd);letter-spacing:-.01em;text-transform:uppercase}
+.h1{font:400 56px/.9 var(--fd);letter-spacing:-.005em;text-transform:uppercase}
+.h2{font:400 32px/.95 var(--fd);text-transform:uppercase}
+.h3{font:600 20px/1.15 var(--fu)}
+.ed{font:italic 400 22px/1.1 var(--fs)}
+.small{font:500 13px/1.3 var(--fu)}
+.lab{font:500 11px/1.2 var(--fm);letter-spacing:.06em;text-transform:uppercase}
+.stat{font:700 24px/1 var(--fm)}
+.mute{color:var(--tx2)}
+.accent{color:var(--acc)}
+
+/* ---------- boutons (angles vifs) ---------- */
+.btn{min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:10px;font:700 13px/1 var(--fu);letter-spacing:.04em;text-transform:uppercase;transition:transform var(--micro) var(--out),background var(--micro)}
+.btn:active{transform:translateY(1px)}
+.btn-p{background:var(--tx);color:var(--bg)}
+.btn-p:hover{background:#fff}
+.btn-s{box-shadow:inset 0 0 0 1px var(--tx);color:var(--tx)}
+.btn-s:hover{background:rgba(245,245,240,.06)}
+.btn-s[aria-pressed="true"]{background:var(--tx);color:var(--bg)}
+.btn-t{min-height:44px;font:600 13px/1 var(--fu);letter-spacing:.04em;text-transform:uppercase;text-decoration:underline 1px;text-underline-offset:5px}
+.btn[aria-disabled="true"]{background:var(--s2);color:var(--tx2);box-shadow:none;cursor:not-allowed}
+.btn.full{width:100%}
+
+/* ——— SCÈNE DE PRÉSENTATION (desktop) / plein écran (mobile) ——— */
+.stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:64px;padding:20px}
+.legend{width:270px;flex:none;align-self:center}
+.legend .glyph{width:26px;height:33px;margin-bottom:28px}
+.legend .k{margin:26px 0 10px;color:var(--tx2)}
+.legend h2{font:400 56px/.9 var(--fd);text-transform:uppercase;margin:8px 0 14px}
+.legend .ed{color:var(--tx);font-size:20px}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1px solid var(--line)}
+.sw div{padding:8px 0 10px;border-bottom:1px solid var(--line)}
+.sw span{display:block;width:100%;height:30px;box-shadow:inset 0 0 0 1px var(--line)}
+.sw i{display:block;font:500 9.5px/1 var(--fm);font-style:normal;color:var(--tx2);margin-top:6px;letter-spacing:.02em}
+.typos{list-style:none;border-top:1px solid var(--line)}
+.typos li{display:flex;justify-content:space-between;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line)}
+.typos em{font:500 10px/1 var(--fm);font-style:normal;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em}
+.legend .hint{margin-top:22px;color:var(--tx2);line-height:1.6}
+.legend .demo{margin-top:12px;color:var(--tx2);opacity:.8}
+
+.device{position:relative;width:calc(432px * var(--k));height:calc(935px * var(--k));flex:none}
+.phone{position:absolute;left:0;top:0;width:432px;height:935px;transform:scale(var(--k));transform-origin:0 0;background:#000;border-radius:50px;padding:10px;box-shadow:0 0 0 1px #2C2C2A, inset 0 0 0 1px #1a1a19}
+.screen{position:relative;width:412px;height:915px;border-radius:40px;overflow:hidden;background:var(--bg);isolation:isolate}
+.status{position:absolute;top:0;left:0;right:0;height:var(--sb);z-index:20;display:flex;align-items:center;justify-content:space-between;padding:0 26px 0 30px;font:600 13px/1 var(--fu);color:#fff;pointer-events:none}
+.status .cam{position:absolute;left:50%;top:10px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#000;box-shadow:0 0 0 1px #1c1c1c}
+.status .ic{display:flex;gap:6px;align-items:center}
+.demo-m{display:none}
+
+@media (max-width:860px){ .legend{display:none} }
+@media (max-width:499px){
+  :root{--sb:8px;--nav:60px}
+  .stage{display:block;padding:0}
+  .device{width:100vw;height:100vh;height:100dvh}
+  .phone{position:static;transform:none;width:100%;height:100%;padding:0;border-radius:0;box-shadow:none}
+  .screen{width:100%;height:100%;border-radius:0}
+  .status{display:none}
+  .demo-m{display:block}
+}
+
+/* ——— FEED ——— */
+.view{position:absolute;top:0;left:0;right:0;bottom:var(--nav);display:none;overflow:hidden}
+.view.on{display:block}
+.view.scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.view.scroll::-webkit-scrollbar{display:none}
+.feed{position:absolute;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+.feed::-webkit-scrollbar{display:none}
+.feed:focus-visible{outline-offset:-4px}
+.post{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:var(--bg)}
+
+/* « photo » : sol au flash + pièces SVG + vignettage + grain */
+.scene{position:absolute;inset:0;background-color:#2a2a28;background-image:var(--asph);background-size:220px 220px}
+.scene.concrete{background-color:#3a3936;background-image:var(--conc);background-size:300px 300px}
+.scene > svg{position:absolute;inset:0;width:100%;height:100%}
+.hot{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 42% at 50% 42%,rgba(255,252,240,.13),rgba(255,252,240,0) 70%)}
+.vig{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 78% 62% at 50% 44%,rgba(8,8,8,0) 30%,rgba(8,8,8,.62) 72%,rgba(8,8,8,.97) 100%)}
+.grain{position:absolute;inset:0;pointer-events:none;background-image:var(--grain);background-size:256px 256px;mix-blend-mode:overlay;opacity:.5}
+.veil{position:absolute;left:0;right:0;bottom:0;height:40%;pointer-events:none;background:linear-gradient(to top,rgba(8,8,8,.72),rgba(8,8,8,0))}
+.topshade{position:absolute;left:0;right:0;top:0;height:150px;pointer-events:none;z-index:4;background:linear-gradient(to bottom,rgba(8,8,8,.7),rgba(8,8,8,0))}
+
+/* en-tête flottant */
+.fhead{position:absolute;top:var(--sb);left:0;right:0;height:44px;z-index:6;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 16px}
+.ftabs{display:flex;gap:18px}
+.ftab{position:relative;min-height:44px;font:600 15px/1 var(--fu);color:var(--tx2);letter-spacing:.01em}
+.ftab[aria-selected="true"]{color:var(--tx)}
+.ftab[aria-selected="true"]::after{content:"";position:absolute;left:0;right:0;bottom:8px;height:2px;background:var(--acc)}
+.ib{width:44px;height:44px;display:grid;place-items:center}
+.ib svg{width:24px;height:24px}
+.dropban{position:absolute;top:calc(var(--sb) + 44px);left:16px;z-index:6;min-height:24px;display:flex;align-items:center;gap:0;color:var(--acc);font:500 11px/1.2 var(--fm);letter-spacing:.06em;text-transform:uppercase;font-variant-numeric:tabular-nums}
+.dropban::before{content:"";position:absolute;inset:-10px -8px}
+
+/* étiquette de génération */
+.gen{position:absolute;left:16px;top:calc(var(--sb) + 44px + 64px);z-index:3;pointer-events:none}
+.gen .g{font:400 56px/.9 var(--fd);letter-spacing:-.005em;display:inline-flex;align-items:flex-start}
+.gen .g.root b{font-weight:400;box-shadow:inset 0 0 0 2px var(--tx);padding:0 6px;margin-left:3px;line-height:.92}
+.gen .g.dropg{color:var(--tx)}
+.gen .meta{margin-top:8px;font:500 11px/1.2 var(--fm);letter-spacing:.06em;color:var(--tx)}
+.gen .meta span{color:rgba(245,245,240,.72)}
+.gen,.info,.dropban,.fhead{text-shadow:0 1px 2px rgba(8,8,8,.6)}
+
+/* bloc info bas gauche (colonnes 1-3) */
+.info{position:absolute;left:16px;bottom:46px;width:calc((100% - 56px) * .75 + 16px);z-index:3}
+.who{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.ava{width:28px;height:28px;flex:none;display:grid;place-items:center;background:var(--s2);font:400 15px/1 var(--fd);color:var(--tx)}
+.who .id{min-width:0}
+.who .nm{font:600 15px/1.1 var(--fu);display:flex;align-items:center;gap:6px}
+.who .st{font:500 11px/1.2 var(--fm);letter-spacing:.06em;color:var(--tx2);text-transform:uppercase;margin-top:2px;white-space:nowrap}
+.off{font:700 9px/1 var(--fm);letter-spacing:.08em;padding:3px 4px;box-shadow:inset 0 0 0 1px var(--tx);color:var(--tx)}
+.follow{position:relative;margin-left:auto;height:30px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--tx);font:700 11px/1 var(--fu);letter-spacing:.06em;text-transform:uppercase;flex:none}
+.follow::before{content:"";position:absolute;inset:-7px -4px}
+.follow[aria-pressed="true"]{background:var(--tx);color:var(--bg)}
+.cap{font:italic 400 22px/1.1 var(--fs);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:12px;text-wrap:pretty}
+.pcs{list-style:none}
+.pcs li{display:flex;align-items:center;gap:8px;font:500 13px/1.3 var(--fu);min-height:21px}
+.pcs li .sq{width:8px;height:8px;flex:none;box-shadow:inset 0 0 0 1px var(--tx2)}
+.pcs li.inh .sq{background:var(--acc);box-shadow:none}
+.pcs li.sec{color:var(--tx2)}
+.pcs li.sec .sq{box-shadow:none;border-top:1px solid var(--tx2);height:1px;margin-top:0}
+.stamp{display:inline-block;font:700 10px/1 var(--fm);letter-spacing:.06em;background:var(--acc);color:var(--bg);padding:4px;white-space:nowrap}
+.first{margin-top:10px}
+
+/* rail d'actions (colonne 4) */
+.rail{position:absolute;right:16px;bottom:34px;width:64px;z-index:4;display:flex;flex-direction:column;align-items:center;gap:12px}
+.rb{width:64px;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx);filter:drop-shadow(0 1px 0 rgba(0,0,0,.55))}
+.rb svg{width:28px;height:28px}
+.rb .n{font:500 11px/1 var(--fm);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.rb .ico-on{display:none}
+.rb[aria-pressed="true"] .ico-on{display:block}
+.rb[aria-pressed="true"] .ico-off{display:none}
+.rb.bump svg{animation:bump var(--micro) var(--out)}
+@keyframes bump{50%{transform:scale(1.18)}}
+
+/* bouton MUTATE */
+.mutate{width:64px;display:flex;flex-direction:column;align-items:center;margin-top:6px;padding:0}
+.mutate .sqr{position:relative;width:64px;height:64px;background:var(--acc);transition:transform var(--micro) var(--out)}
+.mutate .leg{position:absolute;left:28px;top:48px;width:8px;height:22px;background:var(--bg);transition:height var(--micro) var(--out)}
+.mutate .leg::after{content:"";position:absolute;left:0;right:0;top:16px;height:6px;background:var(--acc)}
+.mutate .lb{margin-top:12px;font:700 10px/1 var(--fm);letter-spacing:.08em}
+.mutate .n{margin-top:3px;font:500 11px/1 var(--fm);color:var(--tx2)}
+.mutate.press .sqr{transform:translateY(2px)}
+.mutate.press .leg{height:28px}
+.mutate.press .leg::after{height:12px}
+.mutate:focus-visible{outline:none}
+.mutate:focus-visible .sqr{outline:2px solid var(--tx);outline-offset:3px}
+
+/* mini-lignée (frise) */
+.frise{position:absolute;left:0;right:0;bottom:0;height:34px;z-index:3;display:flex;align-items:center;gap:12px;padding:0 16px}
+.frise .tr{display:flex;align-items:center;flex:1;max-width:180px;height:12px}
+.frise .t{width:3px;height:12px;background:var(--dim);flex:none}
+.frise .t.cur{background:var(--acc)}
+.frise .t.next{background:none;box-shadow:inset 0 0 0 1px var(--dim)}
+.frise .cut{flex:1;height:1px;margin:0 2px;background:var(--dim)}
+.frise .lab{color:var(--tx2);font-size:10px}
+.frise::before{content:"";position:absolute;inset:-6px 0 0}
+
+/* flash d'arrêt et découpe MUTATE */
+.flash{position:absolute;inset:0;z-index:28;background:#fff;opacity:0;pointer-events:none}
+.flash.go{opacity:.08}
+.flash.big{opacity:.9}
+.split{position:absolute;left:0;right:0;top:0;bottom:var(--nav);z-index:29;display:none;overflow:hidden;background:var(--bg)}
+.split.on{display:block}
+.band{position:absolute;inset:0;will-change:transform,clip-path}
+.band .scene{position:absolute}
+.b1{clip-path:inset(0 66.66% 0 0)}
+.b2{clip-path:inset(0 33.33% 0 33.33%)}
+.b3{clip-path:inset(0 0 0 66.66%)}
+.split.run .b1{transform:translateX(-100%);transition:transform 280ms var(--in)}
+.split.run .b3{transform:translateX(100%);transition:transform 280ms var(--in)}
+.split.run .b2{clip-path:inset(0 0 0 0);transform:scale(1.04);transition:clip-path var(--scr) var(--out),transform var(--scr) var(--out)}
+
+/* vide (SUIVIS) */
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 40px;gap:14px}
+
+/* ——— NAVIGATION ——— */
+.nav{position:absolute;left:0;right:0;bottom:0;height:var(--nav);z-index:12;background:var(--bg);border-top:1px solid var(--s2)}
+.nav ul{list-style:none;display:flex;height:56px}
+.nav li{flex:1;display:flex}
+.nb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--tx2);font:500 10px/1 var(--fm);letter-spacing:.06em}
+.nb svg{width:22px;height:22px}
+.nb[aria-current="page"]{color:var(--tx)}
+.nb[aria-current="page"] .f{fill:currentColor}
+.nb[aria-current="page"] .k{stroke:var(--bg)}
+.nb.create .plus{width:40px;height:40px;background:var(--tx);display:grid;place-items:center;transform:translateY(-2px);margin-bottom:-6px}
+.nb.create .plus svg{width:20px;height:20px}
+.nb.create[aria-current="page"] .plus{background:var(--acc)}
+.homebar{position:absolute;left:50%;bottom:6px;width:120px;height:4px;margin-left:-60px;background:#3a3a38}
+@media (max-width:499px){ .homebar{display:none} }
+
+/* ——— VUES SECONDAIRES ——— */
+.vpad{padding:calc(var(--sb) + 16px) 16px 32px}
+.vhead{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:20px}
+.rows{list-style:none;border-top:1px solid var(--line);margin:0 -16px}
+.rows > li{border-bottom:1px solid var(--line)}
+.rowb{width:100%;display:flex;align-items:center;gap:14px;padding:12px 16px;text-align:left;min-height:64px}
+.rowb:hover{background:var(--s1)}
+.thumb{width:64px;height:64px;flex:none;position:relative;overflow:hidden;background-color:#262624;background-image:var(--asph);background-size:120px}
+.thumb svg{position:absolute;inset:0;width:100%;height:100%}
+.thumb::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,transparent 40%,rgba(8,8,8,.7))}
+.sec-t{display:flex;justify-content:space-between;align-items:baseline;margin:30px 0 12px}
+.search{display:flex;align-items:center;gap:10px;height:48px;padding:0 12px;box-shadow:inset 0 0 0 1px var(--line);background:var(--s1)}
+.search input{flex:1;background:none;border:0;outline:0;height:44px;font:500 15px/1 var(--fu)}
+.search input::placeholder{color:var(--tx2)}
+.search:focus-within{box-shadow:inset 0 0 0 2px var(--tx)}
+.bars{list-style:none}
+.bars li{display:grid;grid-template-columns:92px 1fr 44px;gap:10px;align-items:center;min-height:30px;font:500 11px/1 var(--fm);letter-spacing:.06em;text-transform:uppercase}
+.bars .b{height:10px;background:var(--s2);position:relative}
+.bars .b i{position:absolute;left:0;top:0;bottom:0;background:var(--tx)}
+.bars li.top .b i{background:var(--acc)}
+.bars .v{text-align:right;font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;box-shadow:inset 0 0 0 1px var(--line);font:500 11px/1 var(--fm);letter-spacing:.06em;text-transform:uppercase;color:var(--tx2)}
+.chip[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--tx);color:var(--tx);background:var(--s2)}
+.toggle{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:56px;padding:0 16px;text-align:left}
+.toggle .sw2{width:40px;height:22px;box-shadow:inset 0 0 0 1px var(--tx2);position:relative;flex:none}
+.toggle .sw2::after{content:"";position:absolute;top:4px;left:4px;width:14px;height:14px;background:var(--tx2);transition:transform var(--micro) var(--out)}
+.toggle[aria-checked="true"] .sw2{box-shadow:inset 0 0 0 1px var(--tx)}
+.toggle[aria-checked="true"] .sw2::after{transform:translateX(18px);background:var(--tx)}
+
+/* CREATE — Fit Builder */
+.board{position:relative;height:500px;margin:0 -16px;overflow:hidden;background-color:#2b2b29;background-image:var(--asph);background-size:220px;touch-action:none}
+.board .hot,.board .vig,.board .grain{z-index:1}
+.board .vig{background:radial-gradient(ellipse 80% 70% at 50% 46%,rgba(8,8,8,0) 38%,rgba(8,8,8,.85) 100%)}
+.drag{position:absolute;z-index:2;touch-action:none;cursor:grab;outline-offset:4px}
+.drag:active{cursor:grabbing}
+.drag svg{width:100%;height:100%;overflow:visible}
+.drag.lift{z-index:5}
+.drag.lift svg{transform:scale(1.04);filter:drop-shadow(10px 14px 0 rgba(0,0,0,.55))}
+.board .bl{position:absolute;left:16px;top:14px;z-index:3}
+.board .br{position:absolute;right:16px;bottom:14px;z-index:3;text-align:right}
+.tools{display:flex;gap:8px;margin:16px 0 0}
+.tools .btn{flex:1;padding:0 8px}
+
+/* ARENA */
+.live{display:inline-flex;align-items:center;gap:8px;color:var(--acc2)}
+.live i{width:8px;height:8px;background:var(--acc2);display:block}
+.count{font:400 88px/.86 var(--fd);letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin:14px 0 6px}
+.dropvis{position:relative;height:250px;margin:18px -16px 0;overflow:hidden;background-color:#2b2b29;background-image:var(--conc);background-size:300px}
+.imp{display:inline-block;font:700 10px/1 var(--fm);letter-spacing:.06em;padding:4px;color:var(--bg);background:var(--acc2)}
+.kv{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin:20px -16px 0}
+.kv > div{padding:14px 16px;border-bottom:1px solid var(--line)}
+.kv > div + div{border-left:1px solid var(--line)}
+.kv .stat{display:block;margin-bottom:6px}
+
+/* PROFILE */
+.cover{position:relative;margin:calc(-1 * (var(--sb) + 16px)) -16px 0;height:430px;overflow:hidden;background-color:#2b2b29;background-image:var(--asph);background-size:220px}
+.cover .nm{position:absolute;left:16px;bottom:18px;z-index:3}
+.cover .issue{position:absolute;left:16px;top:calc(var(--sb) + 14px);z-index:3}
+.cover .lvl{position:absolute;right:16px;top:calc(var(--sb) + 14px);z-index:3;text-align:right}
+.ticks{display:inline-flex;gap:3px;vertical-align:middle;margin-left:6px}
+.ticks i{width:3px;height:11px;background:var(--dim)}
+.ticks i.on{background:var(--tx)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;margin:0 -16px}
+.grid3 button{position:relative;aspect-ratio:3/4;overflow:hidden;background-color:#2b2b29;background-image:var(--asph);background-size:160px}
+.grid3 button svg{position:absolute;inset:0;width:100%;height:100%}
+.grid3 .gl{position:absolute;left:8px;top:6px;font:400 22px/1 var(--fd);z-index:2}
+.grid3 .gl.new{color:var(--acc)}
+.grid3 button::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,transparent 35%,rgba(8,8,8,.75))}
+
+/* ——— OVERLAYS (MUTATE, ADN) · FEUILLES · TOAST ——— */
+.ov{position:absolute;inset:0;z-index:30;background:var(--bg);display:none;flex-direction:column}
+.ov.on{display:flex}
+.ohead{flex:none;height:calc(var(--sb) + 52px);padding:var(--sb) 6px 0 6px;display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.ohead .ttl{flex:1}
+.steps{display:flex;gap:4px;margin-right:12px}
+.steps i{width:18px;height:2px;background:var(--dim)}
+.steps i.on{background:var(--tx)}
+.obody{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:20px 16px 28px}
+.obody::-webkit-scrollbar{display:none}
+.ofoot{flex:none;padding:12px 16px 20px;border-top:1px solid var(--line);display:flex;gap:8px;background:var(--bg)}
+.ofoot:empty{display:none}
+
+/* MUTATE étape 1 : choisir la pièce */
+.pick{list-style:none;border-top:1px solid var(--line);margin:20px -16px 0}
+.pick li{border-bottom:1px solid var(--line)}
+.pk{width:100%;display:flex;align-items:center;gap:14px;padding:10px 16px;text-align:left;position:relative;min-height:96px}
+.pk .thumb{width:76px;height:76px}
+.pk .tx{flex:1;min-width:0}
+.pk .tx .small{margin-top:4px}
+.pk .rad{width:22px;height:22px;flex:none;box-shadow:inset 0 0 0 1.5px var(--tx2);display:grid;place-items:center}
+.pk[aria-checked="true"]{background:var(--s1)}
+.pk[aria-checked="true"]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--acc)}
+.pk[aria-checked="true"] .rad{background:var(--tx);box-shadow:none}
+.pk[aria-checked="true"] .rad::after{content:"";width:8px;height:8px;background:var(--bg)}
+.pk .keep{display:none}
+.pk[aria-checked="true"] .keep{display:inline-block}
+.secs{margin-top:18px;color:var(--tx2)}
+
+/* MUTATE étape 2 : flat lay + propositions */
+.lay{position:relative;height:330px;margin:-20px -16px 0;overflow:hidden;background-color:#2b2b29;background-image:var(--asph);background-size:220px}
+.lay > svg{position:absolute;inset:0;width:100%;height:100%}
+.lay .bl{position:absolute;left:16px;bottom:12px;z-index:3}
+.lay .tl{position:absolute;left:16px;top:12px;z-index:3}
+.slot{margin-top:22px}
+.slot .hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.opt{position:relative;display:flex;flex-direction:column;text-align:left;background:var(--s1);box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
+.opt .ot{height:92px;position:relative;overflow:hidden;background-color:#262624;background-image:var(--asph);background-size:140px}
+.opt .ot svg{position:absolute;inset:0;width:100%;height:100%}
+.opt .on{padding:8px 8px 10px;font:500 12px/1.25 var(--fu)}
+.opt[aria-checked="true"]{box-shadow:inset 0 0 0 2px var(--tx)}
+.opt[aria-checked="true"] .on::before{content:"■ ";color:var(--tx)}
+
+/* naissance G4 */
+.birth{position:absolute;inset:0;z-index:35;background:var(--bg);display:none;flex-direction:column}
+.birth.on{display:flex}
+.birth .stagec{position:relative;flex:1;overflow:hidden;background-color:#2b2b29;background-image:var(--asph);background-size:220px}
+.birth .stagec > svg{position:absolute;inset:0;width:100%;height:100%}
+.birth .bg4{position:absolute;left:16px;top:calc(var(--sb) + 18px);z-index:4}
+.birth .bg4 .disp{transform:translateY(18px);opacity:0;transition:transform var(--std) var(--out),opacity var(--micro)}
+.birth.show .bg4 .disp{transform:none;opacity:1}
+.birth .code{opacity:0;transition:opacity var(--std)}
+.birth.show .code{opacity:1}
+.birth .bfr{position:absolute;left:16px;right:16px;bottom:18px;z-index:4}
+.birth .bfr .tr{display:flex;align-items:center;height:16px;margin-top:10px}
+.birth .bfr .t{width:4px;height:16px;background:var(--dim);flex:none}
+.birth .bfr .t.cur{background:var(--acc);height:0;transition:height var(--std) var(--out)}
+.birth.show .bfr .t.cur{height:16px}
+.birth .bfr .cut{flex:1;height:1px;background:var(--dim);margin:0 2px}
+.birth .pc.gone{opacity:0}
+.birth .foot{flex:none;padding:12px 16px 20px;display:flex;gap:8px;border-top:1px solid var(--line)}
+
+/* ADN */
+.tree{position:relative;margin-top:24px}
+.gn{position:relative;display:grid;grid-template-columns:52px 1fr;gap:12px;padding:0 0 0 0}
+.gn .gl{font:400 32px/.95 var(--fd);padding-top:2px}
+.gn .gl.root b{font-weight:400;box-shadow:inset 0 0 0 2px var(--tx);padding:0 4px}
+.gn .gl.cur{color:var(--acc)}
+.gn .bd{padding-bottom:6px}
+.gn .who2{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gn .ps{display:flex;gap:6px;margin-top:8px}
+.gn .ps .t2{position:relative;width:64px;height:64px;background-color:#262624;background-image:var(--asph);background-size:120px;overflow:hidden}
+.gn .ps .t2 svg{position:absolute;inset:0;width:100%;height:100%}
+.gn .ps .t2.keep{box-shadow:inset 0 0 0 2px var(--acc)}
+.gn .ps .t2.keep::after{content:"";position:absolute;left:0;right:0;bottom:0;height:14px;background:var(--acc)}
+.gn .ps .t2 .tg{position:absolute;left:0;right:0;bottom:0;z-index:2;font:700 8.5px/14px var(--fm);letter-spacing:.05em;color:var(--bg);text-align:center}
+.gn .ps .t2.born{box-shadow:inset 0 0 0 1px var(--tx);}
+.gn .ps .t2.born .tg{color:var(--tx);background:var(--bg)}
+.coupe{display:grid;grid-template-columns:52px 1fr;gap:12px;height:30px}
+.coupe .ln{position:relative}
+.coupe .ln::before,.coupe .ln::after{content:"";position:absolute;left:14px;width:1px;background:var(--dim)}
+.coupe .ln::before{top:0;height:11px}
+.coupe .ln::after{bottom:0;height:11px}
+.coupe .lab{align-self:center;color:var(--tx2);font-size:10px}
+.branch{margin:6px 0 0 64px;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;box-shadow:inset 0 0 0 1px var(--line);text-align:left;width:calc(100% - 64px)}
+.branch:hover{background:var(--s1)}
+.branch .bn{font:400 20px/1 var(--fd);flex:none;color:var(--tx2)}
+.branch.open{background:var(--s1)}
+.bdet{margin:0 0 0 64px;padding:10px 12px;border:1px solid var(--line);border-top:0;display:none}
+.bdet.on{display:block}
+.stats4{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line);margin:28px -16px 0}
+.stats4 > div{padding:14px 16px;border-bottom:1px solid var(--line)}
+.stats4 > div:nth-child(2n){border-left:1px solid var(--line)}
+.stats4 .stat{display:block;margin-bottom:6px}
+
+/* feuille */
+.scrim{position:absolute;inset:0;z-index:40;background:rgba(8,8,8,.72);display:none}
+.scrim.on{display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:41;background:var(--s1);border-top:1px solid var(--line);padding:8px 16px 24px;transform:translateY(100%);visibility:hidden;transition:transform var(--std) var(--out),visibility 0s linear var(--std);max-height:82%;overflow-y:auto}
+.sheet.on{transform:none;visibility:visible;transition:transform var(--std) var(--out)}
+.sheet .grab{width:36px;height:3px;background:var(--dim);margin:4px auto 14px}
+.sheet .shd{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.poster{display:grid;grid-template-columns:112px 1fr;gap:14px;align-items:end;padding:12px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);margin-bottom:14px}
+.poster .pv{position:relative;height:150px;overflow:hidden;background-color:#262624;background-image:var(--asph);background-size:140px}
+.poster .pv svg{position:absolute;inset:0;width:100%;height:100%}
+.shr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.toast{position:absolute;left:16px;right:16px;bottom:calc(var(--nav) + 14px);z-index:50;background:var(--tx);color:var(--bg);padding:13px 14px;font:500 11px/1.3 var(--fm);letter-spacing:.06em;text-transform:uppercase;display:none}
+.toast.on{display:block}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:1ms!important;transition-duration:1ms!important}
+}
+</style>
+</head>
+<body>
+<!-- Définitions SVG partagées : ombre dure de flash, usure de peinture au sol -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <filter id="fs" x="-15%" y="-15%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dx="7" dy="10" result="o"/>
+      <feColorMatrix in="o" type="matrix" values="0 0 0 0 0.01  0 0 0 0 0.01  0 0 0 0 0.01  0 0 0 .8 0" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="fsS" x="-15%" y="-15%" width="140%" height="140%" color-interpolation-filters="sRGB">
+      <feOffset in="SourceAlpha" dx="4" dy="6" result="o"/>
+      <feColorMatrix in="o" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .75 0" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="wear" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".09 .5" numOctaves="3" seed="11" result="n"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  4 0 0 0 -1.7" result="m"/>
+      <feComposite in="SourceGraphic" in2="m" operator="in"/>
+    </filter>
+  </defs>
+</svg>
+
+<div class="stage">
+  <aside class="legend" aria-label="Légende de la direction artistique">
+    <svg class="glyph" viewBox="0 0 22 28" aria-hidden="true"><rect x="0" y="0" width="22" height="5" fill="#F5F5F0"/><rect x="0" y="0" width="6" height="20" fill="#F5F5F0"/><rect x="16" y="0" width="6" height="20" fill="#F5F5F0"/><rect x="8" y="7" width="6" height="21" fill="#C3FF00"/></svg>
+    <p class="lab mute">MUTATION · Prototype d'accueil</p>
+    <h2>A — Afterhours</h2>
+    <p class="ed">Le feed comme une nuit de shooting au flash direct : sombre, brut, lumineux. Le vert électrique est le seul signal de vie.</p>
+    <p class="lab k">Palette · un seul accent par écran</p>
+    <div class="sw">
+      <div><span style="background:#080808"></span><i>#080808</i></div>
+      <div><span style="background:#121212"></span><i>#121212</i></div>
+      <div><span style="background:#202020"></span><i>#202020</i></div>
+      <div><span style="background:#2C2C2A"></span><i>#2C2C2A</i></div>
+      <div><span style="background:#F5F5F0"></span><i>#F5F5F0</i></div>
+      <div><span style="background:#8E8E87"></span><i>#8E8E87</i></div>
+      <div><span style="background:#C3FF00"></span><i>#C3FF00</i></div>
+      <div><span style="background:#FF3D2E"></span><i>#FF3D2E</i></div>
+    </div>
+    <p class="lab k">Typographies</p>
+    <ul class="typos">
+      <li><span style="font:400 20px/1 Anton">ANTON</span><em>titres</em></li>
+      <li><span style="font:italic 400 20px/1 'Instrument Serif'">Instrument Serif</span><em>éditorial</em></li>
+      <li><span style="font:600 15px/1 'Inter Tight'">Inter Tight</span><em>texte · UI</em></li>
+      <li><span style="font:500 12px/1 'JetBrains Mono'">JETBRAINS MONO</span><em>codes · stats</em></li>
+    </ul>
+    <p class="lab hint">↑ ↓ change de post · double-clic = like<br>Appui long sur MUTATE = Fit Builder direct<br>Échap ferme les feuilles</p>
+    <p class="lab demo">Données de démonstration</p>
+  </aside>
+
+  <div class="device" id="device">
+   <div class="phone">
+    <div class="screen" id="screen">
+      <div class="status" aria-hidden="true">
+        <span>23:47</span>
+        <span class="cam"></span>
+        <span class="ic">
+          <svg width="16" height="11" viewBox="0 0 16 11"><rect x="0" y="7" width="3" height="4" fill="#fff"/><rect x="4.3" y="5" width="3" height="6" fill="#fff"/><rect x="8.6" y="2.5" width="3" height="8.5" fill="#fff"/><rect x="12.9" y="0" width="3" height="11" fill="#fff" opacity=".4"/></svg>
+          <svg width="15" height="11" viewBox="0 0 15 11"><path d="M7.5 11 0 3.2A11 11 0 0 1 15 3.2Z" fill="#fff"/></svg>
+          <svg width="24" height="11" viewBox="0 0 24 11"><rect x=".5" y=".5" width="20" height="10" fill="none" stroke="#fff"/><rect x="2.5" y="2.5" width="11" height="6" fill="#fff"/><rect x="21.5" y="3.5" width="2" height="4" fill="#fff"/></svg>
+        </span>
+      </div>
+
+      <div id="base">
+        <!-- FEED -->
+        <section class="view on" id="v-feed" aria-label="Feed">
+          <div class="feed" id="feed" role="feed" aria-label="Tenues, utilise les flèches haut et bas" tabindex="0"></div>
+          <div class="topshade"></div>
+          <header class="fhead">
+            <div class="ftabs" role="tablist" aria-label="Fils">
+              <button class="ftab" role="tab" aria-selected="true" data-filter="all">POUR TOI</button>
+              <button class="ftab" role="tab" aria-selected="false" data-filter="follow">SUIVIS</button>
+              <button class="ftab" role="tab" aria-selected="false" data-filter="drop">DROP</button>
+            </div>
+            <button class="ib" data-act="search" aria-label="Rechercher (pseudo, style ou code de lignée)"><svg viewBox="0 0 24 24" fill="none" stroke="#F5F5F0" stroke-width="1.5" stroke-linecap="square"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+          </header>
+          <button class="dropban" data-act="goto-arena" aria-label="Daily Drop : bomber orange, voir l'Arena"><span>DAILY DROP · BOMBER ORANGE · <span data-clock>17:42:07</span></span></button>
+          <p class="lab demo-m mute" style="position:absolute;right:16px;top:calc(var(--sb) + 74px);z-index:6;font-size:9px">DONNÉES DE DÉMO</p>
+        </section>
+
+        <section class="view scroll" id="v-explore" aria-label="Explore"><div class="vpad" id="exploreBody"></div></section>
+        <section class="view scroll" id="v-create" aria-label="Create"><div class="vpad" id="createBody"></div></section>
+        <section class="view scroll" id="v-arena" aria-label="Arena"><div class="vpad" id="arenaBody"></div></section>
+        <section class="view scroll" id="v-profile" aria-label="Profil"><div class="vpad" id="profileBody"></div></section>
+
+        <div class="flash" id="flash"></div>
+        <div class="split" id="split" aria-hidden="true"></div>
+
+        <nav class="nav" aria-label="Navigation principale">
+          <ul>
+            <li><button class="nb" data-nav="feed" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><rect class="f" x="5" y="2.75" width="14" height="14"/><path d="M5 20.5h14"/></svg>FEED</button></li>
+            <li><button class="nb" data-nav="explore"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path class="f" d="M3.75 3.75h6.5v6.5h-6.5zM13.75 3.75h6.5v6.5h-6.5zM3.75 13.75h6.5v6.5h-6.5zM13.75 13.75h6.5v6.5h-6.5z"/></svg>EXPLORE</button></li>
+            <li><button class="nb create" data-nav="create"><span class="plus" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="#080808" stroke-width="2" stroke-linecap="square"><path d="M10 3v14M3 10h14"/></svg></span>CREATE</button></li>
+            <li><button class="nb" data-nav="arena"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><circle class="f" cx="12" cy="13.5" r="7.75"/><path class="k" d="M12 13.5V9"/><path d="M9 2.75h6M19 6l1.5-1.5"/></svg>ARENA</button></li>
+            <li><button class="nb" data-nav="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" aria-hidden="true"><path class="f" d="M8 2.75h8v8H8zM4 21.25v-5.5h16v5.5z"/></svg>PROFILE</button></li>
+          </ul>
+          <span class="homebar" aria-hidden="true"></span>
+        </nav>
+      </div>
+
+      <!-- MUTATE -->
+      <div class="ov" id="ovMutate" role="dialog" aria-modal="true" aria-labelledby="mTitle" aria-hidden="true">
+        <div class="ohead">
+          <button class="ib" data-act="m-close" aria-label="Fermer la mutation"><svg viewBox="0 0 24 24" fill="none" stroke="#F5F5F0" stroke-width="1.5" stroke-linecap="square"><path d="M5 5l14 14M19 5 5 19"/></svg></button>
+          <span class="ttl lab" id="mTitle">MUTATE</span>
+          <span class="steps" id="mSteps" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+        <div class="obody" id="mBody"></div>
+        <div class="ofoot" id="mFoot"></div>
+      </div>
+
+      <!-- Naissance de la nouvelle génération -->
+      <div class="birth" id="birth" role="dialog" aria-modal="true" aria-labelledby="bTitle" aria-hidden="true">
+        <div class="stagec" id="bStage"></div>
+        <div class="foot" id="bFoot"></div>
+      </div>
+
+      <!-- ADN / lignée -->
+      <div class="ov" id="ovDna" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true">
+        <div class="ohead">
+          <button class="ib" data-act="d-close" aria-label="Fermer la lignée"><svg viewBox="0 0 24 24" fill="none" stroke="#F5F5F0" stroke-width="1.5" stroke-linecap="square"><path d="M20 12H5M11 5l-7 7 7 7"/></svg></button>
+          <span class="ttl lab" id="dTitle">FASHION DNA</span>
+        </div>
+        <div class="obody" id="dBody"></div>
+      </div>
+
+      <div class="scrim" id="scrim" data-act="sheet-close"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle" aria-hidden="true">
+        <div class="grab" aria-hidden="true"></div>
+        <div id="sBody"></div>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+   </div>
+  </div>
+</div>
+
+<script>
+{
+'use strict';
+
+/* ——— 1. DONNÉES — identiques aux 3 prototypes (prototypes/DEMO_CONTENT.md) Aucune marque : on décrit la pièce (D-005). ——— */
+const PIECES = {
+  hoodie_grey:{n:'Hoodie gris délavé oversize', s:'le hoodie', cat:'top', d:'hoodie', c:'#9C9A94', o:{wash:1}},
+  cargo_beige:{n:'Cargo beige', s:'le cargo', cat:'bottom', d:'pants', c:'#C9B184', o:{k:'cargo'}},
+  runner_silver:{n:'Runners argent / gris', s:'les runners', cat:'shoes', d:'shoes', c:'#C3C6CB', o:{k:'runner', c2:'#7E8288'}},
+  cap_black:{n:'Casquette 5-panel noire', s:'la casquette', cat:'acc', d:'cap', c:'#232323'},
+  chore_blue:{n:'Veste workwear bleue', s:'la veste', cat:'outer', d:'jacket', c:'#3F6296', o:{k:'chore'}},
+  baggy_black:{n:'Baggy noir', s:'le baggy', cat:'bottom', d:'pants', c:'#262626', o:{k:'baggy'}},
+  high_white:{n:'Baskets montantes blanc / gris',s:'les montantes', cat:'shoes', d:'shoes', c:'#E8E6E0', o:{k:'high', c2:'#9A9995'}},
+  jersey_green:{n:'Maillot de foot vintage vert', s:'le maillot', cat:'top', d:'tee', c:'#23804B', o:{jersey:1}},
+  low_white:{n:'Baskets basses blanches', s:'les baskets', cat:'shoes', d:'shoes', c:'#EEEDE7', o:{k:'low', c2:'#D9D6CC'}},
+  derby_brown:{n:'Derbies marron', s:'les derbies', cat:'shoes', d:'shoes', c:'#7A4729', o:{k:'derby', c2:'#2E1D12'}},
+  babytee_silver:{n:'Baby tee argenté', s:'le baby tee', cat:'top', d:'tee', c:'#C4C7CD', o:{crop:1, metal:1}},
+  lowrise_light:{n:'Jean taille basse délavé', s:'le jean', cat:'bottom', d:'pants', c:'#9DBAD6', o:{k:'flare', jean:1}},
+  platform_white:{n:'Baskets plateformes blanches', s:'les plateformes',cat:'shoes', d:'shoes', c:'#F0EFEA', o:{k:'platform', c2:'#DEDBD1'}},
+  glasses_oval:{n:'Lunettes ovales teintées', s:'les lunettes', cat:'acc', d:'glasses', c:'#C98A4B'},
+  bomber_orange:{n:'Bomber orange', s:'le bomber', cat:'outer', d:'jacket', c:'#EC7428', o:{k:'bomber'}},
+  tee_white:{n:'T-shirt blanc', s:'le t-shirt', cat:'top', d:'tee', c:'#EFEDE7'},
+  chino_black:{n:'Pantalon droit noir', s:'le pantalon', cat:'bottom', d:'pants', c:'#272727', o:{k:'slim'}},
+  tee_graphic:{n:'T-shirt imprimé blanc', s:'le t-shirt', cat:'top', d:'tee', c:'#EEECE5', o:{print:1}},
+  jean_raw:{n:'Jean baggy brut', s:'le jean brut', cat:'bottom', d:'pants', c:'#2F3E5A', o:{k:'baggy', jean:1}},
+  skate_black:{n:'Skate shoes noires', s:'les skate shoes',cat:'shoes', d:'shoes', c:'#262626', o:{k:'skate', c2:'#EEECE6'}},
+  beanie_red:{n:'Bonnet rouge', s:'le bonnet', cat:'acc', d:'beanie', c:'#C9372B'},
+  wind_black:{n:'Coupe-vent noir technique', s:'le coupe-vent', cat:'outer', d:'jacket', c:'#222324', o:{k:'wind'}},
+  techcargo_grey:{n:'Cargo technique gris', s:'le cargo', cat:'bottom', d:'pants', c:'#7C7F86', o:{k:'tech'}},
+  trail_khaki:{n:'Trail shoes kaki', s:'les trails', cat:'shoes', d:'shoes', c:'#77764A', o:{k:'trail', c2:'#33332A'}},
+  bag_black:{n:'Sac bandoulière', s:'le sac', cat:'acc', d:'bag', c:'#2C2C2C'},
+  /* propositions de remplacement (3 par emplacement) */
+  tee_stripe:{n:'Marinière', s:'la marinière', cat:'top', d:'tee', c:'#EEEBE2', o:{stripes:'#283A63'}},
+  rugby_bord:{n:'Polo rugby bordeaux', s:'le rugby', cat:'top', d:'tee', c:'#742A35', o:{rugby:1}},
+  crew_sage:{n:'Sweat col rond sauge', s:'le sweat', cat:'top', d:'hoodie', c:'#98AC8C', o:{crew:1}},
+  denim_jkt:{n:'Veste en jean', s:'la veste', cat:'outer', d:'jacket', c:'#5F80AA', o:{k:'chore', denim:1}},
+  coach_green:{n:'Coach jacket vert forêt', s:'la coach', cat:'outer', d:'jacket', c:'#25432F', o:{k:'coach'}},
+  fleece_ecru:{n:'Polaire écrue', s:'la polaire', cat:'outer', d:'hoodie', c:'#D8CDB6', o:{crew:1, fleece:1}},
+  jean_indigo:{n:'Jean droit indigo', s:'le jean', cat:'bottom', d:'pants', c:'#36568A', o:{k:'straight', jean:1}},
+  work_brown:{n:'Pantalon de travail marron', s:'le pantalon', cat:'bottom', d:'pants', c:'#6C4A2E', o:{k:'straight', loop:1}},
+  jog_grey:{n:'Jogging gris chiné', s:'le jogging', cat:'bottom', d:'pants', c:'#A09F9A', o:{k:'jog'}},
+  derby_black:{n:'Derbies noires', s:'les derbies', cat:'shoes', d:'shoes', c:'#1F1F1F', o:{k:'derby', c2:'#0E0E0E'}},
+  runner_retro:{n:'Runners rétro vert / crème', s:'les runners', cat:'shoes', d:'shoes', c:'#EAE6D9', o:{k:'retro', c2:'#3C784B'}},
+  canvas_high:{n:'Montantes en toile écrue', s:'les montantes', cat:'shoes', d:'shoes', c:'#EAE2CB', o:{k:'high', c2:'#CFC6AC'}},
+  beanie_navy:{n:'Bonnet marine', s:'le bonnet', cat:'acc', d:'beanie', c:'#2B3957'},
+  bucket_khaki:{n:'Bob kaki', s:'le bob', cat:'acc', d:'bucket', c:'#8A875B'},
+  glasses_black:{n:'Lunettes noires', s:'les lunettes', cat:'acc', d:'glasses', c:'#1E1E1E'}
+};
+const POOL = {
+  top:['tee_stripe','rugby_bord','crew_sage'],
+  outer:['denim_jkt','coach_green','fleece_ecru'],
+  bottom:['jean_indigo','work_brown','jog_grey'],
+  shoes:['derby_black','runner_retro','canvas_high'],
+  acc:['beanie_navy','bucket_khaki','glasses_black']
+};
+const CAT = {top:'Haut', outer:'Couche ext.', bottom:'Bas', shoes:'Chaussures', acc:'Secondaire'};
+
+/* Position de chaque pièce sur la « photo » 412 × 859 : [x, y, rotation, échelle] */
+const LAY = {top:[94,236,-4,1], outer:[90,228,-3,1], bottom:[168,430,5,1], shoes:[12,462,-13,.94], acc:[282,120,14,.92]};
+
+const POSTS = [
+  {id:'p1', user:'nadia.wav', gen:3, code:'MT-7K2Q', br:'B2', style:'Archive × Workwear',
+   cap:'le cargo de @tomo.kyoto méritait mieux qu’une seule nuit',
+   pieces:['hoodie_grey','cargo_beige','runner_silver','cap_black'], inh:'cargo_beige', inhX:2,
+   likes:2400, crits:86, saves:312, shares:41, muts:128, ground:'asph', feat:'line',
+   meta:'9 PAYS · 41 STYLISTES'},
+  {id:'p2', user:'ines.k', gen:0, code:'MT-9R4D', br:'B1', style:'Y2K',
+   cap:'racine neuve. argent, bleu glacier, semelles hautes. à vous.',
+   pieces:['babytee_silver','lowrise_light','platform_white','glasses_oval'],
+   likes:214, crits:9, saves:38, shares:6, muts:0, ground:'conc', feat:'joint', first:true,
+   meta:'RACINE · 0 MUTATION'},
+  {id:'p3', user:'daily.drop', official:true, gen:0, drop:true, code:'MT-DR14', br:'B1', style:'Daily Drop #14',
+   cap:'pièce imposée : le bomber orange. garde-le, change tout le reste.',
+   pieces:['tee_white','bomber_orange','chino_black','low_white'], imposed:'bomber_orange',
+   likes:3100, crits:204, saves:540, shares:388, muts:1284, ground:'asph', feat:'drain',
+   meta:'1 284 PARTICIPATIONS',
+   lay:{tee_white:[246,132,13,.66], bomber_orange:[86,222,3,1]}},
+  {id:'p4', user:'yanis.skt', gen:5, code:'MT-2B9F', br:'B1', style:'Skate',
+   cap:'jean brut hérité, usé là où il faut. le reste sent la rampe.',
+   pieces:['tee_graphic','jean_raw','skate_black','beanie_red'], inh:'jean_raw', inhX:4,
+   likes:1100, crits:41, saves:164, shares:22, muts:57, ground:'conc', feat:'wax',
+   meta:'JEAN BRUT · 4 GÉN.'},
+  {id:'p5', user:'mika.tech', gen:1, code:'MT-5QH8', br:'B1', style:'Gorpcore / Techwear',
+   cap:'coupe-vent gardé de la G0. le reste est prêt pour la pluie.',
+   pieces:['wind_black','techcargo_grey','trail_khaki','bag_black'], inh:'wind_black', inhX:1,
+   likes:640, crits:23, saves:97, shares:11, muts:12, ground:'asph', feat:'puddle',
+   meta:'12 MUTATIONS', lay:{bag_black:[268,128,12,.9]}}
+];
+
+/* Lignée MT-7K2Q — branche principale B2 (le post vedette est la G3) */
+const LINEAGE = [
+  {g:0, user:'kofi.fit',   cc:'GH', pieces:['chore_blue','baggy_black','high_white'],      keep:null},
+  {g:1, user:'lea.archv',  cc:'BE', pieces:['jersey_green','baggy_black','low_white'],     keep:'baggy_black'},
+  {g:2, user:'tomo.kyoto', cc:'JP', pieces:['jersey_green','cargo_beige','derby_brown'],   keep:'jersey_green'},
+  {g:3, user:'nadia.wav',  cc:'FR', pieces:['hoodie_grey','cargo_beige','runner_silver'], keep:'cargo_beige'}
+];
+const BRANCHES = {
+  0:{b:'B4', piece:'chore_blue',  txt:'La veste workwear gardée seule', span:'G0 → G1 · 2 GÉN.', users:['jonas.ber','amaru.lim']},
+  1:{b:'B3', piece:'baggy_black', txt:'Le baggy noir repart sans le maillot', span:'G0 → G2 · 3 GÉN.', users:['amara.dkr','yuki.osk']},
+  2:{b:'B1', piece:'jersey_green',txt:'Le maillot continue sans le cargo', span:'G1 → G5 · 5 GÉN.', users:['sven.cph','aya.ldn','rio.sp']}
+};
+const ME = {user:'sacha.rmx', name:'SACHA'};
+const CRIT = ['PROPORTIONS','COULEURS','AUDACE','COHÉRENCE','MATIÈRES','SILHOUETTE','RÉFÉRENCES','DÉTAILS'];
+
+const state = {
+  liked:new Set(), saved:new Set(), followed:new Set(), crit:{}, mutated:{},
+  view:'feed', idx:0, filter:'all', drop:17*3600+42*60+7,
+  flashOn:true, haptics:true, showCity:false, remind:false, battle:false,
+  xp:1240, mission:0, builderTop:0
+};
+
+/* ——— 2. OUTILS ——— */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const wait = ms => new Promise(r => setTimeout(r, RM.matches ? 0 : ms));
+function buzz(p){ if(!state.haptics) return; try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} }
+const H = {light:10, medium:20, publish:[30,90,10]};
+function hex2rgb(h){ h=h.replace('#',''); return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)); }
+function mix(a,t,b){ const x=hex2rgb(a), y=hex2rgb(b); return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
+const dk = (c,a) => mix(c,a,'#000000');
+const lt = (c,a) => mix(c,a,'#ffffff');
+const lum = c => { const [r,g,b]=hex2rgb(c); return (.299*r+.587*g+.114*b)/255; };
+const fmt = n => n>=1000 ? (n/1000).toFixed(1).replace('.',',').replace(',0','')+' k' : String(n);
+const fmtSp = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const P = id => POSTS.find(p=>p.id===id);
+const clock = t => [Math.floor(t/3600), Math.floor(t%3600/60), t%60].map(v=>String(v).padStart(2,'0')).join(':');
+let uidN = 0; const uid = p => p + (++uidN);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* Textures (tuiles SVG feTurbulence en data-URI, statiques) */
+function tile(w, inner){ return `url("data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${w}'>${inner}</svg>`)}")`; }
+const ROOT = document.documentElement.style;
+ROOT.setProperty('--asph', tile(220,
+  `<filter id='a' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .52  0 0 0 0 .52  0 0 0 0 .5  1.05 0 0 0 -.46'/></filter>`+
+  `<filter id='b' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='1' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .86  0 0 0 0 .85  0 0 0 0 .82  9 0 0 0 -6.4'/></filter>`+
+  `<filter id='c' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' seed='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 9 0 0 -6'/></filter>`+
+  `<rect width='220' height='220' filter='url(#a)'/><rect width='220' height='220' filter='url(#c)' opacity='.8'/><rect width='220' height='220' filter='url(#b)' opacity='.55'/>`));
+ROOT.setProperty('--conc', tile(300,
+  `<filter id='a' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='3' seed='6' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6  0 0 0 0 .59  0 0 0 0 .56  .9 0 0 0 -.34'/></filter>`+
+  `<filter id='b' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1  0 0 0 0 .1  0 0 0 0 .1  1.1 0 0 0 -.42'/></filter>`+
+  `<filter id='c' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='1' seed='12' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 10 0 0 -7.2'/></filter>`+
+  `<rect width='300' height='300' filter='url(#a)'/><rect width='300' height='300' filter='url(#b)'/><rect width='300' height='300' filter='url(#c)' opacity='.6'/>`));
+ROOT.setProperty('--grain', tile(256,
+  `<filter id='g' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='2' seed='21' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/><feComponentTransfer><feFuncA type='linear' slope='0' intercept='.6'/></feComponentTransfer></filter><rect width='256' height='256' filter='url(#g)'/>`));
+
+/* ——— 3. ILLUSTRATIONS SVG — rendu « flash direct » : aplat franc, plis durs, coutures en pointillés, reflets spéculaires nets, ombre portée dure. ——— */
+const BOXD = {tee:[220,222], hoodie:[220,236], jacket:[232,236], pants:[140,276], shoes:[150,128], cap:[112,112], beanie:[100,96], bucket:[116,116], glasses:[116,50], bag:[140,118]};
+const boxOf = id => BOXD[PIECES[id].d];
+
+function pal(c){
+  const L = lum(c), dark = L < .24;
+  return {
+    c, L, dark,
+    ol: dark ? lt(c,.3) : dk(c,.42),          /* contour */
+    st: dark ? lt(c,.36) : dk(c,.3),          /* couture */
+    sh: dark ? 'rgba(0,0,0,.42)' : 'rgba(0,0,0,.2)',  /* pli d'ombre */
+    hi: dark ? 'rgba(255,255,255,.13)' : 'rgba(255,255,255,.26)', /* reflet */
+    in: dk(c, dark ? .5 : .5)                 /* intérieur */
+  };
+}
+const path = (d, f, x='') => `<path d="${d}" fill="${f}" ${x}/>`;
+const line = (d, s, w=1, x='') => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" ${x}/>`;
+const stitch = (d, s, w=.9) => `<path d="${d}" fill="none" stroke="${s}" stroke-width="${w}" stroke-dasharray="3 2.4"/>`;
+const ribs = (x0,x1,y0,y1,step,s,op=.5) => { let r=''; for(let x=x0;x<=x1;x+=step) r+=`<path d="M${x},${y0}V${y1}" stroke="${s}" stroke-width=".8" opacity="${op}"/>`; return r; };
+
+/* ---------- hauts : t-shirt, maillot, baby tee, marinière, rugby ---------- */
+function dTee(c, o, u){
+  const p = pal(c), hem = o.crop ? 158 : 214, hx = o.crop ? 6 : 0;
+  const body = `M84,16 Q110,36 136,16 L172,24 L214,86 L186,108 L166,82 L${166-hx},${hem} L${54+hx},${hem} L54,82 L34,108 L6,86 L48,24 Z`;
+  let s = path(body, c, `stroke="${p.ol}" stroke-width="1.1" stroke-linejoin="miter"`);
+  let pat = '';
+  if (o.stripes) for (let y=40; y<hem; y+=15) pat += `<rect x="0" y="${y}" width="220" height="6" fill="${o.stripes}"/>`;
+  if (o.rugby) pat += `<rect x="0" y="74" width="220" height="30" fill="#E6DDC6"/><rect x="0" y="110" width="220" height="7" fill="#1E2A44"/>`;
+  if (o.jersey){
+    for (let x=58; x<168; x+=9) pat += `<rect x="${x}" y="0" width="1.4" height="230" fill="rgba(255,255,255,.16)"/>`;
+    pat += path('M54,82 L66,84 L66,214 L54,214Z', dk(c,.25)) + path('M166,82 L154,84 L154,214 L166,214Z', dk(c,.25));
+    pat += path('M6,86 L48,24 L54,30 L14,92Z', '#EDEBE3') + path('M214,86 L172,24 L166,30 L206,92Z', '#EDEBE3');
+  }
+  if (o.metal){
+    pat += path('M64,40 L118,26 L84,158 L60,158Z', 'rgba(255,255,255,.42)') + path('M128,24 L140,22 L104,158 L96,158Z', 'rgba(255,255,255,.3)') + path('M150,40 L166,60 L166,158 L130,158Z', 'rgba(0,0,0,.18)');
+  }
+  if (pat) s += `<clipPath id="${u}"><path d="${body}"/></clipPath><g clip-path="url(#${u})">${pat}</g>`;
+  /* encolure */
+  s += path('M86,16 Q110,5 134,16 Q110,27 86,16Z', p.in);
+  if (o.jersey || o.rugby){
+    s += path('M84,16 L110,48 L136,16 L130,15 L110,40 L90,15Z', o.rugby ? '#EDEBE3' : '#EDEBE3', 'stroke="rgba(0,0,0,.25)" stroke-width=".8"');
+    if (o.rugby) s += path('M104,40 L116,40 L116,74 L104,74Z', '#EDEBE3') + `<circle cx="110" cy="52" r="1.8" fill="#333"/><circle cx="110" cy="64" r="1.8" fill="#333"/>`;
+    if (o.jersey) s += path('M68,62 L84,62 L84,74 Q76,82 68,74Z', 'none', `stroke="#EDEBE3" stroke-width="1.4"`) + path('M72,66 L80,66 L80,72 Q76,76 72,72Z', 'rgba(237,235,227,.7)');
+  } else {
+    s += line('M84,16 Q110,36 136,16', dk(c,.14), 5) + stitch('M89,22 Q110,40 131,22', p.st);
+  }
+  if (o.print){
+    s += `<rect x="80" y="62" width="60" height="58" fill="#1C1C1C"/><circle cx="110" cy="88" r="16" fill="#D8442C"/><path d="M84,110 L136,110 M84,115 L122,115" stroke="#EEECE5" stroke-width="2.4"/><path d="M96,74 L124,102" stroke="#1C1C1C" stroke-width="5"/>`;
+  }
+  /* coutures d'emmanchure, ourlets */
+  s += stitch('M49,26 L56,82', p.st) + stitch('M171,26 L164,82', p.st);
+  s += stitch('M11,82 L37,102', p.st) + stitch('M209,82 L183,102', p.st);
+  s += stitch(`M${56+hx},${hem-7} L${164-hx},${hem-7}`, p.st);
+  /* plis durs (flash) */
+  s += path('M60,122 L104,162 L98,168Z', p.sh) + path('M158,100 L132,182 L139,184Z', p.sh) + path('M26,94 L46,72 L49,78Z', p.sh);
+  s += path('M70,46 L102,40 L98,47 L72,52Z', p.hi) + path('M178,40 L196,66 L192,68Z', p.hi);
+  return s;
+}
+
+/* ---------- hoodie, sweat col rond, polaire ---------- */
+function dHoodie(c, o, u){
+  const p = pal(c), crew = o.crew;
+  const body = `M80,38 Q110,54 140,38 L176,46 L212,184 L210,204 L186,210 L182,196 L166,106 L168,226 L52,226 L54,106 L38,196 L34,210 L10,204 L8,184 L44,46 Z`;
+  let s = '';
+  if (!crew) s += path('M70,44 Q62,6 110,2 Q158,6 150,44 Q130,30 110,32 Q90,30 70,44Z', dk(c,.08), `stroke="${p.ol}" stroke-width="1.1"`) + line('M78,36 Q74,14 110,10 Q146,14 142,36', dk(c,.2), 1);
+  s += path(body, c, `stroke="${p.ol}" stroke-width="1.1"`);
+  let pat = '';
+  if (o.wash) pat += path('M66,70 L112,60 L122,92 L76,104Z', lt(c,.2), 'opacity=".5"') + path('M120,130 L160,120 L164,160 L126,170Z', lt(c,.16), 'opacity=".45"') + path('M14,150 L40,140 L44,176 L20,186Z', lt(c,.2), 'opacity=".5"');
+  if (o.fleece) for (let y=50; y<226; y+=7) for (let x=(y%14?12:15); x<210; x+=7) pat += `<circle cx="${x}" cy="${y}" r="1.4" fill="${dk(c,.14)}"/>`;
+  if (pat) s += `<clipPath id="${u}"><path d="${body}"/></clipPath><g clip-path="url(#${u})">${pat}</g>`;
+  if (crew){
+    s += path('M84,40 Q110,26 136,40 Q110,58 84,40Z', p.in);
+    s += line('M80,38 Q110,58 140,38', dk(c,.16), 6) + ribs(86,134,40,44,4,p.st,.3);
+  } else {
+    s += path('M84,42 Q110,20 136,42 Q110,56 84,42Z', p.in);
+    s += line('M100,52 L97,98', lt(c,.35), 2.4) + line('M120,52 L123,102', lt(c,.35), 2.4);
+    s += `<rect x="95" y="96" width="4" height="9" fill="${dk(c,.4)}"/><rect x="121" y="100" width="4" height="9" fill="${dk(c,.4)}"/>`;
+    /* poche kangourou */
+    s += path('M70,150 L150,150 L160,200 L60,200Z', dk(c,.05), `stroke="${p.ol}" stroke-width="1"`) + stitch('M74,155 L146,155', p.st) + line('M70,150 L60,200', dk(c,.45), 2) + line('M150,150 L160,200', dk(c,.45), 2);
+  }
+  /* bords-côtes */
+  s += path('M9,186 L38,196 L34,210 L10,204Z', dk(c,.14)) + path('M211,186 L182,196 L186,210 L210,204Z', dk(c,.14));
+  s += path('M52,208 L168,208 L168,226 L52,226Z', dk(c,.14)) + ribs(56,166,209,225,4,p.ol,.35);
+  s += stitch('M48,48 L58,104', p.st) + stitch('M172,48 L162,104', p.st);
+  /* plis */
+  s += path('M24,120 L42,100 L46,106Z', p.sh) + path('M196,126 L178,104 L175,110Z', p.sh) + path('M62,118 L100,140 L94,146Z', p.sh) + path('M150,112 L132,140 L138,142Z', p.sh);
+  s += path('M60,60 L92,54 L88,62Z', p.hi) + path('M180,64 L196,120 L191,120Z', p.hi);
+  return s;
+}
+
+/* ---------- vestes : workwear, jean, bomber, coupe-vent, coach ---------- */
+function dJacket(c, o, u){
+  const p = pal(c), k = o.k, stc = o.denim ? '#C98A3E' : p.st;
+  const body = `M78,28 Q116,42 154,28 L190,36 L226,180 L224,200 L198,206 L194,192 L178,100 L180,228 L52,228 L54,100 L38,192 L34,206 L8,200 L6,180 L42,36 Z`;
+  let s = '';
+  if (k === 'wind') s += path('M72,34 Q116,2 160,34 Q116,24 72,34Z', dk(c,.1), `stroke="${p.ol}" stroke-width="1"`);
+  s += path(body, c, `stroke="${p.ol}" stroke-width="1.1"`);
+  s += path('M82,30 Q116,18 150,30 Q116,44 82,30Z', p.in);
+  let pat = '';
+  if (k === 'bomber') for (let y=70; y<210; y+=26) pat += line(`M40,${y} Q116,${y+10} 192,${y}`, 'rgba(0,0,0,.2)', 1.4);
+  if (k === 'wind') pat += path('M60,60 L96,50 L70,200 L58,200Z', 'rgba(255,255,255,.08)') + path('M150,46 L166,52 L150,200 L140,200Z', 'rgba(255,255,255,.12)') + path('M8,182 L30,90 L36,92 L16,186Z', 'rgba(255,255,255,.1)');
+  if (pat) s += `<clipPath id="${u}"><path d="${body}"/></clipPath><g clip-path="url(#${u})">${pat}</g>`;
+  if (k === 'chore' || k === 'coach'){
+    s += path('M78,28 L114,42 L100,78 L68,48Z', lt(c,.04), `stroke="${p.ol}" stroke-width="1"`) + path('M154,28 L118,42 L132,78 L164,48Z', lt(c,.04), `stroke="${p.ol}" stroke-width="1"`);
+    s += stitch('M80,34 L108,46 L98,70', stc) + stitch('M152,34 L124,46 L134,70', stc);
+  }
+  if (k === 'bomber'){
+    s += line('M78,30 Q116,50 154,30', dk(c,.42), 9) + ribs(84,148,31,40,4,'#000',.25);
+    s += path('M9,182 L38,192 L34,206 L8,200Z', dk(c,.42)) + path('M223,182 L194,192 L198,206 L224,200Z', dk(c,.42)) + path('M52,212 L180,212 L180,228 L52,228Z', dk(c,.42)) + ribs(56,178,213,227,4,'#000',.3);
+    s += path('M30,100 L52,95 L57,121 L35,126Z', dk(c,.08), `stroke="${p.ol}" stroke-width="1"`) + line('M34,104 L52,100', '#BDBDB8', 1.6);
+  }
+  /* fermeture */
+  if (k === 'chore' || k === 'coach'){
+    s += line('M116,42 L116,228', dk(c,.45), 1.4);
+    [58,90,122,154,186,214].forEach(y => s += `<circle cx="123" cy="${y}" r="3.4" fill="${k==='coach'?'#D9D8D2':dk(c,.55)}" stroke="${dk(c,.6)}" stroke-width=".6"/>`);
+  } else {
+    s += line('M116,40 L116,228', '#B5B5B0', 2.6) + line('M116,40 L116,228', '#5d5d5a', .8, 'stroke-dasharray="1.5 1.5"') + `<rect x="113" y="60" width="6" height="12" fill="#C9C9C4"/>`;
+  }
+  if (k === 'chore'){
+    s += path('M64,94 L102,94 L102,132 L64,132Z', dk(c,.04), `stroke="${p.ol}" stroke-width="1"`) + stitch('M67,97 L99,97 L99,129 L67,129Z', stc);
+    if (o.denim) s += path('M130,94 L168,94 L168,132 L130,132Z', dk(c,.04), `stroke="${p.ol}" stroke-width="1"`) + stitch('M133,97 L165,97 L165,129 L133,129Z', stc) + path('M62,92 L104,92 L104,106 L62,106Z', dk(c,.1)) + path('M128,92 L170,92 L170,106 L128,106Z', dk(c,.1));
+    s += path('M60,152 L106,152 L106,202 L60,202Z', dk(c,.04), `stroke="${p.ol}" stroke-width="1"`) + stitch('M63,155 L103,155 L103,199 L63,199Z', stc);
+    s += path('M126,152 L172,152 L172,202 L126,202Z', dk(c,.04), `stroke="${p.ol}" stroke-width="1"`) + stitch('M129,155 L169,155 L169,199 L129,199Z', stc);
+    s += stitch('M10,180 L36,190', stc) + stitch('M222,180 L196,190', stc) + stitch('M54,222 L178,222', stc);
+  }
+  if (k === 'wind'){
+    s += line('M42,36 L78,28', lt(c,.3), 3, 'opacity=".55"') + line('M190,36 L154,28', lt(c,.3), 3, 'opacity=".55"');
+    s += line('M130,74 L168,64', '#8a8a86', 2) + `<rect x="166" y="60" width="4" height="9" fill="#9a9a96" transform="rotate(-15 168 64)"/>`;
+    s += `<rect x="58" y="222" width="7" height="11" fill="#555"/><rect x="168" y="222" width="7" height="11" fill="#555"/>` + line('M61,226 L58,240 M171,226 L174,240', '#6a6a66', 1.2);
+    s += path('M6,180 L34,190 L36,198 L8,190Z', 'rgba(255,255,255,.08)');
+  }
+  if (k === 'coach') s += line('M54,220 L180,220', lt(c,.25), 1.2, 'stroke-dasharray="6 3"') + `<rect x="64" y="217" width="6" height="16" fill="#cfcfc8"/>`;
+  s += stitch('M46,38 L58,98', stc) + stitch('M186,38 L174,98', stc);
+  /* plis durs */
+  s += path('M24,130 L44,110 L47,116Z', p.sh) + path('M208,136 L188,112 L185,118Z', p.sh) + path('M66,140 L108,168 L102,174Z', p.sh) + path('M168,120 L136,160 L142,163Z', p.sh);
+  s += path('M60,58 L96,50 L92,58Z', p.hi) + path('M190,70 L208,140 L203,140Z', p.hi);
+  return s;
+}
+
+/* ---------- bas : cargo, baggy, droit, slim, flare, jogging, technique ---------- */
+const PANTK = {
+  baggy:{h:[2,64,76,138], cr:100}, cargo:{h:[8,62,78,132], cr:98}, straight:{h:[16,64,76,124], cr:96},
+  slim:{h:[26,62,78,114], cr:94}, flare:{h:[2,62,78,138], cr:92, fl:1}, jog:{h:[28,62,78,112], cr:96}, tech:{h:[10,62,78,130], cr:98}
+};
+function dPants(c, o, u){
+  const p = pal(c), K = PANTK[o.k] || PANTK.straight, [lo,li,ri,ro] = K.h, cr = K.cr;
+  const bend = K.fl ? -10 : 3;
+  const body = `M14,8 L126,8 Q${(126+ro)/2+bend},150 ${ro},272 L${ri},272 L70,${cr} L${li},272 L${lo},272 Q${(14+lo)/2-bend},150 14,8 Z`;
+  const stc = o.jean ? '#C98A3E' : p.st;
+  let s = path(body, c, `stroke="${p.ol}" stroke-width="1.1"`);
+  let pat = '';
+  if (o.jean) pat += path(`M${lo+8},120 L${li-6},118 L${li-10},150 L${lo+10},152Z`, 'rgba(255,255,255,.13)') + path(`M${ri+8},140 L${ro-8},136 L${ro-10},166 L${ri+10},170Z`, 'rgba(255,255,255,.11)');
+  pat += path(`M70,${cr} L${li},272 L${li-10},272 L66,${cr+10}Z`, 'rgba(0,0,0,.22)');
+  s += `<clipPath id="${u}"><path d="${body}"/></clipPath><g clip-path="url(#${u})">${pat}</g>`;
+  /* ceinture, passants, bouton, braguette, poches */
+  s += path('M14,8 L126,8 L126,24 L14,24Z', o.k==='jog' ? dk(c,.12) : dk(c,.08), `stroke="${p.ol}" stroke-width=".8"`);
+  if (o.k === 'jog'){
+    s += ribs(18,122,9,23,4,p.ol,.35) + line('M64,24 Q60,44 54,52 M76,24 Q80,44 86,54', lt(c,.4), 2);
+    s += path(`M${lo},258 L${li},258 L${li},272 L${lo},272Z`, dk(c,.14)) + path(`M${ri},258 L${ro},258 L${ro},272 L${ri},272Z`, dk(c,.14));
+  } else {
+    [22,46,92,116].forEach(x => s += `<rect x="${x}" y="5" width="4.5" height="21" fill="${dk(c,.12)}" stroke="${p.ol}" stroke-width=".5"/>`);
+    s += `<circle cx="70" cy="16" r="3.2" fill="${o.jean ? '#B8925A' : dk(c,.45)}"/>`;
+    s += stitch('M77,24 L77,78 Q77,88 68,90', stc, 1);
+    s += line('M17,26 Q38,30 42,58', dk(c,.42), 1.4) + line('M123,26 Q102,30 98,58', dk(c,.42), 1.4);
+    if (o.jean) s += stitch('M100,30 L114,30 L114,44 L100,44', stc);
+    s += stitch(`M${lo+2},265 L${li-1},265`, stc) + stitch(`M${ri+1},265 L${ro-2},265`, stc);
+  }
+  s += stitch(`M15,26 Q${(14+lo)/2-bend+2},150 ${lo+2},262`, stc) + stitch(`M125,26 Q${(126+ro)/2+bend-2},150 ${ro-2},262`, stc);
+  if (o.k === 'cargo' || o.k === 'tech'){
+    const lx = (lo+14)/2, rx = (ro+126)/2;
+    s += path(`M${lx-4},124 L${lx+30},122 L${lx+30},178 L${lx-2},180Z`, dk(c,.05), `stroke="${p.ol}" stroke-width="1"`) + stitch(`M${lx-1},128 L${lx+27},126 L${lx+27},175 L${lx+1},177`, stc);
+    s += path(`M${rx+4},124 L${rx-30},122 L${rx-30},178 L${rx+2},180Z`, dk(c,.05), `stroke="${p.ol}" stroke-width="1"`) + stitch(`M${rx+1},128 L${rx-27},126 L${rx-27},175 L${rx-1},177`, stc);
+    if (o.k === 'cargo'){
+    s += path(`M${lx-6},116 L${lx+32},114 L${lx+32},130 L${lx-5},132Z`, dk(c,.12), `stroke="${p.ol}" stroke-width=".8"`) + path(`M${rx+6},116 L${rx-32},114 L${rx-32},130 L${rx+5},132Z`, dk(c,.12), `stroke="${p.ol}" stroke-width=".8"`);
+    s += `<circle cx="${lx+13}" cy="126" r="2.2" fill="${dk(c,.5)}"/><circle cx="${rx-13}" cy="126" r="2.2" fill="${dk(c,.5)}"/>`;
+    } else {
+    s += line(`M${lx},132 L${lx+26},126`, '#5a5c60', 1.8) + line(`M${rx},132 L${rx-26},126`, '#5a5c60', 1.8);
+    s += line(`M${lo+6},196 Q${(lo+li)/2},188 ${li-4},196`, dk(c,.4), 1.2) + line(`M${ri+4},196 Q${(ri+ro)/2},188 ${ro-6},196`, dk(c,.4), 1.2);
+    s += `<rect x="${lo+4}" y="250" width="${li-lo-8}" height="4" fill="${dk(c,.3)}"/><rect x="${ri+4}" y="250" width="${ro-ri-8}" height="4" fill="${dk(c,.3)}"/>`;
+    }
+  }
+  if (o.loop) s += path('M22,30 L30,30 L32,70 L24,70Z', dk(c,.1), `stroke="${p.ol}" stroke-width=".8"`);
+  /* plis au genou et à la cheville */
+  const xl = (lo+li)/2, xr = (ri+ro)/2;
+  s += path(`M${xl-16},174 L${xl+12},182 L${xl-6},188Z`, p.sh) + path(`M${xr-12},204 L${xr+16},196 L${xr+6},210Z`, p.sh);
+  s += path(`M${xl-12},236 L${xl+14},242 L${xl-4},246Z`, p.sh) + path(`M${xr+10},232 L${xr-14},240 L${xr+2},244Z`, p.sh);
+  s += path(`M${xl-6},70 L${xl+8},66 L${xl+2},110 L${xl-6},112Z`, p.hi);
+  return s;
+}
+
+/* ---------- chaussures (paire vue du dessus, pointe en haut) ---------- */
+function shoe(c, o, k){
+  const p = pal(c), c2 = o.c2 || dk(c,.2);
+  const sole = 'M30,2 C48,1 58,14 60,34 C62,54 58,74 56,92 C54,110 46,120 33,120 C20,120 12,111 10,96 C8,80 4,60 4,40 C4,18 14,3 30,2 Z';
+  const up   = 'M30,7 C45,6 54,17 55,35 C57,54 53,73 51,90 C49,106 43,114 33,114 C22,114 16,107 15,95 C13,80 9,60 9,40 C9,21 18,8 30,7 Z';
+  let s = '';
+  if (k === 'trail') s += path(sole, '#1d1d1a', 'stroke="#1d1d1a" stroke-width="7" stroke-dasharray="3 3"');
+  if (k === 'platform') s += `<g transform="translate(32 61) scale(1.07) translate(-32 -61)">${path(sole, dk(c2,.12), `stroke="${dk(c2,.3)}" stroke-width="1"`)}</g>`;
+  s += path(sole, k === 'derby' ? c2 : (k==='retro'||k==='runner'||k==='trail' ? lt(c2, k==='runner'?.1:0) : (o.c2 || '#e9e7e1')), `stroke="${pal(c2).ol}" stroke-width="1"`);
+  if (k === 'derby') s += stitch('M30,5 C46,4 56,16 57,34 C59,54 55,74 53,92 C51,108 44,117 33,117 C21,117 14,109 13,96', '#C8A57E', .9);
+  s += path(up, c, `stroke="${p.ol}" stroke-width="1"`);
+  /* zones de la tige */
+  if (k === 'runner'){
+    for (let y=14; y<34; y+=4) for (let x=16+(y%8?2:0); x<48; x+=4) s += `<circle cx="${x}" cy="${y}" r=".9" fill="${dk(c,.3)}"/>`;
+    s += path('M9,56 L24,46 L24,86 L14,94Z', c2) + path('M55,52 L40,44 L40,84 L51,92Z', c2) + path('M18,96 C24,104 42,104 48,96 L48,112 L18,112Z', c2);
+  }
+  if (k === 'retro') s += path('M9,54 C16,48 22,50 24,58 L22,92 L14,96Z', c2) + path('M55,52 C48,46 42,48 40,56 L42,90 L50,94Z', c2) + path('M22,104 L44,104 L42,114 L24,114Z', c2);
+  if (k === 'skate'){
+    s += path('M12,40 C14,16 22,9 30,9 C42,9 52,18 53,40 C40,32 24,32 12,40Z', dk(c,.08)) + stitch('M14,38 C24,31 40,31 51,38', p.st);
+    for (let i=0;i<40;i++){ const x=14+((i*37)%38), y=46+((i*53)%54); s += `<rect x="${x}" y="${y}" width="1" height="1" fill="${lt(c,.15)}"/>`; }
+  }
+  if (k === 'trail') s += path('M12,28 C14,10 24,5 30,5 C44,5 52,12 54,28 C44,22 22,22 12,28Z', c2) + path('M9,60 L22,54 L20,90 L14,94Z', dk(c,.2)) + path('M55,58 L42,52 L44,88 L50,92Z', dk(c,.2));
+  if (k === 'low') for (let y=16; y<30; y+=4) for (let x=20+(y%8?2:0); x<44; x+=4) s += `<circle cx="${x}" cy="${y}" r=".8" fill="${dk(c,.22)}"/>`;
+  if (k === 'derby') s += line('M12,52 Q33,44 54,52', p.ol, 1) + path('M28,18 L38,18 L37,22 L29,22Z', 'rgba(255,255,255,.4)');
+  /* languette, oeillets, lacets */
+  const rows = k === 'high' ? 8 : (k === 'derby' ? 4 : 6), y0 = k === 'derby' ? 52 : 36, gap = k === 'high' ? 7 : 8;
+  if (k !== 'derby') s += path(`M21,${y0-3} L41,${y0-3} L42,${y0+rows*gap} L20,${y0+rows*gap}Z`, k==='skate' ? lt(c,.06) : dk(c,.06), `stroke="${p.ol}" stroke-width=".6"`);
+  const lace = k === 'trail' ? '#C9C24A' : (p.dark ? '#E9E7E1' : (k==='derby' ? '#2a1a10' : lt(c,.4)));
+  if (k === 'trail'){
+    let z = 'M20,38'; for (let i=0;i<6;i++) z += ` L${i%2?20:42},${42+i*7}`; s += line(z, lace, 1.4) + `<rect x="28" y="84" width="7" height="9" fill="#2a2a24"/>`;
+  } else for (let i=0;i<rows;i++){
+    const y = y0 + i*gap;
+    s += `<circle cx="18" cy="${y}" r="1.7" fill="${dk(c,.55)}"/><circle cx="44" cy="${y}" r="1.7" fill="${dk(c,.55)}"/>`;
+    s += line(`M18,${y} L44,${y+(i%2?-2:2)}`, lace, 2.2);
+  }
+  if (k === 'high'){ s += path('M14,92 C14,80 52,80 52,92 L54,112 C46,120 20,120 12,112Z', dk(c,.04), `stroke="${p.ol}" stroke-width="1"`) + stitch('M17,94 C18,85 48,85 49,94', p.st); }
+  /* col et semelle intérieure */
+  const cy = k === 'high' ? 101 : 92;
+  s += path(`M19,${cy-4} C20,${cy-12} 46,${cy-12} 47,${cy-4} C48,${cy+8} 42,${cy+15} 33,${cy+15} C24,${cy+15} 18,${cy+8} 19,${cy-4}Z`, dk(c,.6));
+  s += path(`M23,${cy-2} C24,${cy-8} 42,${cy-8} 43,${cy-2} C43,${cy+8} 38,${cy+11} 33,${cy+11} C28,${cy+11} 23,${cy+8} 23,${cy-2}Z`, k==='derby' ? '#B98C64' : '#3b3b39');
+  s += `<rect x="29" y="${cy+14}" width="8" height="6" fill="${k==='retro'||k==='runner' ? c2 : dk(c,.15)}"/>`;
+  /* couture latérale + reflet de flash dur */
+  s += stitch('M11,44 C11,62 14,80 16,96', p.st) + stitch('M53,44 C53,62 51,80 49,96', p.st);
+  s += path('M22,13 L36,11 L34,15 L23,17Z', 'rgba(255,255,255,.55)') + path('M50,30 L53,46 L51,47 L48,32Z', 'rgba(255,255,255,.35)');
+  if (k === 'runner' || k === 'derby') s += path('M14,30 L18,22 L20,23 L16,32Z', 'rgba(255,255,255,.6)');
+  return s;
+}
+function dShoes(c, o){
+  const k = o.k || 'low';
+  return `<g transform="translate(84 4) rotate(5 32 61)">${shoe(c,o,k)}</g><g transform="translate(70 8) rotate(-7 -32 61) scale(-1 1)">${shoe(c,o,k)}</g>`;
+}
+
+/* ---------- accessoires ---------- */
+function dCap(c){
+  const p = pal(c);
+  let s = path('M20,66 C18,108 94,108 92,66 C80,80 32,80 20,66Z', dk(c,.06), `stroke="${p.ol}" stroke-width="1"`);
+  s += stitch('M26,74 C28,98 84,98 86,74', p.st) + stitch('M30,80 C34,96 78,96 82,80', p.st);
+  s += `<circle cx="56" cy="50" r="40" fill="${c}" stroke="${p.ol}" stroke-width="1"/>`;
+  s += path('M18,62 C24,40 88,40 94,62 C88,76 24,76 18,62Z', lt(c,.05));
+  [[56,10],[22,32],[90,32]].forEach(([x,y]) => s += line(`M56,48 L${x},${y}`, p.ol, 1) + stitch(`M${56+(x<56?-3:x>56?3:2)},48 L${x+(x<56?-2:x>56?2:3)},${y+2}`, p.st));
+  s += line('M18,62 C24,40 88,40 94,62', p.ol, 1);
+  [[40,30],[72,30],[34,46]].forEach(([x,y]) => s += `<circle cx="${x}" cy="${y}" r="1.4" fill="${p.in}"/>`);
+  s += `<circle cx="56" cy="48" r="4.2" fill="${dk(c,.2)}" stroke="${p.ol}" stroke-width=".6"/>`;
+  s += path('M34,20 L52,14 L50,18 L36,24Z', 'rgba(255,255,255,.22)') + path('M30,84 L48,90 L46,92 L30,87Z', 'rgba(255,255,255,.15)');
+  return s;
+}
+function dBeanie(c){
+  const p = pal(c);
+  let s = path('M10,92 L10,36 C10,10 30,4 50,4 C70,4 90,10 90,36 L90,92Z', c, `stroke="${p.ol}" stroke-width="1"`);
+  s += ribs(16,86,14,58,5,dk(c,.35),.6);
+  s += path('M7,58 L93,58 L93,94 L7,94Z', dk(c,.14), `stroke="${p.ol}" stroke-width="1"`) + ribs(11,90,60,92,5,dk(c,.45),.7);
+  s += line('M7,58 L93,58', lt(c,.3), 1.4) + path('M22,12 L40,7 L38,11 L24,16Z', 'rgba(255,255,255,.25)');
+  s += `<rect x="62" y="68" width="16" height="12" fill="${dk(c,.3)}"/>`;
+  return s;
+}
+function dBucket(c){
+  const p = pal(c);
+  let s = `<circle cx="58" cy="58" r="56" fill="${dk(c,.06)}" stroke="${p.ol}" stroke-width="1"/>`;
+  [51,46,41].forEach(r => s += `<circle cx="58" cy="58" r="${r}" fill="none" stroke="${p.st}" stroke-width=".9" stroke-dasharray="3 2.4"/>`);
+  s += `<circle cx="58" cy="56" r="34" fill="${c}" stroke="${p.ol}" stroke-width="1"/><circle cx="58" cy="56" r="20" fill="${lt(c,.04)}" stroke="${p.ol}" stroke-width=".8"/>`;
+  s += `<circle cx="58" cy="56" r="17" fill="none" stroke="${p.st}" stroke-width=".9" stroke-dasharray="3 2.4"/><circle cx="34" cy="44" r="2" fill="${p.in}"/><circle cx="82" cy="44" r="2" fill="${p.in}"/>`;
+  s += path('M30,30 L48,22 L46,26 L32,34Z', 'rgba(255,255,255,.2)') + path('M70,96 L96,86 L98,90 L72,100Z', 'rgba(0,0,0,.25)');
+  return s;
+}
+function dGlasses(c){
+  let s = line('M6,18 L110,14', '#151515', 3) + line('M10,24 L106,22', '#151515', 2.4);
+  s += `<ellipse cx="31" cy="26" rx="24" ry="18" fill="${c}" fill-opacity=".78" stroke="#141414" stroke-width="3.4"/><ellipse cx="85" cy="26" rx="24" ry="18" fill="${c}" fill-opacity=".78" stroke="#141414" stroke-width="3.4"/>`;
+  s += line('M53,20 Q58,13 63,20', '#141414', 3);
+  s += path('M18,18 L30,13 L29,17 L19,21Z', 'rgba(255,255,255,.75)') + path('M72,18 L84,13 L83,17 L73,21Z', 'rgba(255,255,255,.75)');
+  return s;
+}
+function dBag(c){
+  const p = pal(c);
+  let s = line('M20,60 C8,6 132,6 120,60', dk(c,.15), 9) + line('M20,60 C8,6 132,6 120,60', p.st, .9, 'stroke-dasharray="3 2.4"');
+  s += `<rect x="96" y="18" width="16" height="11" fill="none" stroke="#B5B5B0" stroke-width="2.4" transform="rotate(28 104 24)"/>`;
+  s += path('M20,54 L120,54 Q128,54 128,64 L128,104 Q128,114 118,114 L22,114 Q12,114 12,104 L12,64 Q12,54 20,54Z', c, `stroke="${p.ol}" stroke-width="1"`);
+  s += line('M20,63 L120,63', '#8d8d89', 2) + `<rect x="98" y="60" width="9" height="6" fill="#B5B5B0"/>`;
+  s += path('M28,74 L112,74 L112,106 L28,106Z', dk(c,.1), `stroke="${p.ol}" stroke-width=".8"`) + line('M32,79 L108,79', '#7d7d79', 1.6) + `<rect x="46" y="76" width="6" height="10" fill="#B5B5B0"/>`;
+  s += stitch('M16,60 L124,60', p.st) + path('M20,57 L60,56 L58,59 L22,60Z', 'rgba(255,255,255,.18)');
+  return s;
+}
+
+const DRAW = {tee:dTee, hoodie:dHoodie, jacket:dJacket, pants:dPants, shoes:dShoes, cap:dCap, beanie:dBeanie, bucket:dBucket, glasses:dGlasses, bag:dBag};
+const RCACHE = {};
+function art(id){
+  if (!RCACHE[id]){ const p = PIECES[id]; RCACHE[id] = DRAW[p.d](p.c, p.o || {}, 'CLIPID'); }
+  return RCACHE[id].replace(/CLIPID/g, uid('k'));  /* id unique : un clipPath caché ne doit pas servir de référence */
+}
+/* pièce seule, centrée dans sa vignette */
+function pieceSVG(id, pad=14, small=true){
+  const [w,h] = boxOf(id), m = Math.max(w,h) + pad*2;
+  return `<svg viewBox="${(w-m)/2} ${(h-m)/2} ${m} ${m}" aria-hidden="true"><g filter="url(#${small?'fsS':'fs'})">${art(id)}</g></svg>`;
+}
+/* place une pièce [x,y,rot,échelle] — l'ombre est sur un groupe non tourné pour garder une seule direction de lumière */
+function placed(id, L, cls=''){
+  const [w,h] = boxOf(id), [x,y,r,s] = L;
+  return `<g class="pc ${cls}" data-pc="${id}" filter="url(#fs)"><g transform="translate(${x} ${y}) rotate(${r} ${w*s/2} ${h*s/2}) scale(${s})">${art(id)}</g></g>`;
+}
+const ZORD = {bottom:0, shoes:1, top:2, outer:3, acc:4};
+function layOf(post, id){ return (post && post.lay && post.lay[id]) || LAY[PIECES[id].cat]; }
+
+/* éléments du sol (photo de nuit) */
+function groundSVG(f){
+  switch(f){
+    case 'line':  return `<g filter="url(#wear)"><path d="M262,0 L306,0 L412,92 L412,140Z" fill="#DAD8CE" opacity=".62"/></g><path d="M0,690 L70,672 L96,690 L160,676" fill="none" stroke="#111" stroke-width="1.6" opacity=".7"/>`;
+    case 'joint': return `<path d="M0,318 L412,300" stroke="#191918" stroke-width="3"/><path d="M0,321 L412,303" stroke="#5a5955" stroke-width="1" opacity=".5"/><path d="M226,0 L238,859" stroke="#1d1d1c" stroke-width="2"/>`;
+    case 'drain': { let s = `<rect x="292" y="96" width="104" height="64" fill="#141413" stroke="#4a4a46" stroke-width="3"/>`; for (let x=302; x<392; x+=10) s += `<rect x="${x}" y="104" width="5" height="48" fill="#3c3c39"/>`; return s + `<path d="M292,160 L396,160" stroke="#000" stroke-width="5" opacity=".6"/>`; }
+    case 'wax':   return `<path d="M-10,250 L420,170" stroke="#1a1a19" stroke-width="18" opacity=".35"/><path d="M-10,276 L420,198" stroke="#1a1a19" stroke-width="5" opacity=".4"/><path d="M0,770 L412,700" stroke="#5c5b57" stroke-width="2" opacity=".5"/>`;
+    case 'puddle':return `<path d="M232,640 C260,600 340,606 380,630 C420,656 400,708 350,716 C300,724 250,712 236,690 C226,672 222,656 232,640Z" fill="#0b0b0b" opacity=".85"/><path d="M290,636 L330,632 L326,640 L292,644Z" fill="#fff" opacity=".55"/><path d="M262,676 L276,674 L274,678 L263,680Z" fill="#fff" opacity=".35"/>`;
+  }
+  return '';
+}
+/* composition « photo » complète d'un post */
+function sceneSVG(post, ids, vb='0 0 412 859', layFn){
+  ids = ids || post.pieces;
+  const sorted = [...ids].sort((a,b) => ZORD[PIECES[a].cat] - ZORD[PIECES[b].cat]);
+  return `<svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${groundSVG(post.feat)}${sorted.map(id => placed(id, (layFn||layOf)(post, id))).join('')}</svg>`;
+}
+const LOGO = (acc='#C3FF00', ink='#F5F5F0') => `<rect x="0" y="0" width="22" height="5" fill="${ink}"/><rect x="0" y="0" width="6" height="20" fill="${ink}"/><rect x="16" y="0" width="6" height="20" fill="${ink}"/><rect x="8" y="7" width="6" height="21" fill="${acc}"/>`;
+
+/* ——— 4. ICÔNES — fil de fer 1.5, extrémités carrées, angles vifs, plein = actif ——— */
+const IC = {
+  heart:'M12,20 L3.75,11.75 L3.75,7 L6.75,4 L9.5,4 L12,6.5 L14.5,4 L17.25,4 L20.25,7 L20.25,11.75 Z',
+  crit:'M3.75,4.75 H20.25 V15.75 H10 L5.75,20 V15.75 H3.75 Z',
+  save:'M6,3.75 H18 V20.5 L12,15.5 L6,20.5 Z',
+  share:'M12,3.5 V15 M7.5,8 L12,3.5 L16.5,8 M5,11.5 V20.25 H19 V11.5',
+  dna:'M9.25,2.75h5.5v5.5h-5.5z M2.75,15.75h5.5v5.5h-5.5z M15.75,15.75h5.5v5.5h-5.5z M12,8.25V12 M5.5,15.75V12H18.5V15.75',
+  defy:'M5,5 L19,19 M19,5 L5,19 M3,16 L8,21 M16,21 L21,16',
+  close:'M5,5 L19,19 M19,5 L5,19'
+};
+const icon = (n, on=false, cls='') => `<svg class="${cls}" viewBox="0 0 24 24" fill="${on?'currentColor':'none'}" stroke="currentColor" stroke-width="1.5" stroke-linecap="square" stroke-miterlimit="10" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
+const closeBtn = (lbl='Fermer') => `<button class="ib" data-act="sheet-close" aria-label="${lbl}">${icon('close')}</button>`;
+
+/* ——— 5. FEED ——— */
+const feed = $('#feed');
+const mains = p => p.pieces.filter(id => PIECES[id].cat !== 'acc');
+const nextGen = p => (p.drop ? 0 : p.gen) + 1;
+const genTag = p => p.drop ? '<span class="g dropg">DROP</span>' : (p.gen === 0 ? '<span class="g root">G<b>0</b></span>' : `<span class="g">G${p.gen}</span>`);
+
+function pcsHTML(p){
+  return p.pieces.map(id => {
+    const pc = PIECES[id], inh = id === p.inh, imp = id === p.imposed, sec = pc.cat === 'acc';
+    return `<li class="${inh||imp?'inh':''} ${sec?'sec':''}"><span class="sq" aria-hidden="true"></span><span>${pc.n}</span>${inh?`<span class="stamp">HÉRITÉE ×${p.inhX}</span>`:''}${imp?'<span class="stamp">IMPOSÉE</span>':''}${sec?'<span class="sr">(secondaire)</span>':''}</li>`;
+  }).join('');
+}
+function friseHTML(p){
+  const g = p.drop ? 0 : p.gen, s = Math.max(0, g-3), a = [];
+  for (let k=s; k<s+5; k++) a.push(`<span class="t ${k===g?'cur':(k>g?'next':'')}"></span>`);
+  return `<button class="frise" data-act="dna" aria-label="Ouvrir la lignée ${p.code}"><span class="tr" aria-hidden="true">${a.join('<span class="cut"></span>')}</span><span class="lab">${p.drop?'RACINE DU JOUR':(g?`G${s} → G${g}`:'RACINE')} · ADN</span></button>`;
+}
+function rb(act, ic, pressed, n, label){
+  const tog = pressed !== null;
+  return `<button class="rb" data-act="${act}" ${tog?`aria-pressed="${pressed}"`:''} aria-label="${label}">${icon(ic,false,tog?'ico-off':'')}${tog?icon(ic,true,'ico-on'):''}<span class="n" aria-hidden="true">${n}</span></button>`;
+}
+function railHTML(p){
+  const L = state.liked.has(p.id), S = state.saved.has(p.id), C = !!state.crit[p.id];
+  return `<div class="rail">
+    ${rb('like','heart',L,fmt(p.likes+(L?1:0)),`J'aime, ${fmt(p.likes+(L?1:0))}`)}
+    ${rb('crit','crit',C,fmt(p.crits+(C?1:0)),'Critique en 3 tags')}
+    ${rb('save','save',S,fmt(p.saves+(S?1:0)),'Enregistrer')}
+    ${rb('share','share',null,fmt(p.shares),'Partager')}
+    ${rb('dna','dna',null,'ADN','Voir la lignée (ADN)')}
+    ${rb('defy','defy',null,'DÉFIER','Défier en Battle')}
+    <button class="mutate" data-act="mutate" aria-label="Muter cette tenue (${fmtSp(p.muts)} mutations). Appui long : Fit Builder direct"><span class="sqr" aria-hidden="true"><span class="leg"></span></span><span class="lb" aria-hidden="true">MUTATE</span><span class="n" aria-hidden="true">${fmtSp(p.muts)}</span></button>
+  </div>`;
+}
+function postHTML(p, i, n){
+  const F = state.followed.has(p.user);
+  return `<article class="post" id="post-${p.id}" data-id="${p.id}" aria-posinset="${i+1}" aria-setsize="${n}" aria-labelledby="t-${p.id}">
+    <div class="scene ${p.ground==='conc'?'concrete':''}">${sceneSVG(p)}<div class="hot"></div><div class="vig"></div><div class="grain"></div></div>
+    <div class="veil"></div>
+    <div class="gen" aria-hidden="true">${genTag(p)}<div class="meta">${p.code}${p.drop?'':`·G${p.gen}·${p.br}`}<span> · ${p.meta}</span></div></div>
+    <h2 class="sr" id="t-${p.id}">${p.drop?'Daily Drop':'Génération '+p.gen}, tenue de @${p.user}, style ${p.style}, lignée ${p.code}</h2>
+    <div class="info">
+    <div class="who"><span class="ava" aria-hidden="true">${p.user[0].toUpperCase()}</span>
+    <div class="id"><div class="nm">@${p.user}${p.official?'<span class="off">OFFICIEL</span>':''}</div><div class="st">${p.style}</div></div>
+    <button class="follow" data-act="follow" aria-pressed="${F}" aria-label="Suivre @${p.user}">${F?'SUIVI':'SUIVRE'}</button></div>
+    <p class="cap">${p.cap}</p>
+    <ul class="pcs" aria-label="Pièces de la tenue">${pcsHTML(p)}</ul>
+    ${p.first?'<button class="btn-t first" data-act="mutate">Sois le premier à muter →</button>':''}
+    ${p.drop?`<p class="lab first accent"><span data-clockh>17 H 42</span> RESTANTES</p>`:''}
+    </div>
+    ${railHTML(p)}
+    ${friseHTML(p)}
+  </article>`;
+}
+function visible(){
+  if (state.filter === 'follow') return POSTS.filter(p => state.followed.has(p.user));
+  if (state.filter === 'drop') return POSTS.filter(p => p.drop);
+  return POSTS;
+}
+function renderFeed(){
+  const list = visible();
+  feed.innerHTML = list.length ? list.map((p,i) => postHTML(p,i,list.length)).join('') :
+    `<div class="empty"><p class="h2">PERSONNE<br>ENCORE.</p><p class="ed mute">Suis un styliste depuis son post : ses tenues arriveront ici.</p><button class="btn btn-s" data-filter="all">Revenir à « Pour toi »</button></div>`;
+  state.idx = 0; feed.scrollTop = 0;
+}
+function setFilter(f){
+  state.filter = f;
+  $$('.ftab').forEach(b => b.setAttribute('aria-selected', b.dataset.filter === f));
+  renderFeed(); doFlash();
+}
+/* mise à jour en place (garde le focus) */
+function syncPost(id){
+  const p = P(id), el = $('#post-'+id); if (!el) return;
+  const L = state.liked.has(id), S = state.saved.has(id), C = !!state.crit[id];
+  const set = (act, on, n, lbl) => { const b = $(`[data-act="${act}"]`, el); if (on !== null) b.setAttribute('aria-pressed', on); $('.n', b).textContent = n; if (lbl) b.setAttribute('aria-label', lbl); };
+  set('like', L, fmt(p.likes+(L?1:0)), `J'aime, ${fmt(p.likes+(L?1:0))}`);
+  set('crit', C, fmt(p.crits+(C?1:0)));
+  set('save', S, fmt(p.saves+(S?1:0)));
+  const m = $('.mutate', el); $('.n', m).textContent = fmtSp(p.muts);
+  $$('.follow').forEach(b => { const u = P(b.closest('.post').dataset.id).user, on = state.followed.has(u); b.setAttribute('aria-pressed', on); b.textContent = on ? 'SUIVI' : 'SUIVRE'; });
+}
+function goPost(i){
+  const n = feed.querySelectorAll('.post').length; if (!n) return;
+  i = Math.max(0, Math.min(n-1, i));
+  feed.scrollTo({top: i * feed.clientHeight, behavior: RM.matches ? 'auto' : 'smooth'});
+}
+function doFlash(){
+  if (RM.matches || !state.flashOn) return;
+  const f = $('#flash'); f.classList.add('go'); setTimeout(() => f.classList.remove('go'), 60);
+}
+let snapT;
+feed.addEventListener('scroll', () => { clearTimeout(snapT); snapT = setTimeout(() => {
+  const i = Math.round(feed.scrollTop / feed.clientHeight);
+  if (i !== state.idx){ state.idx = i; doFlash(); }
+}, 90); }, {passive:true});
+feed.addEventListener('dblclick', e => {
+  const post = e.target.closest('.post'); if (!post || e.target.closest('button')) return;
+  const id = post.dataset.id; if (!state.liked.has(id)){ state.liked.add(id); syncPost(id); }
+  buzz(H.light); doFlash();
+});
+
+/* ——— 6. COUCHES (overlays, feuille) — inert + focus + Échap ——— */
+const stack = [];
+const SHEET = $('#sheet'), SCRIM = $('#scrim');
+function syncInert(){
+  $('#base').inert = stack.length > 0;
+  stack.forEach((l,i) => l.inert = i !== stack.length-1);
+}
+function openLayer(el, focusSel){
+  if (!stack.includes(el)){ el._ret = document.activeElement; stack.push(el); }
+  el.classList.add('on'); el.setAttribute('aria-hidden','false'); syncInert();
+  requestAnimationFrame(() => { const f = (focusSel && $(focusSel, el)) || $('[tabindex="-1"]', el) || $('button, input', el); if (f) f.focus({preventScroll:true}); });
+}
+function closeLayer(el, restore=true){
+  const i = stack.indexOf(el); if (i < 0) return;
+  stack.splice(i,1); el.classList.remove('on'); el.setAttribute('aria-hidden','true'); el.inert = false;
+  if (el === SHEET) SCRIM.classList.remove('on');
+  syncInert();
+  if (restore && el._ret && document.contains(el._ret) && !el._ret.closest('[aria-hidden="true"]')) el._ret.focus({preventScroll:true});
+}
+function openSheet(html, focusSel){ $('#sBody').innerHTML = html; SCRIM.classList.add('on'); openLayer(SHEET, focusSel); }
+const closeSheet = () => closeLayer(SHEET);
+let toastT;
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+
+function posterHTML(p){
+  const k = p.inh || p.imposed, x = p.inhX;
+  const title = p.inh ? `${PIECES[k].s.replace(/^(le|la|les) /,'').toUpperCase()} A SURVÉCU ${x} GÉN.` : (p.drop ? 'DAILY DROP · BOMBER ORANGE' : 'NOUVELLE RACINE · G0');
+  return `<div class="poster"><div class="pv">${sceneSVG(p, null, '20 90 380 640')}</div>
+    <div><svg viewBox="0 0 22 28" width="16" height="20" aria-hidden="true">${LOGO()}</svg>
+    <p class="lab accent" style="margin-top:14px">SURVIVOR</p><p class="h2" style="margin-top:6px">${title}</p>
+    <p class="lab mute" style="margin-top:10px">${p.code}${p.drop?'':`·G${p.gen}·${p.br}`}</p></div></div>`;
+}
+function shareSheet(p){
+  openSheet(`<div class="shd"><h2 class="h2" id="sTitle">PARTAGER</h2>${closeBtn()}</div>${posterHTML(p)}
+    <button class="btn btn-p full" data-act="copy" data-code="${p.code}">COPIER LE LIEN</button>
+    <p class="lab mute" id="copied" style="margin-top:10px;min-height:14px"></p>
+    <div class="shr"><button class="btn btn-s" data-act="fake-share" data-t="Story">STORY</button><button class="btn btn-s" data-act="fake-share" data-t="Export 9:16">EXPORT 9:16</button><button class="btn btn-s" data-act="fake-share" data-t="Autres apps">PLUS</button></div>
+    <p class="lab mute" style="margin-top:14px">Simulation : rien ne quitte cette page.</p>`);
+}
+function critSheet(p){
+  const sel = new Set(state.crit[p.id] || []);
+  openSheet(`<div class="shd"><h2 class="h2" id="sTitle">CRITIQUE<br>EN 3 TAGS</h2>${closeBtn()}</div>
+    <p class="small mute" style="margin-bottom:14px">Pas de commentaire libre : choisis jusqu'à 3 mots, le styliste voit la synthèse.</p>
+    <div class="chips" role="group" aria-label="Tags de critique">${CRIT.map(c => `<button class="chip" data-act="tag" data-tag="${c}" aria-pressed="${sel.has(c)}">${c}</button>`).join('')}</div>
+    <p class="lab mute" id="tagN" style="margin:14px 0">${sel.size} / 3</p>
+    <button class="btn btn-p full" data-act="send-crit" data-id="${p.id}">ENVOYER LA CRITIQUE</button>`);
+}
+function defySheet(p){
+  openSheet(`<div class="shd"><div><p class="lab" style="color:var(--acc2)">BATTLE · V1</p><h2 class="h2" id="sTitle" style="margin-top:6px">DÉFIER @${p.user.toUpperCase()}</h2></div>${closeBtn()}</div>
+    <p class="ed" style="margin-bottom:12px">Deux tenues, un vote anonyme, un seul gagnant.</p>
+    <p class="small mute" style="margin-bottom:16px">Les Battles ouvrent juste après le lancement. On te prévient dès que tu peux défier cette tenue.</p>
+    <button class="btn btn-s full" data-act="battle-notify" aria-pressed="${state.battle}">${state.battle?'ALERTE ACTIVÉE':'M’AVERTIR À L’OUVERTURE'}</button>`);
+}
+function rowHTML(p){
+  const k = p.inh || p.imposed || p.pieces[0];
+  return `<li><button class="rowb" data-act="goto-post" data-id="${p.id}"><span class="thumb">${pieceSVG(k)}</span><span style="flex:1;min-width:0"><span class="lab" style="display:block">${p.code} · ${p.drop?'DROP':'G'+p.gen}</span><span class="small" style="display:block;margin-top:4px">@${p.user} — ${p.style}</span><span class="small mute" style="display:block">${PIECES[k].n}${p.inh?' · héritée':''}</span></span><span class="lab">+${fmtSp(p.muts)}</span></button></li>`;
+}
+
+/* ——— 7. MUTATE — garder 1 pièce principale, remplacer toutes les autres (D-002) ——— */
+const M = {p:null, step:1, keep:null, picks:{}, sec:null};
+const LAYC = {top:[20,30,-5,.82], outer:[16,28,-4,.82], bottom:[220,16,5,1], shoes:[24,236,-6,.6], acc:[332,26,12,.6]};
+const slotCats = () => mains(M.p).filter(id => id !== M.keep).map(id => PIECES[id].cat);
+function layC(id, list){
+  const cat = PIECES[id].cat;
+  if (cat === 'top' && list.some(i => PIECES[i].cat === 'outer')) return [120,224,-6,.45];
+  return LAYC[cat];
+}
+let lpT = null, lpAt = 0;  /* horodatage du dernier appui long */
+async function splitAnim(post){
+  if (RM.matches) return;
+  const sp = $('#split'), sc = $('.scene', post); sp.innerHTML = '';
+  ['b1','b2','b3'].forEach(c => { const d = document.createElement('div'); d.className = 'band '+c; d.appendChild(sc.cloneNode(true)); sp.appendChild(d); });
+  sp.classList.add('on'); void sp.offsetWidth; sp.classList.add('run');
+  await wait(360);
+}
+async function startMutate(p, long=false){
+  if (state.mutated[p.id]) return doneSheet(p);
+  M.p = p; M.picks = {}; M.sec = null;
+  if (p.drop){ M.keep = p.imposed; M.step = 2; }
+  else if (long){ M.keep = p.inh || mains(p)[0]; M.step = 2; }
+  else { M.keep = null; M.step = 1; }
+  const post = $('#post-'+p.id);
+  if (post && state.view === 'feed' && !stack.length) await splitAnim(post);
+  renderM(); openLayer($('#ovMutate'), '#mHead');
+  $('#split').className = 'split';
+  if (long) toast(`Fit Builder direct · ${PIECES[M.keep].s} déjà gardé`);
+}
+function doneSheet(p){
+  const m = state.mutated[p.id];
+  openSheet(`<div class="shd"><h2 class="h2" id="sTitle">DÉJÀ MUTÉ</h2>${closeBtn()}</div>
+    <p class="ed" style="margin-bottom:10px">Ta G${m.gen} est en ligne.</p>
+    <p class="small mute" style="margin-bottom:16px">Une seule mutation par personne et par tenue parente.</p>
+    <p class="lab" style="margin-bottom:16px">${m.code}</p>
+    <button class="btn btn-p full" data-act="dna" data-id="${p.id}">VOIR DANS L'ADN</button>`);
+}
+function renderM(){
+  const p = M.p, ng = nextGen(p);
+  $$('#mSteps i').forEach((e,i) => e.classList.toggle('on', i < M.step));
+  $('#mTitle').textContent = `MUTATE · ${p.code}${p.drop?'':'·G'+p.gen} → G${ng}`;
+  const body = $('#mBody'), foot = $('#mFoot');
+  if (M.step === 1){
+    body.innerHTML = `<p class="lab mute">01 / 03 · GARDE</p>
+    <h2 class="h1" id="mHead" tabindex="-1" style="margin-top:10px">GARDE<br>UNE PIÈCE.</h2>
+    <p class="ed mute" style="margin-top:12px">Une seule traverse vers la G${ng}. Tout le reste repart de zéro.</p>
+    <ul class="pick" role="radiogroup" aria-label="Pièce principale à garder">${mains(p).map(id => {
+    const on = M.keep === id, x = id === p.inh ? p.inhX : 0;
+    return `<li><button class="pk" role="radio" aria-checked="${on}" data-act="keep" data-id="${id}"><span class="thumb">${pieceSVG(id)}</span><span class="tx"><span class="h3" style="display:block;font-size:17px">${PIECES[id].n}</span><span class="lab mute" style="display:block;margin-top:6px">${CAT[PIECES[id].cat]}${x?` · DÉJÀ HÉRITÉE ×${x}`:''}</span><span class="stamp keep" style="margin-top:8px">GARDÉE → ×${x+1}</span></span><span class="rad" aria-hidden="true"></span></button></li>`;
+    }).join('')}</ul>
+    <p class="lab secs">Secondaires, libres : ${p.pieces.filter(id => PIECES[id].cat==='acc').map(id => PIECES[id].n).join(', ') || 'aucune'}</p>`;
+    foot.innerHTML = M.keep ? `<button class="btn btn-p full" data-act="m-next">GARDER ${PIECES[M.keep].s.toUpperCase()} →</button>`
+    : `<button class="btn btn-p full" data-act="m-next" aria-disabled="true">CHOISIS UNE PIÈCE</button>`;
+    return;
+  }
+  const cats = slotCats(), left = cats.filter(c => !M.picks[c]).length;
+  const x = M.keep === p.inh ? p.inhX + 1 : 1;
+  body.innerHTML = `<div class="lay" id="mLay">${layHTML()}</div>
+    <p class="lab mute" style="margin-top:18px">02 / 03 · REMPLACE</p>
+    <h2 class="h2" id="mHead" tabindex="-1" style="margin-top:8px">${PIECES[M.keep].s.toUpperCase()} RESTE.<br>LE RESTE CHANGE.</h2>
+    <p class="small mute" style="margin-top:8px">3 propositions par emplacement. Aucune autre pièce de la tenue parente n'est autorisée.</p>
+    ${cats.map(c => slotHTML(c, false)).join('')}${slotHTML('acc', true)}`;
+  foot.innerHTML = (p.drop ? '' : `<button class="btn btn-s" data-act="m-back" aria-label="Revenir au choix de la pièce">← PIÈCE</button>`) +
+    (left ? `<button class="btn btn-p" style="flex:1" data-act="publish" aria-disabled="true">ENCORE ${left} PIÈCE${left>1?'S':''}</button>`
+    : `<button class="btn btn-p" style="flex:1" data-act="publish">PUBLIER G${ng}</button>`);
+  M.x = x;
+}
+function slotHTML(cat, sec){
+  const cur = sec ? M.sec : M.picks[cat];
+  return `<section class="slot"><div class="hd"><span class="lab">${CAT[cat]} · 3 propositions</span><span class="lab mute">${sec?'OPTIONNEL':(cur?'OK':'REQUIS')}</span></div>
+    <div class="opts" role="radiogroup" aria-label="${sec?'Accessoire secondaire (optionnel, toucher à nouveau pour retirer)':'Remplacer : '+CAT[cat]}">${POOL[cat].map(id =>
+    `<button class="opt" role="radio" aria-checked="${cur===id}" data-act="pick" data-slot="${sec?'acc':cat}" data-id="${id}"><span class="ot">${pieceSVG(id)}</span><span class="on">${PIECES[id].n}</span></button>`).join('')}</div></section>`;
+}
+function layHTML(){
+  const p = M.p, ng = nextGen(p), list = [M.keep, ...Object.values(M.picks), ...(M.sec ? [M.sec] : [])];
+  const sorted = [...list].sort((a,b) => ZORD[PIECES[a].cat] - ZORD[PIECES[b].cat]);
+  const allCats = [...slotCats(), PIECES[M.keep].cat];
+  const empties = slotCats().filter(c => !M.picks[c]).map(c => {
+    const ref = POOL[c][0], [w,h] = boxOf(ref), fake = c === 'top' && allCats.includes('outer') ? [120,224,-6,.45] : LAYC[c], [x,y,r,s] = fake;
+    return `<g transform="translate(${x} ${y}) rotate(${r} ${w*s/2} ${h*s/2})"><rect width="${w*s}" height="${h*s}" fill="rgba(8,8,8,.4)" stroke="#8E8E87" stroke-width="1.2" stroke-dasharray="5 4"/><text x="${w*s/2}" y="${h*s/2-3}" fill="#8E8E87" font-family="JetBrains Mono, monospace" font-size="10" font-weight="500" letter-spacing=".6" text-anchor="middle">${CAT[c].toUpperCase()}<tspan x="${w*s/2}" dy="14">VIDE</tspan></text></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 412 330" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${empties}${sorted.map(id => placed(id, layC(id, allCats.map(c => POOL[c][0])))).join('')}</svg>
+    <div class="hot"></div><div class="vig"></div><div class="grain"></div>
+    <p class="lab tl">G${ng} · EN COURS</p>
+    <p class="bl"><span class="stamp">${p.drop?'IMPOSÉE':'HÉRITÉE ×'+(M.keep===p.inh?p.inhX+1:1)}</span> <span class="lab">${PIECES[M.keep].n}</span></p>
+    <p class="sr" aria-live="polite">${list.length} pièces posées</p>`;
+}
+async function publish(){
+  const p = M.p, ng = nextGen(p), kids = [M.keep, ...Object.values(M.picks), ...(M.sec ? [M.sec] : [])];
+  const code = `${p.code}·G${ng}·B${p.id==='p1'?5:2}`;
+  state.mutated[p.id] = {keep:M.keep, pieces:kids, gen:ng, code, x:M.x};
+  p.muts++; state.xp += 40; state.mission = 1;
+  closeLayer($('#ovMutate'), false);
+  /* naissance : la pièce gardée ne bouge pas, tout le reste est remplacé autour d'elle */
+  const byCat = {}; p.pieces.forEach(id => byCat[PIECES[id].cat] = id);
+  const lf = (post, id) => { const par = byCat[PIECES[id].cat]; return (par && post.lay && post.lay[par]) || LAY[PIECES[id].cat]; };
+  const old = p.pieces.filter(id => id !== M.keep), all = [...old, ...kids].sort((a,b) => ZORD[PIECES[a].cat] - ZORD[PIECES[b].cat]);
+  const pcs = all.map(id => placed(id, lf(p, id), id === M.keep ? 'kept' : (old.includes(id) && !kids.includes(id) ? 'old' : 'new gone'))).join('');
+  const s0 = Math.max(0, ng-4); let tr = '';
+  for (let k=s0; k<=ng; k++) tr += (k>s0?'<span class="cut"></span>':'') + `<span class="t ${k===ng?'cur':''}"></span>`;
+  const B = $('#birth');
+  $('#bStage').innerHTML = `<svg viewBox="0 0 412 859" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${groundSVG(p.feat)}${pcs}</svg>
+    <div class="hot"></div><div class="vig"></div><div class="grain"></div><div class="flash" id="bFlash" style="z-index:5"></div>
+    <div class="bg4"><p class="lab accent code">NAISSANCE · ${code}</p><h2 class="disp" id="bTitle" tabindex="-1" style="margin-top:8px">G${ng}</h2>
+    <p class="ed" style="margin-top:10px;max-width:250px">${PIECES[M.keep].s.replace(/^./, c=>c.toUpperCase())} traverse. Tout le reste est neuf.</p></div>
+    <div class="bfr"><p class="lab">${PIECES[M.keep].n.toUpperCase()} · ${M.x} GÉN. · ${fmtSp(p.muts)} MUTATIONS</p><div class="tr" aria-hidden="true">${tr}</div></div>`;
+  $('#bFoot').innerHTML = `<button class="btn btn-s" style="flex:1" data-act="dna" data-id="${p.id}">VOIR L'ADN</button><button class="btn btn-p" style="flex:1" data-act="birth-close">RETOUR AU FEED</button>`;
+  B.classList.remove('show'); openLayer(B, '#bTitle');
+  syncPost(p.id);
+  const olds = $$('.pc.old', B), news = $$('.pc.new', B), fl = () => { if (RM.matches) return; const f = $('#bFlash'); f.classList.add('big'); setTimeout(() => f.classList.remove('big'), 60); };
+  if (RM.matches){ olds.forEach(e => e.classList.add('gone')); news.forEach(e => e.classList.remove('gone')); B.classList.add('show'); buzz(H.publish); return; }
+  await wait(480); olds.forEach(e => e.classList.add('gone')); fl();
+  await wait(240); for (const n of news){ n.classList.remove('gone'); buzz(6); await wait(130); }
+  fl(); buzz(H.publish); B.classList.add('show');
+}
+
+/* ——— 8. ADN / LIGNÉE ——— */
+function genRow(r, next, cur){
+  const g = r.g, gl = g === 0 ? 'G<b>0</b>' : 'G'+g;
+  const ts = r.pieces.filter(id => PIECES[id].cat !== 'acc').map(id => {
+    const keep = id === r.keep, born = next && next.keep === id && !keep;
+    const tag = keep ? '↓ HÉRITÉE' : (born ? 'TRANSMISE ↓' : '');
+    return `<span class="t2 ${keep?'keep':''} ${born?'born':''}" title="${PIECES[id].n}">${pieceSVG(id, 10)}${tag?`<span class="tg">${tag}</span>`:''}<span class="sr">${PIECES[id].n}${keep?', pièce héritée':''}${born?', transmise à la génération suivante':''}</span></span>`;
+  }).join('');
+  return `<div class="gn"><div class="gl ${g===0?'root':''} ${cur?'cur':''}" aria-hidden="true">${gl}</div><div class="bd">
+    <div class="who2"><span class="small"><span class="sr">Génération ${g}, </span>@${r.user}${r.me?' · <strong>TOI</strong>':''}${cur?' · ce post':''}</span><span class="lab mute">${r.cc}</span></div>
+    <div class="ps">${ts}</div></div></div>`;
+}
+function openDna(p){
+  const body = $('#dBody'), m = state.mutated[p.id];
+  if (p.id !== 'p1'){
+    const k = p.inh || p.imposed;
+    const txt = p.drop ? 'La racine du jour. Chaque participation la mute.' : (p.gen === 0 ? 'Racine neuve : personne n’a encore muté cette tenue.' : `${PIECES[k].s.replace(/^./,c=>c.toUpperCase())} traverse sa ${p.inhX+1}ᵉ génération.`);
+    const rows = [{g:p.drop?0:p.gen, user:p.user, cc:'—', pieces:p.pieces, keep:p.inh || p.imposed}];
+    if (m) rows.push({g:m.gen, user:ME.user, cc:'FR', pieces:m.pieces, keep:m.keep, me:true});
+    body.innerHTML = `<p class="lab mute">LIGNÉE ${p.code}</p><h2 class="h1" id="dHead" tabindex="-1" style="margin-top:8px">${p.code}</h2>
+    <p class="ed" style="margin-top:10px">${txt}</p>
+    <div class="tree">${rows.map((r,i) => (i?`<div class="coupe"><div class="ln"></div><span class="lab">GARDE : ${PIECES[r.keep].n.toUpperCase()}</span></div>`:'') + genRow(r, rows[i+1], i===0)).join('')}</div>
+    <div class="stats4"><div><span class="stat">${fmtSp(p.muts)}</span><span class="lab mute">MUTATIONS</span></div><div><span class="stat">${p.drop?'DROP':'G'+p.gen}</span><span class="lab mute">GÉNÉRATION</span></div></div>
+    <p class="small mute" style="margin-top:20px">L’arbre complet de la démo est celui de MT-7K2Q.</p>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-s" style="flex:1" data-act="dna" data-id="p1">ARBRE MT-7K2Q</button>${m?'':`<button class="btn btn-p" style="flex:1" data-act="mutate" data-id="${p.id}">MUTER</button>`}</div>`;
+  } else {
+    const rows = LINEAGE.map(r => ({...r}));
+    if (m) rows.push({g:4, user:ME.user, cc:'FR', pieces:m.pieces, keep:m.keep, me:true});
+    let tree = '';
+    rows.forEach((r,i) => {
+    if (i) tree += `<div class="coupe"><div class="ln"></div><span class="lab">GARDE : ${PIECES[r.keep].n.toUpperCase()}</span></div>`;
+    tree += genRow(r, rows[i+1], r.g === 3);
+    const B = BRANCHES[r.g];
+    if (B) tree += `<button class="branch" data-act="branch" data-b="${r.g}" aria-expanded="false" aria-controls="bd-${r.g}"><span class="bn">${B.b}</span><span style="flex:1"><span class="small" style="display:block">${B.txt}</span><span class="lab mute" style="display:block;margin-top:4px">${B.span}</span></span><span class="lab" aria-hidden="true">+</span></button>
+    <div class="bdet" id="bd-${r.g}"><p class="lab">${B.users.map((u,j) => `G${r.g+1+j} @${u}`).join(' → ')}</p><p class="small mute" style="margin-top:6px">Pièce gardée : ${PIECES[B.piece].n}</p></div>`;
+    });
+    const cargoG = 2 + (m && m.keep === 'cargo_beige' ? 1 : 0);
+    const bars = [['MAILLOT VERT',5],['BAGGY NOIR',3],['CARGO BEIGE',cargoG],['VESTE BLEUE',2]];
+    body.innerHTML = `<p class="lab mute">FASHION DNA · ARBRE COMPLET</p>
+    <h2 class="h1" id="dHead" tabindex="-1" style="margin-top:8px">MT-7K2Q</h2>
+    <p class="ed" style="margin-top:10px">Le cargo survit depuis ${cargoG} générations. Tout le reste a changé autour de lui.</p>
+    <p class="lab" style="margin-top:14px">CARGO · ${cargoG} GÉN. · 2 PAYS · ${cargoG} STYLISTES</p>
+    <p class="small mute" style="margin-top:14px">Repère : cadre plein + « ↓ HÉRITÉE » = pièce reçue de la génération précédente ; cadre fin + « TRANSMISE ↓ » = pièce que la génération suivante a gardée.</p>
+    <div class="tree">${tree}</div>
+    <div class="stats4"><div><span class="stat">${fmtSp(P('p1').muts)}</span><span class="lab mute">MUTATIONS</span></div><div><span class="stat">${41+(m?1:0)}</span><span class="lab mute">STYLISTES</span></div><div><span class="stat">9</span><span class="lab mute">PAYS</span></div><div><span class="stat">4</span><span class="lab mute">BRANCHES</span></div></div>
+    <div class="sec-t"><span class="lab">PIÈCE LA PLUS DURABLE</span><span class="lab mute">GÉNÉRATIONS</span></div>
+    <ul class="bars">${bars.map((b,i) => `<li class="${i?'':'top'}"><span>${b[0]}</span><span class="b"><i style="width:${b[1]*20}%"></i></span><span class="v">${b[1]}</span></li>`).join('')}</ul>
+    <div style="display:flex;gap:8px;margin-top:24px"><button class="btn btn-s" style="flex:1" data-act="share" data-id="p1">PARTAGER</button>${m?`<button class="btn btn-p" style="flex:1" data-act="d-close">RETOUR</button>`:`<button class="btn btn-p" style="flex:1" data-act="mutate" data-id="p1">MUTER LA G3</button>`}</div>`;
+  }
+  body.scrollTop = 0;
+  openLayer($('#ovDna'), '#dHead');
+}
+
+/* ——— 9. ONGLETS — EXPLORE · CREATE · ARENA · PROFILE ——— */
+function renderExplore(){
+  $('#exploreBody').innerHTML = `<div class="vhead"><h1 class="h1">EXPLORE</h1><span class="lab mute">5 LIGNÉES · 24 H</span></div>
+    <label class="search"><span class="sr">Rechercher une lignée</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#8E8E87" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><input id="xq" type="search" placeholder="Pseudo, style, pièce ou code" autocomplete="off"></label>
+    <div class="sec-t"><span class="lab">LIGNÉES EN MOUVEMENT</span><span class="lab mute">MUTATIONS</span></div>
+    <ul class="rows" id="xres">${[...POSTS].sort((a,b) => b.muts-a.muts).map(rowHTML).join('')}</ul>
+    <div class="sec-t"><span class="lab">PIÈCES QUI SURVIVENT</span><span class="lab mute">GÉN.</span></div>
+    <ul class="bars"><li class="top"><span>MAILLOT VERT</span><span class="b"><i style="width:100%"></i></span><span class="v">5</span></li><li><span>JEAN BRUT</span><span class="b"><i style="width:80%"></i></span><span class="v">4</span></li><li><span>BAGGY NOIR</span><span class="b"><i style="width:60%"></i></span><span class="v">3</span></li><li><span>CARGO BEIGE</span><span class="b"><i style="width:40%"></i></span><span class="v">2</span></li></ul>
+    <p class="ed mute" style="margin-top:28px">Tape un code de lignée pour ouvrir son arbre.</p>`;
+}
+const BUILD0 = [{id:'crew_sage',x:40,y:48,w:206},{id:'jean_indigo',x:226,y:150,w:128},{id:'runner_retro',x:28,y:312,w:150},{id:'beanie_navy',x:262,y:36,w:92}];
+const TOPS = ['crew_sage','tee_stripe','rugby_bord'];
+let build = BUILD0.map(b => ({...b}));
+function renderCreate(){
+  $('#createBody').innerHTML = `<div class="vhead"><div><p class="lab mute">FIT BUILDER · BROUILLON</p><h1 class="h1" style="margin-top:6px">CREATE</h1></div><span class="lab mute">NOUVELLE RACINE · G0</span></div>
+    <div class="board" id="board" aria-label="Plan de travail flat lay : glisse les pièces à la souris ou au doigt, ou sélectionne-les puis utilise les flèches">
+    <div class="hot"></div><div class="vig"></div><div class="grain"></div>
+    ${build.map((b,i) => { const [w,h] = boxOf(b.id); return `<button class="drag" data-i="${i}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.w*h/w}px" aria-label="${PIECES[b.id].n}, déplaçable"><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><g filter="url(#fs)">${art(b.id)}</g></svg></button>`; }).join('')}
+    <p class="lab bl">${build.length} PIÈCES · VUE ZÉNITHALE</p>
+    <p class="lab br mute">GLISSE · DÉPOSE</p>
+    </div>
+    <div class="tools"><button class="btn btn-s" data-act="arrange">RANGER</button><button class="btn btn-s" data-act="swap-top">AUTRE HAUT</button><button class="btn btn-p" data-act="publish-root">PUBLIER G0</button></div>
+    <p class="small mute" style="margin-top:14px">Clavier : Tab jusqu’à une pièce, puis flèches (Maj = pas de 24 px).</p>`;
+  bindBoard();
+}
+function bindBoard(){
+  const board = $('#board');
+  const move = (el, x, y) => {
+    const bw = board.clientWidth, bh = board.clientHeight;
+    x = Math.max(-el.offsetWidth*.35, Math.min(bw - el.offsetWidth*.65, x)); y = Math.max(-el.offsetHeight*.35, Math.min(bh - el.offsetHeight*.65, y));
+    el.style.left = x+'px'; el.style.top = y+'px'; const b = build[+el.dataset.i]; b.x = x; b.y = y;
+  };
+  $$('.drag', board).forEach(el => {
+    el.addEventListener('pointerdown', e => {
+    e.preventDefault(); board.appendChild(el); el.setPointerCapture(e.pointerId); el.focus({preventScroll:true});
+    const r = board.getBoundingClientRect(), k = r.width / board.offsetWidth;
+    el._d = {k, dx:(e.clientX-r.left)/k - el.offsetLeft, dy:(e.clientY-r.top)/k - el.offsetTop};
+    el.classList.add('lift'); buzz(H.light);
+    });
+    el.addEventListener('pointermove', e => { if (!el._d) return; const r = board.getBoundingClientRect(); move(el, (e.clientX-r.left)/el._d.k - el._d.dx, (e.clientY-r.top)/el._d.k - el._d.dy); });
+    const end = () => { if (!el._d) return; el._d = null; el.classList.remove('lift'); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('keydown', e => {
+    const d = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key]; if (!d) return;
+    e.preventDefault(); const st = e.shiftKey ? 24 : 8; move(el, el.offsetLeft + d[0]*st, el.offsetTop + d[1]*st);
+    });
+  });
+}
+function renderArena(){
+  const m = state.mutated.p3;
+  $('#arenaBody').innerHTML = `<p class="lab live"><i aria-hidden="true"></i>LIVE · DAILY DROP #14</p>
+    <h1 class="h1" style="margin-top:14px">BOMBER<br>ORANGE</h1>
+    <p class="count" aria-label="Temps restant"><span data-clock>${clock(state.drop)}</span></p>
+    <p class="lab mute">RESTANTES · ${fmtSp(P('p3').muts)} PARTICIPATIONS</p>
+    <div class="dropvis"><svg viewBox="0 0 412 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%">${placed('bomber_orange',[118,10,-4,.98])}</svg><div class="hot"></div><div class="vig"></div><div class="grain"></div>
+    <p style="position:absolute;left:16px;bottom:14px;z-index:3"><span class="imp">PIÈCE IMPOSÉE</span></p></div>
+    <p class="ed" style="margin-top:18px">Garde-le. Change tout le reste.</p>
+    <p class="small mute" style="margin-top:8px">Tout le monde part de la même racine. Le meilleur arbre du jour passe en une demain.</p>
+    <div class="tools">${m?`<button class="btn btn-s" data-act="dna" data-id="p3">MA PARTICIPATION</button>`:`<button class="btn btn-p" data-act="mutate" data-id="p3">MUTER LE DROP</button>`}<button class="btn btn-s" data-act="remind" aria-pressed="${state.remind}">${state.remind?'RAPPEL À H-1 ✓':'RAPPEL À H-1'}</button></div>
+    <div class="kv"><div><span class="stat">${state.mission}/1</span><span class="lab mute">MISSION · MUTER 1 TENUE</span></div><div><span class="stat">+40</span><span class="lab mute">XP À LA CLÉ</span></div></div>
+    <div class="sec-t"><span class="lab" style="color:var(--acc2)">BATTLE</span><span class="lab mute">BIENTÔT · V1</span></div>
+    <p class="small mute">Deux tenues face à face, vote anonyme. Ouverture après le lancement.</p>
+    <button class="btn-t" data-act="battle-notify" aria-pressed="${state.battle}" style="margin-top:6px">${state.battle?'Alerte activée':'M’avertir de l’ouverture'}</button>`;
+}
+const MYFITS = [
+  {g:2, code:'MT-3XW1', pcs:['crew_sage','jean_indigo','runner_retro','beanie_navy']},
+  {g:1, code:'MT-8MP4', pcs:['tee_stripe','work_brown','derby_black']},
+  {g:3, code:'MT-2B9F', pcs:['rugby_bord','jean_raw','canvas_high']},
+  {g:0, code:'MT-6TJ0', pcs:['coach_green','jog_grey','low_white','bucket_khaki']},
+  {g:2, code:'MT-7K2Q', pcs:['denim_jkt','baggy_black','skate_black']}
+];
+function fitThumb(pcs){
+  const L = {top:[90,60,-4,1.1], outer:[90,56,-3,1.1], bottom:[180,250,5,1.08], shoes:[50,410,-10,1], acc:[270,40,12,.9]};
+  const s = [...pcs].sort((a,b) => ZORD[PIECES[a].cat]-ZORD[PIECES[b].cat]);
+  return `<svg viewBox="40 40 360 480" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${s.map(id => placed(id, L[PIECES[id].cat])).join('')}</svg>`;
+}
+function renderProfile(){
+  const m = Object.values(state.mutated)[0], lv = state.xp >= 1500 ? 4 : 3;
+  const fits = (m ? [{g:m.gen, code:m.code, pcs:m.pieces, nw:1}] : []).concat(MYFITS);
+  $('#profileBody').innerHTML = `<div class="cover">${fitThumb(m ? m.pieces : MYFITS[0].pcs).replace('viewBox="40 40 360 480"','viewBox="0 20 440 560" style="position:absolute;inset:0;width:100%;height:100%"')}<div class="hot"></div><div class="vig"></div><div class="grain"></div><div class="veil"></div>
+    <p class="lab issue">N° 23 · DÉC. 2026</p>
+    <p class="lab lvl">LV ${lv} · STYLISTE<span class="ticks" aria-hidden="true">${[1,2,3,4,5,6].map(i => `<i class="${i<=lv?'on':''}"></i>`).join('')}</span></p>
+    <div class="nm"><h1 class="disp">${ME.name}</h1><p class="lab" style="margin-top:8px">@${ME.user} · ${fmtSp(state.xp)} XP${state.showCity?' · MARSEILLE':''}</p></div></div>
+    <p class="ed" style="margin-top:20px">« Je garde les bas. Je casse tout le reste. »</p>
+    <div class="kv"><div><span class="stat">${23+(m?1:0)}</span><span class="lab mute">TENUES</span></div><div><span class="stat">61</span><span class="lab mute">FOIS MUTÉ</span></div><div><span class="stat">×4</span><span class="lab mute">JEAN INDIGO · RECORD</span></div><div><span class="stat">412</span><span class="lab mute">INFLUENCE</span></div></div>
+    <div class="sec-t"><span class="lab">ADN STYLISTIQUE</span><span class="lab mute">% DES PIÈCES</span></div>
+    <ul class="bars">${[['WORKWEAR',34],['ARCHIVE',22],['Y2K',18],['SKATE',14],['GORPCORE',12]].map((b,i) => `<li class="${i?'':'top'}"><span>${b[0]}</span><span class="b"><i style="width:${b[1]/34*100}%"></i></span><span class="v">${b[1]} %</span></li>`).join('')}</ul>
+    <div class="sec-t"><span class="lab">TENUES</span><span class="lab mute">${fits.length}</span></div>
+    <div class="grid3">${fits.map((f,i) => `<button data-act="fit" data-i="${i}" aria-label="Tenue G${f.g}, ${f.code}">${fitThumb(f.pcs)}<span class="gl ${f.nw?'new':''}">G${f.g}</span></button>`).join('')}</div>
+    <div class="sec-t"><span class="lab">RÉGLAGES</span></div>
+    <ul class="rows">
+    <li><button class="toggle" role="switch" data-act="set" data-k="flashOn" aria-checked="${state.flashOn}"><span class="small">Flash au changement de post</span><span class="sw2" aria-hidden="true"></span></button></li>
+    <li><button class="toggle" role="switch" data-act="set" data-k="haptics" aria-checked="${state.haptics}"><span class="small">Vibrations</span><span class="sw2" aria-hidden="true"></span></button></li>
+    <li><button class="toggle" role="switch" data-act="set" data-k="showCity" aria-checked="${state.showCity}"><span class="small">Afficher ma ville (masquée par défaut)</span><span class="sw2" aria-hidden="true"></span></button></li>
+    </ul>`;
+  renderProfile.fits = fits;
+}
+const RENDER = {explore:renderExplore, create:renderCreate, arena:renderArena, profile:renderProfile};
+function switchView(v){
+  state.view = v;
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-'+v));
+  $$('.nb').forEach(b => b.dataset.nav === v ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  if (RENDER[v]) RENDER[v]();
+  const sc = $('#v-'+v); if (sc && v !== 'feed') sc.scrollTop = 0;
+  buzz(H.light);
+}
+
+/* ——— 10. ÉVÉNEMENTS ——— */
+document.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.mutate'); if (!b) return;
+  b.classList.add('press'); clearTimeout(lpT);
+  lpT = setTimeout(() => { lpAt = Date.now(); b.classList.remove('press'); buzz(H.medium); startMutate(P(b.closest('.post').dataset.id), true); }, 350);
+});
+['pointerup','pointercancel'].forEach(t => document.addEventListener(t, () => { clearTimeout(lpT); $$('.mutate.press').forEach(b => b.classList.remove('press')); }));
+feed.addEventListener('scroll', () => clearTimeout(lpT), {passive:true});
+document.addEventListener('contextmenu', e => { if (e.target.closest('.mutate')) e.preventDefault(); });
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-act],[data-nav],[data-filter]'); if (!t) return;
+  if (t.dataset.nav){ closeAll(); return switchView(t.dataset.nav); }
+  if (t.dataset.filter) return setFilter(t.dataset.filter);
+  const post = t.closest('.post'), p = post ? P(post.dataset.id) : (t.dataset.id ? P(t.dataset.id) : null);
+  switch (t.dataset.act){
+    case 'like': { const on = !state.liked.has(p.id); on ? state.liked.add(p.id) : state.liked.delete(p.id); syncPost(p.id); if (on){ t.classList.remove('bump'); void t.offsetWidth; t.classList.add('bump'); buzz(H.light); } break; }
+    case 'save': { const on = !state.saved.has(p.id); on ? state.saved.add(p.id) : state.saved.delete(p.id); syncPost(p.id); buzz(H.light); toast(on ? 'Enregistré dans ta collection' : 'Retiré de ta collection'); break; }
+    case 'follow': { const on = !state.followed.has(p.user); on ? state.followed.add(p.user) : state.followed.delete(p.user); syncPost(p.id); buzz(H.light); toast(on ? `Tu suis @${p.user}` : `Tu ne suis plus @${p.user}`); break; }
+    case 'share': shareSheet(p); break;
+    case 'crit': critSheet(p); break;
+    case 'defy': defySheet(p); break;
+    case 'search': switchView('explore'); $('#xq').focus(); break;
+    case 'sheet-close': closeSheet(); break;
+    case 'dna': closeAll(['ovDna']); openDna(p || POSTS[0]); break;
+    case 'd-close': closeLayer($('#ovDna')); break;
+    case 'branch': { const open = t.getAttribute('aria-expanded') !== 'true'; t.setAttribute('aria-expanded', open); t.classList.toggle('open', open); $('#bd-'+t.dataset.b).classList.toggle('on', open); $('.lab:last-child', t).textContent = open ? '−' : '+'; break; }
+    case 'mutate':
+    if (Date.now() - lpAt < 800) return;  /* le clic qui suit un appui long est ignoré */
+    buzz(H.medium); closeAll();
+    startMutate(p); break;
+    case 'keep': M.keep = t.dataset.id; buzz(H.light); renderM(); $(`.pk[data-id="${M.keep}"]`).focus(); break;
+    case 'm-next': if (t.getAttribute('aria-disabled') === 'true'){ toast('Choisis d’abord la pièce à garder'); break; } M.step = 2; renderM(); $('#mBody').scrollTop = 0; $('#mHead').focus(); break;
+    case 'm-back': M.step = 1; M.picks = {}; M.sec = null; renderM(); $('#mHead').focus(); break;
+    case 'm-close': closeLayer($('#ovMutate')); break;
+    case 'pick': {
+    const s = t.dataset.slot, id = t.dataset.id;
+    if (s === 'acc') M.sec = M.sec === id ? null : id; else M.picks[s] = id;
+    buzz(H.light); const y = $('#mBody').scrollTop; renderM(); $('#mBody').scrollTop = y;
+    $(`.opt[data-slot="${s}"][data-id="${id}"]`).focus({preventScroll:true}); break;
+    }
+    case 'publish': if (t.getAttribute('aria-disabled') === 'true'){ toast('Remplace toutes les pièces principales d’abord'); break; } publish(); break;
+    case 'birth-close': closeLayer($('#birth'), false); switchView('feed'); { const i = visible().indexOf(M.p); if (i >= 0) goPost(i); } feed.focus({preventScroll:true}); break;
+    case 'copy': t.textContent = 'LIEN COPIÉ'; $('#copied').textContent = `Lien de démonstration · ${t.dataset.code}`; buzz(H.light); break;
+    case 'fake-share': toast(`${t.dataset.t} · simulation, rien n’est envoyé`); break;
+    case 'tag': {
+    const on = t.getAttribute('aria-pressed') !== 'true', n = $$('.chip[aria-pressed="true"]').length;
+    if (on && n >= 3){ toast('3 tags maximum'); break; }
+    t.setAttribute('aria-pressed', on); $('#tagN').textContent = `${n + (on?1:-1)} / 3`; buzz(H.light); break;
+    }
+    case 'send-crit': {
+    const tags = $$('.chip[aria-pressed="true"]').map(c => c.dataset.tag);
+    if (!tags.length){ toast('Choisis au moins un tag'); break; }
+    state.crit[t.dataset.id] = tags; syncPost(t.dataset.id); closeSheet(); toast(`Critique envoyée · ${tags.join(' · ')}`); break;
+    }
+    case 'battle-notify': state.battle = !state.battle; t.setAttribute('aria-pressed', state.battle); t.textContent = state.battle ? (t.classList.contains('btn-t') ? 'Alerte activée' : 'ALERTE ACTIVÉE') : (t.classList.contains('btn-t') ? 'M’avertir de l’ouverture' : 'M’AVERTIR À L’OUVERTURE'); buzz(H.light); break;
+    case 'goto-arena': switchView('arena'); break;
+    case 'goto-post': { closeAll(); if (state.filter !== 'all') setFilter('all'); switchView('feed'); const i = POSTS.findIndex(x => x.id === t.dataset.id); requestAnimationFrame(() => goPost(i)); break; }
+    case 'arrange': build = BUILD0.map((b,i) => ({...b, id: i === 0 ? build[0].id : b.id})); renderCreate(); doFlash(); break;
+    case 'swap-top': { state.builderTop = (state.builderTop + 1) % TOPS.length; build[0].id = TOPS[state.builderTop]; renderCreate(); $('[data-act="swap-top"]').focus(); toast(PIECES[build[0].id].n); break; }
+    case 'publish-root': buzz(H.publish); toast('G0 publiée · MT-4FZ8 · simulation locale'); break;
+    case 'remind': state.remind = !state.remind; renderArena(); $('[data-act="remind"]').focus(); buzz(H.light); break;
+    case 'set': { const k = t.dataset.k; state[k] = !state[k]; t.setAttribute('aria-checked', state[k]); if (k === 'showCity') { renderProfile(); $(`[data-k="showCity"]`).focus(); } buzz(H.light); break; }
+    case 'fit': {
+    const f = renderProfile.fits[+t.dataset.i];
+    openSheet(`<div class="shd"><h2 class="h2" id="sTitle">G${f.g} · ${f.code}</h2>${closeBtn()}</div>
+    <div class="poster" style="grid-template-columns:1fr"><div class="pv" style="height:260px">${fitThumb(f.pcs)}</div></div>
+    <ul class="pcs">${f.pcs.map(id => `<li><span class="sq" aria-hidden="true"></span>${PIECES[id].n}</li>`).join('')}</ul>
+    ${f.code.startsWith('MT-7K2Q') ? `<button class="btn btn-s full" style="margin-top:16px" data-act="dna" data-id="p1">VOIR LA LIGNÉE</button>` : `<p class="lab mute" style="margin-top:16px">${f.nw ? 'Ta dernière mutation' : 'Tenue de démonstration'}</p>`}`);
+    break;
+    }
+  }
+});
+function closeAll(keep=[]){ [...stack].reverse().forEach(l => { if (!keep.includes(l.id)) closeLayer(l, false); }); }
+document.addEventListener('input', e => {
+    if (e.target.id === 'xq'){ const v = e.target.value; const el = $('#xres'); const s = v.trim().toLowerCase().replace(/\s/g,'');
+    el.innerHTML = POSTS.filter(p => !s || (p.user+p.style+p.code+p.pieces.map(i=>PIECES[i].n).join('')).toLowerCase().replace(/\s/g,'').includes(s)).map(rowHTML).join('') || `<li><p class="small mute" style="padding:16px">Aucune lignée. Essaie « MT-7K2Q ».</p></li>`; }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id === 'xq' && e.key === 'Enter'){
+    const v = e.target.value.toUpperCase().replace(/\s/g,''), hit = POSTS.find(p => v.includes(p.code));
+    if (hit){ e.preventDefault(); closeAll(); openDna(hit); }
+    return;
+  }
+  if (e.key === 'Escape'){ if (stack.length){ e.preventDefault(); const top = stack[stack.length-1]; if (top.id === 'birth') $('[data-act="birth-close"]').click(); else closeLayer(top); } return; }
+  if (stack.length || state.view !== 'feed' || e.target.matches('input, .drag')) return;
+  if (e.key === 'ArrowDown' || e.key === 'PageDown'){ e.preventDefault(); goPost(state.idx + 1); }
+  if (e.key === 'ArrowUp' || e.key === 'PageUp'){ e.preventDefault(); goPost(state.idx - 1); }
+});
+document.addEventListener('focusin', e => {
+  if (!stack.length) return; const top = stack[stack.length-1];
+  if (!top.contains(e.target)){ const f = $('button, input, [tabindex="-1"]', top); if (f) f.focus(); }
+});
+
+/* compte à rebours du Daily Drop (sans animation de chiffres) */
+setInterval(() => {
+  state.drop = Math.max(0, state.drop - 1);
+  $$('[data-clock]').forEach(el => el.textContent = clock(state.drop));
+  $$('[data-clockh]').forEach(el => el.textContent = `${Math.floor(state.drop/3600)} H ${String(Math.floor(state.drop%3600/60)).padStart(2,'0')}`);
+}, 1000);
+
+/* téléphone 412 × 915 mis à l'échelle de la fenêtre (desktop) */
+function fit(){
+  if (innerWidth < 500){ ROOT.setProperty('--k', 1); return; }
+  ROOT.setProperty('--k', Math.min(1, (innerHeight - 32) / 935, (innerWidth - 32) / 432).toFixed(4));
+}
+addEventListener('resize', fit); fit();
+renderFeed();
+
+}
+</script>
+</body>
+</html>

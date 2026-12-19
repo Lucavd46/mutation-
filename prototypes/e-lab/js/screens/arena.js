@@ -118,11 +118,15 @@
   AR.share = function (o) {
     o = o || {};
     var me = AR.me(), link = o.link || 'mutation.app/@' + me;
-    var art = o.outfit ? M.renderOutfit(o.outfit, { mode: 'flatlay', full: true, highlightInherited: false, regs: false })
+    var vs = o.versus;
+    var art = vs ? '<div class="ar-poster__vs win-' + vs.w + '">' + ['a', 'b'].map(function (s) {
+      return '<span class="ar-poster__vc' + (vs.w === s ? ' is-w' : '') + '">' + AR.tallFit(vs[s]) + '<b>' + s.toUpperCase() + ' · ' + (s === 'a' ? vs.pa : vs.pb) + '\u202F%</b>' + (vs.w === s ? '<i>' + M.icon('crown', { size: 10 }) + 'Vainqueur</i>' : '') + '</span>';
+    }).join('') + '</div>'
+      : o.outfit ? M.renderOutfit(o.outfit, { mode: 'flatlay', full: true, highlightInherited: false, regs: false })
       : '<div class="ar-poster__mosaic">' + (o.outfits || []).slice(0, 9).map(function (x) {
         return '<span>' + (x ? M.renderOutfit(x, { mode: 'thumb', highlightInherited: false, regs: false }) : '') + '</span>';
       }).join('') + '</div>';
-    var poster = '<div class="ar-poster' + (o.outfit ? '' : ' ar-poster--mosaic') + '" role="img" aria-label="Poster 9:16 : ' + M.h(o.title || '') + '">' +
+    var poster = '<div class="ar-poster' + (vs ? ' ar-poster--vs' : o.outfit ? '' : ' ar-poster--mosaic') + '" role="img" aria-label="Poster 9:16 : ' + M.h(o.title || '') + '">' +
       '<div class="ar-poster__art">' + art + '</div>' +
       '<div class="ar-poster__top"><span class="ar-poster__wm">MUTATION</span><span class="ar-poster__k">' + M.h(o.kicker || '') + '</span></div>' +
       '<div class="ar-poster__bot"><b class="ar-poster__big">' + M.h(o.big || '') + (o.unit ? '<small>' + M.h(o.unit) + '</small>' : '') + '</b>' +
@@ -227,18 +231,23 @@
       }
     });
     function send() {
-      var a = AR.get();
-      var n = a.challenges.length + 1;
-      var ch = { id: 'CH-' + String(500 + n).padStart(4, '0'), opp: st.opp, created: Date.now(), status: 'creating', demo: true,
-        seed: st.type === 'root' ? { type: 'root', outfit: st.root } : { type: 'chaos', pieces: AR.chaos(st.seed) } };
-      a.challenges = a.challenges.concat([ch]);
-      AR.save(a);
       sh.close(true);
-      M.haptic(18);
-      M.toast('Défi envoyé à @' + st.opp, { tone: 'acc' });
-      M.go('battle', { id: ch.id });
+      AR.createChallenge(st.opp, st.type === 'root' ? { type: 'root', outfit: st.root } : { type: 'chaos', pieces: AR.chaos(st.seed) });
     }
     return sh;
+  };
+
+  /** Crée un défi local (simulé) puis ouvre son écran. Utilisé par la feuille de défi, « Revanche » et « Prochain adversaire ». */
+  AR.createChallenge = function (opp, seed, o) {
+    var a = AR.get();
+    var n = a.challenges.length + 1;
+    var ch = { id: 'CH-' + String(500 + n).padStart(4, '0'), opp: opp, created: Date.now(), status: 'creating', demo: true, seed: seed, rematch: !!(o && o.rematch) };
+    a.challenges = a.challenges.concat([ch]);
+    AR.save(a);
+    M.haptic(18);
+    M.toast((o && o.rematch ? 'Revanche lancée contre @' : 'Défi envoyé à @') + opp, { tone: 'acc' });
+    M.go('battle', { id: ch.id }, o && o.replace ? { replace: true, dir: 'push' } : undefined);
+    return ch;
   };
 
   /** Tenues d'un défi local : A = toi, B = adversaire (démo). */
@@ -256,6 +265,234 @@
       a: { id: c.id + '-a', items: p.concat(['cap_5panel_black', 'bag_crossbody']), floor: 'asphalt', author: 'toi' },
       b: { id: c.id + '-b', items: p.concat(['chain_silver']), floor: 'concrete', author: c.opp }
     };
+  };
+
+  /* ------------------------------------------------------------------ SCÈNE DE FACE-À-FACE (partagée Battle + Swipe Duel)
+     Deux tenues debout côte à côte, en grand : la tenue est l'objet du vote, elle prend l'essentiel de l'écran.
+     Vote physique : glisser la tenue vers le haut, ou appui long (verrouillage) ; tap et boutons en alternative. */
+
+  /** Disposition « debout » d'une tenue (de la tête aux pieds), en unités de largeur de scène.
+      → { items:[{p,x,y,w,r,z}], ar } (ar = largeur / hauteur de la scène, à appliquer en CSS via --ar). */
+  AR.tallLayout = function (ids) {
+    var P = ids.map(function (id) { return M.data.piece(id) || { id: id, family: 'secondaire', cat: 'accessoire' }; });
+    var head = P.filter(function (p) { return p.family === 'secondaire' && /casquette|bonnet|lunettes/.test(p.cat); });
+    var side = P.filter(function (p) { return p.family === 'secondaire' && head.indexOf(p) < 0; });
+    var outer = P.filter(function (p) { return p.family === 'couche'; });
+    var tops = P.filter(function (p) { return p.family === 'haut'; });
+    var bas = P.filter(function (p) { return p.family === 'bas'; });
+    var shoes = P.filter(function (p) { return p.family === 'chaussures'; });
+    var out = [], y = 0, jit = function (id, a) { return ((M.hash(id) % (a * 2 + 1)) - a); };
+    function put(p, x, yy, w, r, z) { out.push({ p: p.id, x: x, y: yy, w: w, r: r + jit(p.id, 1), z: z }); }
+    if (head.length) { put(head[0], -0.02, 0, 0.42, -8, 7); if (head[1]) put(head[1], 0.6, 0.02, 0.4, 7, 7); y = 0.27; }
+    var topH = 0;
+    if (outer.length && tops.length) {
+      put(outer[0], -0.06, y, 0.9, -3, 2); put(tops[0], 0.22, y + 0.1, 0.8, 4, 1); topH = 0.9;
+      if (tops[1]) put(tops[1], 0.4, y + 0.02, 0.6, 7, 0);
+    } else if (outer.length || tops.length) {
+      var t = (outer[0] || tops[0]); put(t, 0, y, 1, -2, 2); topH = 1;
+      if (outer[1]) put(outer[1], 0.42, y + 0.06, 0.6, 6, 1);
+      if (tops[1]) put(tops[1], 0.42, y + 0.06, 0.6, 6, 1);
+    }
+    y += topH ? topH - 0.17 : 0;
+    var basY = y;
+    if (bas.length) { put(bas[0], 0, y, 1, 1, 3); if (bas[1]) put(bas[1], 0.5, y + 0.1, 0.55, -5, 2); y += 0.8; }
+    var shoeY = y;
+    if (shoes.length) { put(shoes[0], 0.13, y, 0.74, -4, 5); if (shoes[1]) put(shoes[1], -0.04, y + 0.06, 0.5, 8, 4); y += 0.74; }
+    side.forEach(function (p, i) { put(p, i % 2 ? -0.06 : 0.62, basY + 0.12 + Math.floor(i / 2) * 0.3 + (i % 2) * 0.24, 0.42, i % 2 ? 8 : -9, 6); });
+    var H = Math.max(y, shoeY + 0.1, 1.2);
+    out.forEach(function (it) {
+      it.x = Math.round(it.x * 1000) / 10; it.w = Math.round(it.w * 1000) / 10;
+      it.y = Math.round(it.y / H * 1000) / 10;
+    });
+    return { items: out, ar: Math.round(1 / H * 1000) / 1000 };
+  };
+
+  /** Rendu d'une tenue debout : composition à l'échelle réelle du socle (M.placeOutfit) si présente, sinon tallLayout. */
+  AR.tallFit = function (o, opts) {
+    if (!o) return '';
+    var R = Object.assign({ mode: 'flatlay', full: true, highlightInherited: false, regs: false, portrait: true }, opts || {});
+    if (typeof M.placeOutfit === 'function') {
+      /* socle : composition à l'échelle réelle qui remplit la scène, quelle que soit sa forme */
+      return '<span class="ar-vc__fit ar-vc__fit--real">' + M.renderOutfit(Object.assign({}, o, { items: M.data.ids(o) }), R) + '</span>';
+    }
+    var L = AR.tallLayout(M.data.ids(o));
+    var copy = Object.assign({}, o, { items: L.items });
+    return '<span class="ar-vc__fit" style="--ar:' + L.ar + '">' + M.renderOutfit(copy, R) + '</span>';
+  };
+
+  /**
+   * Carte de face-à-face. side 'a'|'b'. o = { voteable, label (aria), id (HTML sous la tenue), letter (bool, défaut true), extra (HTML dans la carte) }
+   */
+  AR.vcard = function (side, outfit, o) {
+    o = o || {};
+    var L = side.toUpperCase();
+    var tag = o.voteable ? 'button type="button" data-vote="' + side + '" aria-label="' + M.h(o.label || ('Voter pour la tenue ' + L)) + '"' : 'div';
+    return '<div class="ar-vcw ar-vcw--' + side + (o.wcls ? ' ' + o.wcls : '') + '" data-side="' + side + '">' +
+      '<' + tag + ' class="ar-vc' + (o.voteable ? ' is-voteable' : '') + '">' +
+      AR.tallFit(outfit) +
+      (o.letter === false ? '' : '<span class="ar-vc__l" aria-hidden="true">' + L + '</span>') +
+      '<span class="ar-vc__stamp" aria-hidden="true">' + (o.stamp || '') + '</span>' +
+      (o.voteable ? '<span class="ar-vc__up" aria-hidden="true">' + M.icon('arrowR', { size: 16 }) + 'Lâche pour voter</span><span class="ar-vc__hold" aria-hidden="true"><i></i></span>' : '') +
+      (o.extra || '') +
+      '</' + (o.voteable ? 'button' : 'div') + '>' + (o.id || '') + '</div>';
+  };
+
+  /** Bandeau d'identité sous une carte : masqué (hachures) ou révélé (volet qui se lève à la révélation). */
+  AR.ident = function (side, u, masked, note) {
+    var L = side.toUpperCase();
+    if (masked || !u) return '<div class="ar-id is-masked"><span class="ar-id__k">Styliste ' + L + '</span><span class="ar-id__bar" role="img" aria-label="Identité masquée jusqu\u2019à la fin du vote">' + M.icon('lock', { size: 13 }) + 'Masqué</span>' + (note ? '<span class="ar-id__note" data-note="' + side + '">' + note + '</span>' : '') + '</div>';
+    var d = AR.division(u.rating || 1500, 60);
+    return '<div class="ar-id"><span class="ar-id__shut" aria-hidden="true"><span>Styliste ' + L + '</span></span>' + M.avatar(u, 'sm') +
+      '<span class="ar-id__who"><b>' + (u.me ? 'Toi' : '@' + M.h(u.handle)) + '</b><span>' + M.h([u.city, AR.calm() || !u.rating ? '' : d.div.label].filter(Boolean).join(' · ')) + '</span></span></div>';
+  };
+
+  /* seuil du glissé vers le haut (px « téléphone », deltas divisés par M.scale) et durée de l'appui long */
+  var LIFT = 84, HOLD = 520;
+  /**
+   * Branche le vote physique sur root (cartes [data-vote]) : glisser vers le haut / appui long → onPick(side, how).
+   * Le tap (click) reste géré par l'écran ; AR.gestured(root) dit si un clic suit un geste déjà compté (dédoublonnage).
+   * → fonction de nettoyage.
+   */
+  AR.bindVote = function (root, onPick) {
+    var g = null;
+    function cardOf(t) { return t && t.closest ? t.closest('[data-vote]') : null; }
+    function setLift(c, k, dy) {
+      var w = c.closest('.ar-vcw');
+      w.style.setProperty('--dy', dy.toFixed(1) + 'px');
+      w.style.setProperty('--k', k.toFixed(3));
+      root.style.setProperty('--lean', k.toFixed(3));
+      root.setAttribute('data-lean', w.getAttribute('data-side'));
+      w.classList.toggle('is-armed', k >= 1);
+    }
+    function reset(c) {
+      if (!c) return;
+      var w = c.closest('.ar-vcw');
+      w.classList.remove('is-drag', 'is-holding', 'is-armed');
+      w.style.removeProperty('--dy'); w.style.removeProperty('--k');
+      root.style.removeProperty('--lean'); root.removeAttribute('data-lean');
+    }
+    function fire(c, how) {
+      var side = c.getAttribute('data-vote');
+      root._gest = Date.now();
+      clearTimeout(g && g.ht);
+      g = null;
+      M.haptic(how === 'hold' ? [10, 40, 18] : 18);
+      onPick(side, how);
+    }
+    function down(e) {
+      var c = cardOf(e.target);
+      if (!c || (e.button && e.button > 0) || root.classList.contains('is-locked')) return;
+      g = { c: c, id: e.pointerId, x0: e.clientX, y0: e.clientY, drag: false };
+      var w = c.closest('.ar-vcw');
+      w.classList.add('is-holding');
+      g.ht = setTimeout(function () { if (g && !g.drag && g.c === c) { reset(c); fire(c, 'hold'); } }, HOLD);
+    }
+    function move(e) {
+      if (!g || e.pointerId !== g.id) return;
+      var k = M.scale || 1, dx = (e.clientX - g.x0) / k, dy = (e.clientY - g.y0) / k;
+      if (!g.drag && (Math.abs(dy) > 10 || Math.abs(dx) > 10)) {
+        clearTimeout(g.ht); g.c.closest('.ar-vcw').classList.remove('is-holding');
+        if (Math.abs(dy) > Math.abs(dx) && dy < 0) {
+          g.drag = true; g.c.closest('.ar-vcw').classList.add('is-drag');
+          try { g.c.setPointerCapture(g.id); } catch (err) { /* */ }
+        } else { g = null; return; }
+      }
+      if (g.drag) {
+        e.preventDefault();
+        var up = Math.max(0, -dy), eased = up < LIFT ? up : LIFT + (up - LIFT) * 0.35;
+        setLift(g.c, M.clamp(up / LIFT, 0, 1), -eased);
+      }
+    }
+    function up(e) {
+      if (!g || (e && e.pointerId !== g.id)) return;
+      var c = g.c, wasDrag = g.drag, armed = c.closest('.ar-vcw').classList.contains('is-armed');
+      clearTimeout(g.ht);
+      g = null;
+      if (wasDrag) { root._gest = Date.now(); }
+      if (wasDrag && armed) { reset(c); fire(c, 'swipe'); }
+      else reset(c);
+    }
+    function cancel() { if (g) { clearTimeout(g.ht); reset(g.c); g = null; } }
+    root.addEventListener('pointerdown', down);
+    root.addEventListener('pointermove', move);
+    root.addEventListener('pointerup', up);
+    root.addEventListener('pointercancel', cancel);
+    function leave() { if (g && !g.drag) cancel(); }
+    root.addEventListener('pointerleave', leave);
+    root.addEventListener('contextmenu', function (e) { if (cardOf(e.target)) e.preventDefault(); });
+    return function () {
+      cancel();
+      root.removeEventListener('pointerdown', down); root.removeEventListener('pointermove', move);
+      root.removeEventListener('pointerup', up); root.removeEventListener('pointercancel', cancel); root.removeEventListener('pointerleave', leave);
+    };
+  };
+  /** true si le clic qui arrive suit un glissé ou un appui long déjà traité (évite un double vote). */
+  AR.gestured = function (root) { return root._gest && Date.now() - root._gest < 450; };
+
+  /**
+   * Entrée en face-à-face : les deux tenues glissent depuis les bords, éclair VS (flash), puis compte à rebours 3-2-1 sobre.
+   * Purement visuel : rien n'est bloqué, voter pendant l'entrée l'interrompt. Sans animation si prefers-reduced-motion.
+   * o = { countdown:bool, fast:bool, slide:bool (défaut true), go:'Vote' } → fonction d'arrêt.
+   */
+  AR.intro = function (root, o) {
+    o = o || {};
+    var ts = [];
+    function at(ms, fn) { ts.push(setTimeout(fn, ms)); }
+    function stop() { ts.forEach(clearTimeout); ts = []; root.classList.remove('is-intro', 'is-slide', 'is-vs', 'is-cd'); var cd = root.querySelector('[data-cd-n]'); if (cd) cd.textContent = ''; }
+    if (M.reducedMotion()) return stop;
+    var f = o.fast ? 0.55 : 1, cd = root.querySelector('[data-cd-n]');
+    root.classList.add('is-intro');
+    if (o.slide !== false) { root.classList.remove('is-slide'); void root.offsetWidth; root.classList.add('is-slide'); }
+    at((o.slide === false ? 60 : 360) * f, function () { root.classList.add('is-vs'); M.flash(); M.haptic(12); });
+    if (o.countdown && cd) {
+      var t0 = 820, step = 520;
+      ['3', '2', '1', o.go || 'Vote'].forEach(function (n, i) {
+        at(t0 + i * step, function () {
+          root.classList.add('is-cd');
+          cd.textContent = n; cd.classList.remove('is-tick'); void cd.offsetWidth; cd.classList.add('is-tick');
+          cd.classList.toggle('is-go', i === 3);
+          if (i < 3) M.haptic(6);
+        });
+      });
+      at(t0 + 4 * step + 200, stop);
+    } else at(900 * f, stop);
+    return stop;
+  };
+
+  /** Série de victoires sur tes défis terminés (sans pénalité : la meilleure série reste acquise). */
+  AR.streak = function () {
+    var done = AR.get().challenges.filter(function (c) { return c.status === 'done' && c.result; });
+    var cur = 0, best = 0, run = 0, wins = 0;
+    done.forEach(function (c) { if (c.result.win) { run++; wins++; best = Math.max(best, run); } else run = 0; });
+    cur = run;
+    return { cur: cur, best: best, wins: wins, played: done.length };
+  };
+
+  /** Prochain adversaire proposé : niveau proche du tien, différent du dernier. */
+  AR.nextOpp = function (not) {
+    var me = AR.get().rating.r;
+    var l = AR.OPPONENTS.filter(function (h) { return h !== not; }).map(function (h) { return M.data.user(h); })
+      .sort(function (a, b) { return Math.abs(a.rating - me) - Math.abs(b.rating - me); });
+    return l[0];
+  };
+
+  /** Battle « en direct » simulée : deux stylistes composent devant toi, puis le vote s'ouvre. Données de démonstration. */
+  AR.LIVE = {
+    id: 'LV-0420', start: 'cargo_beige', title: 'Cargo beige', demo: true,
+    a: { id: 'lv_0420_a', author: 'mika.tech', floor: 'asphalt', items: ['cargo_beige', 'windbreaker_black', 'tee_white_heavy', 'runner_silver', 'cap_5panel_black'], demo: true },
+    b: { id: 'lv_0420_b', author: 'ines.k', floor: 'concrete', items: ['cargo_beige', 'knit_jacquard_brown', 'derby_brown', 'glasses_oval_tint', 'bag_crossbody'], demo: true },
+    crowd: 0.46
+  };
+  /** État de la Battle en direct (mémoire de session, jamais persisté). */
+  AR.live = { phase: 'compose', mine: null, votes: null, t0: 0 };
+  AR.liveReset = function () { AR.live = { phase: 'compose', mine: null, votes: null, t0: 0 }; };
+  AR.famLabel = function (id) {
+    var p = M.data.piece(id) || {}, c = p.cat;
+    if (p.family === 'bas') return 'le bas';
+    if (p.family === 'chaussures') return 'les chaussures';
+    if (p.family === 'couche') return 'la veste';
+    if (p.family === 'haut') return 'le haut';
+    return c === 'lunettes' ? 'les lunettes' : c === 'sac' ? 'le sac' : c === 'casquette' ? 'la casquette' : 'un accessoire';
   };
 
   /** Bandeau d'équité (une ligne). */
@@ -295,7 +532,28 @@
       (d.next ? '<div class="ar-rank__pct"><p class="label">Prochaine</p><p class="ar-rank__nx">' + M.h(d.next.label) + '</p><p class="label label--tx t-num">' + d.toNext + ' pts</p></div>' : '<div class="ar-rank__pct"><p class="label label--acc">Division maximale</p></div>') + '</div>' +
       '<ol class="ar-ladder" aria-label="Divisions : ' + M.h(d.div.label) + ', ' + (d.i + 1) + ' sur 6">' + cells + '</ol>' +
       (d.next ? '<div class="progress ar-rank__bar" role="progressbar" aria-label="Progression vers ' + M.h(d.next.label) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 100) + '"><i style="--v:' + Math.round(pct * 100) + '%"></i></div>' : '') +
+      streakRow() +
       '<p class="t-sm ar-rank__why">Tu montes en gagnant des Battles, surtout contre plus fort que toi. Jouer beaucoup ne compte pas, et une pause ne te fait rien perdre.</p></div>';
+  }
+
+  /** Série de victoires (une défaite remet la série à zéro sans rien retirer : le record reste). */
+  function streakRow() {
+    var sk = AR.streak(), boxes = '';
+    for (var i = 0; i < 5; i++) boxes += '<i class="' + (i < sk.cur ? 'is-on' : '') + '"></i>';
+    var t = sk.played === 0 ? 'Lance un défi pour démarrer ta série' : sk.cur ? (sk.cur > 1 ? sk.cur + ' victoires d\u2019affilée' : '1 victoire') + (sk.best > sk.cur ? ' · record ' + sk.best : '') : 'Nouvelle série à lancer' + (sk.best ? ' · record ' + sk.best + ' acquis' : '');
+    return '<div class="ar-streak"><span class="bt-streak__b" aria-hidden="true">' + boxes + '</span><span class="t-sm"><b>Série</b> · ' + M.h(t) + '</span></div>';
+  }
+
+  /** Battle en direct (simulée) : deux stylistes composent, puis le vote s'ouvre. */
+  function liveCard() {
+    var LV = AR.LIVE, ph = AR.live.phase;
+    var k = ph === 'done' ? 'Terminée · rejouer' : ph === 'vote' || ph === 'voted' ? 'Vote ouvert' : 'En direct';
+    return '<button type="button" class="ar-live" data-go="battle" data-params=\'' + M.h(JSON.stringify({ id: LV.id, fresh: true })) + '\'>' +
+      '<span class="ar-live__pair" aria-hidden="true"><span class="ar-live__c">' + AR.tallFit(LV.a) + '</span><b class="ar-live__vs">VS</b><span class="ar-live__c">' + AR.tallFit(LV.b) + '</span></span>' +
+      '<span class="ar-live__txt"><span class="label label--red ar-st"><i class="live-dot" aria-hidden="true"></i>' + k + '</span>' +
+      '<b class="ar-live__t">Battle en direct</b>' +
+      '<span class="t-sm">Regarde 2 stylistes composer autour du ' + M.h(M.data.piece(LV.start).name.toLowerCase()) + ', puis vote.</span>' +
+      '<span class="ar-live__go">' + M.icon('bolt', { size: 16 }) + 'Regarder · ~15 s</span></span></button>';
   }
 
   function dropBlock() {
@@ -359,7 +617,7 @@
     var sel = tabSel || (L.vote.length ? 'vote' : L.live.length ? 'live' : 'done');
     var tabs = [['vote', 'À voter'], ['live', 'En cours'], ['done', 'Terminées']];
     var items = L[sel];
-    return '<div class="ar-battles">' +
+    return '<div class="ar-battles">' + liveCard() +
       '<div class="tabs tabs--mono ar-tabs" role="tablist" aria-label="Battles">' + tabs.map(function (t) {
         return '<button type="button" class="tabs__t" role="tab" data-tab="' + t[0] + '" aria-selected="' + (sel === t[0]) + '">' + t[1] + ' <span class="ar-tabs__n">' + L[t[0]].length + '</span></button>';
       }).join('') + '</div>' +

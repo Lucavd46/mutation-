@@ -83,3 +83,11 @@ Tokens (css/tokens.css) : couleurs `--bg --s1 --s2 --s3 --line --line-2 --tx --t
 ## 6. Visuels (agent visuels)
 - `assets/garments/<id>.svg` pour chaque id de `M.data.pieces` ; brief visuel dans le champ `art`. Références de style : `hoodie_grey.svg`, `cargo_beige.svg`, `runner_silver.svg` (viewBox 600×600, fond transparent, silhouette centrée qui occupe ~75 % de la largeur, lumière de flash en haut à gauche, plis en ombres floutées découpées à la forme, coutures en pointillés, texture tissu par `feTurbulence` légère, ombre portée douce en dessous ; chaussures de profil pointe à gauche ; ids de `<defs>` **préfixés** par pièce pour éviter les collisions).
 - Après chaque fichier livré, ajouter l'id dans `js/assets.js` (`M.assets = [...]`, ou `'all'` à la fin). Sans cela le placeholder s'affiche (aucune requête 404).
+
+## 7. Rendu à l'échelle réelle (tour 3, 19/12)
+- `M.realSizes` / `M.pieceCm(id)` : tailles réelles en cm par catégorie (+ exceptions par pièce).
+- `M.pieceBoxes` / `M.pieceBox(id)` : partie visible de chaque visuel (SVG et photo). Après tout ajout de photo, relancer le script de remesure (réécrit la table `BB` de core.js).
+- `M.composeOutfit(ids, {portrait})`, `M.placeOutfit(ids, {portrait})` → positions en unités de conteneur ; `M.layoutOutfit(ids, {aspect, fill})` → positions en %.
+- `M.renderOutfit(outfit, {portrait:true})` : chaussures sous l'ourlet pour les cadres en hauteur (Battle, Duel).
+- `M.pieceFigure`, `M.pieceVars`, `M.posVal`, `M.iconsFull`, icône `grid`. `.fit__stage` est un conteneur (`container-type:size`), variable `--fill`.
+- Arena : `AR.tallFit`, `AR.vcard`, `AR.bindVote`, `AR.intro`, `AR.createChallenge` (partagées entre Battle et Duel).

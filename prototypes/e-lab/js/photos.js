@@ -17,23 +17,32 @@
   var LICENSE = 'CC0 1.0';
   var SOURCE = 'https://github.com/alexeygrigorev/clothing-dataset';
   function P(id) { return { src: 'assets/photos/' + id + '.webp', author: AUTHOR, license: LICENSE, source: SOURCE }; }
+  /* Photo hors dataset (Wikimedia Commons) : auteur, licence et page source propres à la photo. */
+  function C(id, author, license, source) { return { src: 'assets/photos/' + id + '.webp', author: author, license: license, source: source }; }
 
   /* id de pièce → photo (src relatif à index.html) + crédit. Les pièces absentes gardent leur illustration. */
   M.photos = {
+    backpack_black: C('backpack_black', 'Jassebosse (Wikimedia Commons)', 'CC BY-SA 4.0', 'https://commons.wikimedia.org/wiki/File:3100122-7000-Ascender_13_black-D-00.tif'),
     baggy_black: P('baggy_black'),
     baggy_cream: P('baggy_cream'),
     beanie_navy: P('beanie_navy'),
+    beanie_red: P('beanie_red'),
     bomber_orange: P('bomber_orange'),
     boot_black: P('boot_black'),
     cap_5panel_black: P('cap_5panel_black'),
+    cap_red: P('cap_red'),
     cargo_beige: P('cargo_beige'),
     cargo_olive: P('cargo_olive'),
+    cargo_tech_grey: P('cargo_tech_grey'),
     chunky_grey: P('chunky_grey'),
     coat_wool_grey: P('coat_wool_grey'),
     derby_brown: P('derby_brown'),
+    glasses_oval_tint: C('glasses_oval_tint', 'Science Museum, London (Wellcome Collection)', 'CC BY 4.0', 'https://commons.wikimedia.org/wiki/File:Sunglasses_with_dark_blue_lenses,_England,_1860-1900_Wellcome_L0059062.jpg'),
+    glasses_shield: C('glasses_shield', 'Irisfz (Wikimedia Commons)', 'Domaine public', 'https://commons.wikimedia.org/wiki/File:Anteojos_de_sol1.JPG'),
     hoodie_black_zip: P('hoodie_black_zip'),
     hoodie_grey: P('hoodie_grey'),
     jacket_denim_light: P('jacket_denim_light'),
+    jacket_varsity: P('jacket_varsity'),
     jacket_workwear_blue: P('jacket_workwear_blue'),
     jeans_baggy_raw: P('jeans_baggy_raw'),
     jeans_carpenter: P('jeans_carpenter'),
@@ -41,6 +50,7 @@
     jeans_straight_black: P('jeans_straight_black'),
     jersey_green_vintage: P('jersey_green_vintage'),
     jersey_red_retro: P('jersey_red_retro'),
+    jersey_stripe_blue: P('jersey_stripe_blue'),
     jogger_grey: P('jogger_grey'),
     knit_jacquard_brown: P('knit_jacquard_brown'),
     knit_mohair_cream: P('knit_mohair_cream'),
@@ -50,10 +60,13 @@
     runner_silver: P('runner_silver'),
     short_cargo_khaki: P('short_cargo_khaki'),
     short_mesh_black: P('short_mesh_black'),
+    skate_black: P('skate_black'),
+    tee_babytee_silver: P('tee_babytee_silver'),
     tee_print_white: P('tee_print_white'),
     tee_stripe: P('tee_stripe'),
     tee_white_heavy: P('tee_white_heavy'),
     trackpant_black: P('trackpant_black'),
+    trail_khaki: P('trail_khaki'),
     windbreaker_black: P('windbreaker_black')
   };
 

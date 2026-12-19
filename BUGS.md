@@ -12,4 +12,7 @@
 | B-008 | e-lab/feed | Mes tenues signées « @toi » au lieu du pseudo | Critique UX | corrigé (M.me()) |
 | B-009 | e-lab/explore | Retour impossible depuis un arbre ouvert par un code MT- | 04 | corrigé |
 | B-010 | e-lab/topbar | Interligne d'Anton qui coupe les accents des capitales dans la barre de titre | 04 | ouvert (contourné sur Battle) |
-| B-011 | e-lab/photos | 16 pièces sans photo fidèle (chaussures skate/trail/plateforme, accessoires) | 04 | ouvert |
+| B-011 | e-lab/photos | Pièces sans photo fidèle : 5 restantes (hightop_white_grey, platform_white, bag_crossbody, chain_silver, scarf_football) | 04 | ouvert (16 → 5) |
+| B-012 | e-lab/feed | Baskets coupées dans l'aperçu de mutation | luca | corrigé |
+| B-013 | e-lab/core | `navigator.vibrate` bloqué par Chrome avant le premier geste (erreur console) | Rendu | corrigé |
+| B-014 | e-lab/profile | Tenue de couverture du profil limitée par le format large (~66 % de la hauteur) | CTO | ouvert, mineur |

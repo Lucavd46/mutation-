@@ -1,7 +1,8 @@
 /* ==========================================================================
    js/screens/duel.js — SWIPE DUEL · propriétaire : agent ARENA
-   10 paires (M.data.duelPairs), deux tenues plein écran (haut / bas).
-   Choix : swipe vers la tenue (↑ haut / ↓ bas), tap sur une moitié, boutons, flèches ↑↓ ou touches 1/2.
+   10 paires (M.data.duelPairs), même mise en scène que la Battle, en plus rapide :
+   deux tenues debout côte à côte, entrée depuis les bords + éclair VS (sans compte à rebours).
+   Choix : glisser la tenue vers le haut, appui long, tap, boutons « Gauche / Droite », touches ← → ou 1 / 2.
    Retour immédiat « toi vs la communauté » puis paire suivante. Fin : % d'accord + XP (1 XP par duel, §5.1).
    ========================================================================== */
 (function () {
@@ -9,7 +10,7 @@
   var AR = M.ar;
   var N = 10;
   var S = null;          // session en cours { order[], i, picks[], busy }
-  var timers = [], offKey = null;
+  var timers = [], offKey = null, unbind = null, stopIntro = null;
 
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function newSession() {
@@ -21,17 +22,15 @@
     return { order: P.slice(0, N), i: 0, picks: [], busy: false };
   }
 
-  function half(side, id) {
+  function card(side, id) {
     var o = M.data.outfit(id);
     var u = o && M.data.user(o.author);
-    return '<div class="du-half du-half--' + side + '" data-side="' + side + '">' +
-      '<div class="du-fit">' + (o ? M.renderOutfit(o, { mode: 'flatlay', full: true, highlightInherited: false, regs: true }) : '') + '</div>' +
-      '<span class="du-l" aria-hidden="true">' + (side === 'a' ? 'A' : 'B') + '</span>' +
-      '<span class="du-meta label label--sm">' + (o ? M.h(o.code) + ' · ' + M.fmt.gen(o.gen) + (u ? ' · ' + M.h(u.city) : '') : '') + '</span>' +
-      '<div class="du-crowd" aria-hidden="true"><b class="du-crowd__n">0\u202F%</b><span class="label label--sm">de la communauté</span><i class="du-crowd__bar"><i></i></i></div>' +
-      '<span class="du-pick">' + M.icon('check', { size: 14, stroke: 2.4 }) + 'Ton choix</span>' +
-      '<button type="button" class="du-tap" data-pick="' + side + '" aria-label="Choisir la tenue ' + (side === 'a' ? 'du haut' : 'du bas') + ' (' + (o ? M.h(o.code) : '') + ')"></button>' +
-      '</div>';
+    var where = side === 'a' ? 'de gauche' : 'de droite';
+    return AR.vcard(side, o, {
+      voteable: true, label: 'Choisir la tenue ' + where + (o ? ' (' + o.code + ')' : ''),
+      extra: '<span class="du-crowd" aria-hidden="true"><b class="du-crowd__n">0\u202F%</b><span>de la communauté</span><i class="du-crowd__bar"><i></i></i></span>',
+      id: '<p class="du-meta">' + (o ? M.h(o.code) + ' · ' + M.fmt.gen(o.gen) + (u ? ' · ' + M.h(u.city) : '') : '') + '</p>'
+    });
   }
 
   function progress() {
@@ -45,17 +44,17 @@
 
   function play() {
     var p = S.order[S.i];
-    return '<div class="du" data-state="play">' +
+    return '<div class="du" data-state="play" data-arena>' +
       '<div class="du-top"><button type="button" class="ibtn" data-back aria-label="Quitter le Swipe Duel">' + M.icon('close') + '</button>' +
-      '<div class="grow"><div class="progress--seg du-prog" role="progressbar" aria-label="Progression" aria-valuemin="0" aria-valuemax="' + N + '" aria-valuenow="' + S.picks.length + '">' + progress() + '</div>' +
-      '<p class="label label--sm du-top__k"><span>Swipe Duel</span><span class="t-num" data-count>' + String(S.i + 1).padStart(2, '0') + ' / ' + N + '</span></p></div></div>' +
-      '<div class="du-stage" data-stage>' + half('a', p.a) + half('b', p.b) +
-      '<div class="du-seam"><button type="button" class="du-btn" data-pick="a" aria-label="Choisir la tenue du haut">' + M.icon('arrowR', { size: 18 }) + '<span>Haut</span></button>' +
-      '<span class="du-vs" aria-hidden="true">VS</span>' +
-      '<button type="button" class="du-btn" data-pick="b" aria-label="Choisir la tenue du bas"><span>Bas</span>' + M.icon('arrowR', { size: 18 }) + '</button></div>' +
-      '<p class="du-verdict" role="status" aria-live="polite"></p>' +
-      (S.i === 0 && !S.picks.length ? '<p class="du-hint" aria-hidden="true"><span>Glisse vers la tenue que tu préfères</span><span class="label label--sm">↑ haut · ↓ bas · ou touche-la</span></p>' : '') +
-      '</div><p class="demo-mark du-demo">' + M.h(M.data.label) + '</p></div>';
+      '<div class="grow"><p class="label label--sm du-top__k"><span>Swipe Duel · laquelle tu portes ?</span><span class="t-num">' + String(S.i + 1).padStart(2, '0') + ' / ' + N + '</span></p>' +
+      '<div class="progress--seg du-prog" role="progressbar" aria-label="Progression" aria-valuemin="0" aria-valuemax="' + N + '" aria-valuenow="' + S.picks.length + '">' + progress() + '</div></div></div>' +
+      '<div class="bt-ring du-ring" data-ring>' + card('a', p.a) + card('b', p.b) +
+      '<span class="bt-vsx" aria-hidden="true"><i></i><b>VS</b></span>' +
+      '<p class="du-verdict" role="status" aria-live="polite"></p></div>' +
+      '<div class="bt-dock du-dock">' +
+      (S.i === 0 && !S.picks.length ? '<p class="bt-hint du-hint"><b>' + M.icon('arrowR', { size: 18 }) + 'Glisse ta préférée vers le haut</b><span>ou touche-la · pas de bonne réponse, juste ton goût</span></p>' : '') +
+      '<div class="bt-pick"><button type="button" class="btn btn--secondary" data-pick="a">' + M.icon('arrowL', { size: 18 }) + 'Gauche</button><button type="button" class="btn btn--secondary" data-pick="b">Droite' + M.icon('arrowR', { size: 18 }) + '</button></div>' +
+      '<p class="demo-mark bt-demo">' + M.h(M.data.label) + '</p></div></div>';
   }
 
   function verdictText(agree, pct) {
@@ -106,42 +105,47 @@
   function pick(el, side) {
     if (!S || S.busy || S.i >= N) return;
     S.busy = true;
+    if (stopIntro) { stopIntro(); stopIntro = null; }
     var p = S.order[S.i], crowd = side === 'a' ? p.crowdA : 1 - p.crowdA, agree = crowd >= 0.5;
     S.picks.push({ a: p.a, b: p.b, crowdA: p.crowdA, side: side, agree: agree });
     M.haptic(agree ? 12 : [8, 30, 8]);
-    var du = el.querySelector('.du'), stage = el.querySelector('[data-stage]');
-    stage.classList.remove('is-drag'); stage.style.removeProperty('--dy');
-    stage.classList.add('is-chosen', 'pick-' + side);
+    var du = el.querySelector('.du');
+    du.classList.add('is-locked', 'is-chosen', 'pick-' + side);
     ['a', 'b'].forEach(function (s) {
-      var h = stage.querySelector('.du-half--' + s), v = s === 'a' ? p.crowdA : 1 - p.crowdA;
-      h.querySelector('.du-crowd__n').textContent = Math.round(v * 100) + '\u202F%';
-      h.querySelector('.du-crowd__bar > i').style.setProperty('--v', Math.round(v * 100) + '%');
-      if (s === side) h.classList.add('is-pick'); else h.classList.add('is-other');
+      var w = du.querySelector('.ar-vcw--' + s), v = s === 'a' ? p.crowdA : 1 - p.crowdA;
+      w.querySelector('.du-crowd__n').textContent = Math.round(v * 100) + '\u202F%';
+      w.querySelector('.du-crowd__bar > i').style.setProperty('--v', Math.round(v * 100) + '%');
+      w.classList.add(s === side ? 'is-pick' : 'is-out');
+      if (s === side) w.querySelector('.ar-vc__stamp').innerHTML = M.icon('check', { size: 14, stroke: 2.4 }) + 'Ton choix';
     });
-    var vd = stage.querySelector('.du-verdict');
+    var vd = du.querySelector('.du-verdict');
     vd.innerHTML = verdictText(agree, Math.round(crowd * 100));
     vd.classList.add('is-on', agree ? 'is-ag' : 'is-rare');
     var seg = M.$$('.du-prog b', du)[S.i]; if (seg) { seg.className = 'is-on' + (agree ? '' : ' is-rare'); }
-    M.$$('.du-tap, .du-btn', du).forEach(function (b) { b.disabled = true; });
+    M.$$('[data-pick]', du).forEach(function (b) { b.disabled = true; });
     var rm = M.reducedMotion();
     later(function () {
       S.i++;
       if (S.i >= N) { finish(el); return; }
       if (rm) { swap(el); return; }
-      stage.classList.add('is-leave');
-      later(function () { swap(el); }, 170);
-    }, rm ? 900 : 780);
+      du.classList.add('is-leave');
+      later(function () { swap(el); }, 200);
+    }, rm ? 1000 : 900);
   }
 
   /* filet local : la nav masquée déborde de .phone, qui peut alors défiler (à corriger côté socle : overflow:clip) */
   function unscroll() { var ph = M.$('.phone'); if (ph && ph.scrollTop) ph.scrollTop = 0; }
+  function bind(el, intro) {
+    if (unbind) { unbind(); unbind = null; }
+    var du = el.querySelector('.du[data-state="play"]'); if (!du) return;
+    unbind = AR.bindVote(du, function (side) { pick(el, side); });
+    if (intro) stopIntro = AR.intro(du, { fast: true, countdown: false });
+  }
   function swap(el) {
     unscroll();
     el.innerHTML = play();
     S.busy = false;
-    var st = el.querySelector('[data-stage]');
-    if (!M.reducedMotion()) st.classList.add('is-enter');
-    bindDrag(el);
+    bind(el, true);
   }
 
   function finish(el) {
@@ -162,62 +166,38 @@
   }
   var raf = 0;
 
-  /* swipe vertical (pointer events) — deltas divisés par M.scale (téléphone mis à l'échelle) */
-  function bindDrag(el) {
-    var st = el.querySelector('[data-stage]'); if (!st) return;
-    var y0 = null, x0 = 0, dy = 0, id = null;
-    st.addEventListener('pointerdown', function (e) {
-      if (S.busy || e.button > 0 || e.target.closest('.du-btn')) return;
-      y0 = e.clientY; x0 = e.clientX; dy = 0; id = e.pointerId; st._dragged = false;
-      var hint = st.querySelector('.du-hint'); if (hint) hint.classList.add('is-gone');
-    });
-    st.addEventListener('pointermove', function (e) {
-      if (y0 == null || e.pointerId !== id) return;
-      dy = (e.clientY - y0) / (M.scale || 1);
-      if (Math.abs(dy) > 8) {
-        if (!st.classList.contains('is-drag')) { st.classList.add('is-drag'); try { st.setPointerCapture(id); } catch (err) { } }
-        st.style.setProperty('--dy', M.clamp(dy, -160, 160).toFixed(1) + 'px');
-        st.classList.toggle('lean-a', dy < -30); st.classList.toggle('lean-b', dy > 30);
-      }
-    });
-    function up(e) {
-      if (y0 == null || (e && e.pointerId !== id)) return;
-      var dx = e ? (e.clientX - x0) / (M.scale || 1) : 0, was = st.classList.contains('is-drag');
-      y0 = null;
-      st.classList.remove('lean-a', 'lean-b');
-      if (was && Math.abs(dy) > 64) { e.preventDefault(); pick(el, dy < 0 ? 'a' : 'b'); }
-      else { st.classList.remove('is-drag'); st.style.removeProperty('--dy'); }
-      st._dragged = was; void dx;
-    }
-    st.addEventListener('pointerup', up);
-    st.addEventListener('pointercancel', function () { y0 = null; st.classList.remove('is-drag', 'lean-a', 'lean-b'); st.style.removeProperty('--dy'); });
-  }
-
   M.screen('duel', {
     title: 'Swipe Duel', nav: 'arena', tabbar: false, scroll: false,
     render: function () { S = newSession(); return play(); },
     mount: function (el) {
-      bindDrag(el);
+      bind(el, true);
       el.addEventListener('click', function (e) {
-        var t = e.target.closest('[data-pick]');
+        var t = e.target.closest('[data-vote]');
         if (t) {
-          var st = el.querySelector('[data-stage]');
-          if (st && st._dragged) { st._dragged = false; return; }   // un swipe n'est pas un tap
-          pick(el, t.getAttribute('data-pick')); return;
+          var du = el.querySelector('.du');
+          if (du && AR.gestured(du)) return;          // le glissé / l'appui long a déjà choisi
+          pick(el, t.getAttribute('data-vote')); return;
         }
+        if ((t = e.target.closest('[data-pick]'))) { pick(el, t.getAttribute('data-pick')); return; }
         if (e.target.closest('[data-act="share"]') && S && S.picks.length >= N) { M.haptic(8); shareEnd(); return; }
-        if (e.target.closest('[data-act="again"]')) { S = newSession(); el.innerHTML = play(); bindDrag(el); M.haptic(10); }
+        if (e.target.closest('[data-act="again"]')) { S = newSession(); el.innerHTML = play(); bind(el, true); M.haptic(10); }
       });
       function onKey(e) {
         if (M.sheet.isOpen() || !S) return;
         if (S.i >= N) return;
         var k = e.key;
-        if (k === 'ArrowUp' || k === 'ArrowLeft' || k === '1') { e.preventDefault(); pick(el, 'a'); }
-        else if (k === 'ArrowDown' || k === 'ArrowRight' || k === '2') { e.preventDefault(); pick(el, 'b'); }
+        if (k === 'ArrowLeft' || k === '1') { e.preventDefault(); pick(el, 'a'); }
+        else if (k === 'ArrowRight' || k === '2') { e.preventDefault(); pick(el, 'b'); }
       }
       document.addEventListener('keydown', onKey);
       offKey = function () { document.removeEventListener('keydown', onKey); };
     },
-    unmount: function () { timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf); if (offKey) offKey(); offKey = null; S = null; }
+    unmount: function () {
+      timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf);
+      if (offKey) offKey(); offKey = null;
+      if (unbind) unbind(); unbind = null;
+      if (stopIntro) stopIntro(); stopIntro = null;
+      S = null;
+    }
   });
 })();

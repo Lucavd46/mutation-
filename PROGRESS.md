@@ -26,3 +26,12 @@ Incident : une limite d'usage a coupé 5 agents de la vague 2 vers 09:35 UTC ; i
 | 04 Écrans (5 agents) | Onboarding, profil, feed, mutation, Fit Builder, Explore, fiche pièce, arbre, passeport, Devine l'ancêtre, Arena, Battle, Swipe Duel | Terminé | 14/14 écrans | js/screens/*, css/* | Parcours rejoués sous Playwright en 412×915 et 1280×900 | Pincement tactile non testé sur vrai téléphone | Validation de luca |
 | Critique UX indépendante | Audit | Terminé | 6 P0, 16 P1, 10 P2 relevés | docs/UX_CRITIQUE.md | Captures + mesures | — | — |
 | Corrections (4 agents) | P0 et P1 de la critique | Terminé | 6/6 P0 traités (P0-1 en partie : 35/51 photos), P1 traités | voir CHANGELOG | 0 erreur console sur 14 routes | Export vidéo du Replay non fait | — |
+
+## Mise à jour 19/12/2026 (soir) — tour 3 sur les 6 priorités de luca
+
+| Agent | Mission | Statut | Avancement réel | Fichiers | Tests effectués | Problèmes | Prochaine action |
+|---|---|---|---|---|---|---|---|
+| Rendu | P1 échelle réelle et taille des vêtements, P3 grain, P4 icônes et textes, P6 baskets coupées | Terminé | 4/4 priorités | js/core.js, css/base.css, css/tokens.css, feed, mutate, builder | Tenue à 67–84 % de la hauteur du post (médiane 77 %, avant ~50–57 %) ; 0 pièce coupée (script sur feed, mutation, builder, battle, duel) | Couverture de profil plus petite (format large) | — |
+| Photos | P2 remplacer les illustrations restantes | Terminé en partie | 46/51 en photo (+11) | assets/photos, js/photos.js, CREDITS.md | Planche contact relue, boîtes remesurées | 5 pièces sans source fidèle et sans logo | Shooting maison |
+| Battle | P5 battles immersives | Terminé | 1/1 | arena.js, battle.js, duel.js, arena.css | Parcours Battle, Battle en direct, revanche, Swipe Duel rejoués ; reduced-motion OK | Non testé sur vrai téléphone | — |
+| CTO | Composition « portrait » pour cartes hautes, intégration | Terminé | — | js/core.js, arena.js, profile.css | Silhouette à 72–78 % de la carte Battle (avant ~60 %) ; 0 erreur console sur 14 routes ; `node --check` OK | — | Validation de luca |

@@ -26,6 +26,8 @@
 
   M.haptic = function (ms) {
     if (M.state && M.state.prefs && M.state.prefs.haptics === false) return;
+    // pas de vibration avant le premier geste (sinon Chrome journalise une erreur « Blocked call to navigator.vibrate »)
+    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
     try { if (navigator.vibrate) navigator.vibrate(ms == null ? 10 : ms); } catch (e) { /* non supporté */ }
   };
 
@@ -371,51 +373,71 @@
     f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
   };
 
-  /* ------------------------------------------------------------------ icônes (traits 1.75, angles vifs) */
+  /* ------------------------------------------------------------------ icônes
+     Jeu maison (dessin original), grille 24, traits 1,75 px à extrémités et jonctions arrondies, géométrie nette.
+     Les états actifs (onglet courant, like, enregistré…) ont une version pleine dédiée : M.icon(nom, {fill:true}). */
+  var DOT = function (cx, cy) { return '<circle cx="' + cx + '" cy="' + cy + '" r="1.35" fill="currentColor" stroke="none"/>'; };
   var IC = {
-    feed: '<path d="M4 4h16v16H4z"/><path d="M4 12h16"/>',
-    explore: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
-    create: '<path d="M12 4v16M4 12h16" stroke-width="2.4"/>',
-    arena: '<path d="M4 20L14 10M10 20L20 10M15 4h5v5M4 4l6 6"/>',
-    profile: '<rect x="8" y="3.5" width="8" height="8"/><path d="M4 20.5c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
-    back: '<path d="M15 5l-7 7 7 7"/>',
-    close: '<path d="M6 6l12 12M18 6L6 18"/>',
-    heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.4-7.5 10-7.5 10z"/>',
-    save: '<path d="M6 3.5h12v17l-6-4.5-6 4.5z"/>',
-    share: '<path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 12v8.5h14V12"/>',
-    dna: '<path d="M7 3c0 6 10 6 10 12s-10 6-10 6M17 3c0 6-10 6-10 12M8 7h8M8 17h8"/>',
-    mutate: '<path d="M8 3.5v6.5l-4 10.5M16 3.5v6.5l4 10.5M8 10h8"/>',
-    more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
-    check: '<path d="M4.5 12.5l5 5 10-11"/>',
+    feed: '<rect x="4.5" y="3.5" width="15" height="17" rx="2.5"/><path d="M4.5 15.25h15"/>',
+    explore: '<circle cx="12" cy="12" r="8.5"/><path d="M15.6 8.4l-2 5.2-5.2 2 2-5.2z"/>',
+    create: '<path d="M12 5v14M5 12h14"/>',
+    arena: '<path d="M3.5 6l6 6-6 6M20.5 6l-6 6 6 6"/><path d="M12 3.5v4M12 16.5v4"/>',
+    profile: '<circle cx="12" cy="8.25" r="4"/><path d="M4.5 20.5c.9-3.9 3.9-6 7.5-6s6.6 2.1 7.5 6"/>',
+    back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>',
+    close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    heart: '<path d="M12 19.75s-7.75-4.7-7.75-10.2c0-2.45 1.9-4.3 4.2-4.3 1.55 0 2.8.8 3.55 2.05.75-1.25 2-2.05 3.55-2.05 2.3 0 4.2 1.85 4.2 4.3 0 5.5-7.75 10.2-7.75 10.2z"/>',
+    save: '<path d="M6.5 5a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 17.5 5v15.5l-5.5-4-5.5 4z"/>',
+    share: '<path d="M12 14.5V3.75M8 7.5l4-4 4 4M8.5 10.5H6.5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-2"/>',
+    dna: '<path d="M7 3c0 4.5 10 4.5 10 9s-10 4.5-10 9M17 3c0 4.5-10 4.5-10 9s10 4.5 10 9M8.4 4.9h7.2M7.6 12h8.8M8.4 19.1h7.2"/>',
+    mutate: '<path d="M7.25 3.5h9.5l1.75 17h-4.25L12 9.5l-2.25 11H5.5z"/><path d="M7.5 7h9"/>',
+    more: DOT(5.5, 12) + DOT(12, 12) + DOT(18.5, 12),
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
-    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
-    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
-    bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
-    tree: '<path d="M12 21v-6M12 15L6 9M12 15l6-6M6 9V4M18 9V4"/><rect x="4" y="2" width="4" height="3"/><rect x="16" y="2" width="4" height="3"/>',
-    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/>',
-    redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/>',
-    lock: '<rect x="5" y="10.5" width="14" height="10"/><path d="M8 10.5V7a4 4 0 018 0v3.5"/>',
-    trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
-    shuffle: '<path d="M4 7h3.5l9 10H20M4 17h3.5l2.2-2.4M14.3 9.4L16.5 7H20M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/>',
-    timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 9.5v4l2.5 2M9.5 3h5"/>',
-    pin: '<path d="M12 21s-6.5-6.2-6.5-11A6.5 6.5 0 0112 3.5 6.5 6.5 0 0118.5 10c0 4.8-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.2"/>',
-    copy: '<rect x="8" y="8" width="12" height="12"/><path d="M16 8V4H4v12h4"/>',
-    flag: '<path d="M5 21V4M5 4h12l-2.5 4L17 12H5"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
-    bell: '<path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2H4.5z"/><path d="M10 21h4"/>',
-    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-    arrowR: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-    arrowL: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
-    swap: '<path d="M7 4L3.5 7.5 7 11M3.5 7.5H20M17 13l3.5 3.5L17 20M20.5 16.5H4"/>',
-    crown: '<path d="M3.5 18.5h17M4.5 16L3 7l5.5 4L12 4.5 15.5 11 21 7l-1.5 9z"/>'
+    search: '<circle cx="11" cy="11" r="6.75"/><path d="M20 20l-4.25-4.25"/>',
+    filter: '<path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/>',
+    bolt: '<path d="M13.5 3L5.5 13.5h5.75L10.5 21l8-10.5h-5.75z"/>',
+    tree: '<rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="3.5" y="16" width="5" height="5" rx="1"/><rect x="15.5" y="16" width="5" height="5" rx="1"/><path d="M12 8v4M6 16v-1.5a2.5 2.5 0 0 1 2.5-2.5h7a2.5 2.5 0 0 1 2.5 2.5V16"/>',
+    undo: '<path d="M8.5 14.5L4 10l4.5-4.5M4 10h10a5.25 5.25 0 0 1 0 10.5h-3"/>',
+    redo: '<path d="M15.5 14.5L20 10l-4.5-4.5M20 10H10a5.25 5.25 0 0 0 0 10.5h3"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3M12 14.5v2"/>',
+    trash: '<path d="M4.5 6.5h15M9.5 6.5V4.5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2M6.5 6.5l.85 12.6a1.5 1.5 0 0 0 1.5 1.4h6.3a1.5 1.5 0 0 0 1.5-1.4l.85-12.6M10.25 10.5v6M13.75 10.5v6"/>',
+    shuffle: '<path d="M3.5 7H6c4.5 0 6.5 10 11 10h3M3.5 17H6c1.3 0 2.4-.8 3.3-2M14.7 9c.9-1.2 2-2 3.3-2h2M17.5 4.5L20 7l-2.5 2.5M17.5 14.5L20 17l-2.5 2.5"/>',
+    timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.25 1.75M10 3h4M18.25 6.75l1.25-1.25"/>',
+    pin: '<path d="M12 21s-6.5-5.75-6.5-11a6.5 6.5 0 0 1 13 0c0 5.25-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.25"/>',
+    copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="1.75"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+    flag: '<path d="M5.5 21V4.5M5.5 4.5h11.25l-2.25 4 2.25 4H5.5"/>',
+    settings: '<path d="M12 3l1.55 1.95 2.45-.6.75 2.4 2.4.75-.6 2.45L20.5 11.5l-1.95 1.55.6 2.45-2.4.75-.75 2.4-2.45-.6L12 20.5l-1.55-1.95-2.45.6-.75-2.4-2.4-.75.6-2.45L3.5 11.5l1.95-1.55-.6-2.45 2.4-.75.75-2.4 2.45.6z"/><circle cx="12" cy="11.75" r="2.75"/>',
+    bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 21h4"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    arrowR: '<path d="M4.5 12h15M13.5 6l6 6-6 6"/>',
+    arrowL: '<path d="M19.5 12h-15M10.5 6l-6 6 6 6"/>',
+    swap: '<path d="M16.5 3.5L20 7l-3.5 3.5M20 7H8M7.5 13.5L4 17l3.5 3.5M4 17h12"/>',
+    crown: '<path d="M4 19h16M5 15.5L3.5 7.5l5 3.75L12 5l3.5 6.25 5-3.75-1.5 8z"/>',
+    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>'
   };
-  /** M.icon('heart', {fill:true, size:24}) → <svg> en chaîne. */
+  // Versions pleines (états actifs). Les détails intérieurs sont évidés (fill-rule evenodd) pour rester lisibles.
+  var ICF = {
+    feed: '<path fill-rule="evenodd" d="M7 3.5h10A2.5 2.5 0 0 1 19.5 6v7.5h-15V6A2.5 2.5 0 0 1 7 3.5zM4.5 16.75h15V18a2.5 2.5 0 0 1-2.5 2.5H7A2.5 2.5 0 0 1 4.5 18z"/>',
+    explore: '<path fill-rule="evenodd" stroke="none" d="M12 2.6a9.4 9.4 0 1 1 0 18.8 9.4 9.4 0 0 1 0-18.8zM16.4 7.6l-2.3 6.5-6.5 2.3 2.3-6.5z"/>',
+    arena: '<path fill="none" stroke-width="2.5" d="M3.5 6l6 6-6 6M20.5 6l-6 6 6 6"/><path fill="none" stroke-width="2.5" d="M12 3.5v4M12 16.5v4"/>',
+    profile: '<circle cx="12" cy="8.25" r="4"/><path d="M4.5 20.5c.9-3.9 3.9-6 7.5-6s6.6 2.1 7.5 6z"/>',
+    heart: IC.heart, save: IC.save, bolt: IC.bolt, bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path fill="none" d="M10 21h4"/>',
+    lock: '<path fill-rule="evenodd" d="M7 10.5h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM11.1 14.3h1.8v2.4h-1.8z"/><path fill="none" d="M8.5 10.5v-3a3.5 3.5 0 0 1 7 0v3"/>',
+    pin: '<path fill-rule="evenodd" d="M12 21s-6.5-5.75-6.5-11a6.5 6.5 0 0 1 13 0c0 5.25-6.5 11-6.5 11zM12 7.9a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2z"/>',
+    flag: '<path fill="none" d="M5.5 21V4.5"/><path d="M5.5 4.5h11.25l-2.25 4 2.25 4H5.5z"/>',
+    crown: '<path fill="none" d="M4 19h16"/><path d="M5 15.5L3.5 7.5l5 3.75L12 5l3.5 6.25 5-3.75-1.5 8z"/>',
+    tree: '<rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="3.5" y="16" width="5" height="5" rx="1"/><rect x="15.5" y="16" width="5" height="5" rx="1"/><path fill="none" d="M12 8v4M6 16v-1.5a2.5 2.5 0 0 1 2.5-2.5h7a2.5 2.5 0 0 1 2.5 2.5V16"/>',
+    check: '<path stroke-width="2.4" fill="none" d="M5 12.5l4.5 4.5L19 7.5"/>'
+  };
+  /** M.icon('heart', {fill:true, size:24, stroke:1.75}) → <svg> en chaîne. fill:true = version pleine (état actif). */
   M.icon = function (name, o) {
     o = o || {};
-    var s = o.size || 24;
-    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="' + (o.fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="' + (o.stroke || 1.75) + '" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false">' + (IC[name] || IC.more) + '</svg>';
+    var s = o.size || 24, full = !!o.fill && !!ICF[name];
+    var body = full ? ICF[name] : (IC[name] || IC.more);
+    return '<svg class="ic ic--' + M.h(name) + (o.fill ? ' is-full' : '') + '" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="' + (o.fill ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="' + (o.stroke || 1.75) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + '</svg>';
   };
   M.icons = IC;
+  M.iconsFull = ICF;
 
   /* ------------------------------------------------------------------ composants HTML partagés */
   /** Croix de repérage aux 4 coins : M.regs('photo') pour une zone photo. */
@@ -481,34 +503,241 @@
     }
   }, true);
 
-  // Gabarit de flat lay par défaut (en % de la scène). Chaque emplacement : x, y (coin haut-gauche), w (largeur), r (rotation).
-  var SLOTS = {
-    couche: [{ x: 2, y: 0, w: 58, r: -4 }, { x: 40, y: 4, w: 52, r: 5 }],
-    haut: [{ x: 38, y: 4, w: 56, r: 4 }, { x: 4, y: 8, w: 50, r: -6 }],
-    hautSeul: [{ x: 16, y: 0, w: 64, r: -2 }, { x: 46, y: 6, w: 48, r: 6 }],
-    bas: [{ x: 20, y: 34, w: 54, r: 2 }, { x: 52, y: 38, w: 44, r: -5 }],
-    chaussures: [{ x: 46, y: 66, w: 50, r: -8 }, { x: 2, y: 72, w: 42, r: 10 }],
-    secondaire: [{ x: 0, y: 52, w: 26, r: -10 }, { x: 74, y: 44, w: 24, r: 12 }, { x: 4, y: 78, w: 24, r: 6 }, { x: 76, y: 0, w: 22, r: -6 }]
+  /* ------------------------------------------------------------------ échelle réelle + composition flat lay
+     Chaque pièce est posée à sa taille réelle (cm à plat), puis la composition entière est mise à l'échelle
+     pour remplir sa scène. Les marges transparentes des visuels sont neutralisées grâce à leur boîte
+     englobante mesurée (pixels opaques) : un pantalon fait ~3,5 fois la longueur d'une basket, partout. */
+
+  // Boîte englobante des pixels opaques (alpha > 24/255) de chaque visuel, en millièmes du carré de l'image :
+  // [illustration SVG, photo détourée]. Mesurée une fois sur les fichiers (script de vérification, canvas).
+  // Visuel absent du tableau (nouvelle photo non mesurée) : boîte par défaut (photos centrées à ~86 %).
+  // Un autre script peut compléter ou corriger : M.pieceBoxes[id] = [[x0,y0,x1,y1] svg, [x0,y0,x1,y1] photo].
+  var BB = M.pieceBoxes = {
+    tee_white_heavy:[[105,195,903,875],[73,110,928,890]], tee_print_white:[[120,195,888,883],[70,118,928,883]], tee_stripe:[[125,195,883,875],[73,185,930,813]],
+    tee_babytee_silver:[[210,178,800,775],[73,90,928,910]], jersey_green_vintage:[[100,180,908,883],[73,95,928,903]], jersey_stripe_blue:[[108,188,900,883],[73,110,928,890]],
+    jersey_red_retro:[[135,195,878,883],[198,108,800,930]], hoodie_grey:[[115,110,885,920],[233,105,768,930]], hoodie_black_zip:[[128,90,883,850],[110,73,888,928]],
+    knit_mohair_cream:[[78,195,925,868],[73,73,930,928]], knit_jacquard_brown:[[120,195,890,868],[73,148,928,853]], jacket_workwear_blue:[[113,180,900,875],[170,73,830,928]],
+    bomber_orange:[[120,148,890,843],[73,135,928,865]], windbreaker_black:[[123,90,890,868],[183,148,818,928]], jacket_denim_light:[[123,180,890,825],[70,233,930,768]],
+    jacket_varsity:[[120,148,890,843],[238,113,763,930]], puffer_black:[[85,120,925,825],[145,83,855,928]], coat_wool_grey:[[135,63,878,988],[83,73,915,928]],
+    parka_khaki:[[105,40,908,950],[93,73,905,928]], jeans_lowrise_light:[[305,148,718,965],[273,73,728,928]], jeans_baggy_raw:[[248,88,775,958],[98,70,900,928]],
+    jeans_straight_black:[[313,93,713,958],[258,70,743,930]], jeans_carpenter:[[268,88,755,958],[240,73,760,928]], baggy_black:[[230,78,795,965],[260,73,740,928]],
+    baggy_cream:[[250,70,775,965],[115,73,885,930]], cargo_beige:[[260,113,755,955],[300,73,765,930]], cargo_tech_grey:[[305,88,720,950],[300,73,765,930]],
+    cargo_olive:[[293,88,733,950],[235,73,700,930]], jogger_grey:[[298,100,725,948],[213,70,785,930]], trackpant_black:[[305,93,718,955],[165,70,833,930]],
+    short_mesh_black:[[233,173,790,823],[70,88,928,913]], short_cargo_khaki:[[248,178,775,823],[73,180,928,820]], runner_silver:[[110,288,905,793],[198,73,803,928]],
+    hightop_white_grey:[[108,115,955,775]], lowtop_white:[[108,305,955,770],[180,73,820,928]], derby_brown:[[73,385,938,770],[310,73,690,928]],
+    platform_white:[[103,280,935,790]], skate_black:[[100,265,958,758],[70,88,930,913]], trail_khaki:[[105,280,910,808],[123,73,875,928]],
+    chunky_grey:[[93,250,945,795],[155,73,845,928]], boot_black:[[88,43,955,795],[235,73,765,928]], cap_5panel_black:[[55,333,895,783],[243,73,758,928]],
+    cap_red:[[48,315,873,783],[183,73,818,928]], beanie_red:[[175,233,825,853],[73,110,928,890]], beanie_navy:[[175,233,825,853],[70,163,928,838]],
+    glasses_oval_tint:[[135,343,865,695],[70,215,930,783]], glasses_shield:[[110,315,890,708],[70,350,930,648]], bag_crossbody:[[155,125,845,868]],
+    backpack_black:[[173,143,828,960],[160,70,838,930]], chain_silver:[[165,205,883,755]], scarf_football:[[118,100,893,960]]
   };
-  /** Calcule une disposition par défaut pour une liste d'ids de pièces → [{p,x,y,w,r,z}]. */
-  M.layoutOutfit = function (ids) {
-    var used = { couche: 0, haut: 0, bas: 0, chaussures: 0, secondaire: 0 };
-    var hasOuter = ids.some(function (id) { var p = M.data.piece(id); return p && p.family === 'couche'; });
-    var zf = { couche: 1, haut: 2, bas: 3, chaussures: 5, secondaire: 6 };
-    return ids.map(function (id) {
-      var p = M.data.piece(id) || { family: 'secondaire' };
-      var fam = p.family;
-      var list = fam === 'haut' && !hasOuter ? SLOTS.hautSeul : SLOTS[fam];
-      var s = list[used[fam] % list.length]; used[fam]++;
-      var jit = (M.hash(id) % 5) - 2;
-      return { p: id, x: s.x, y: s.y, w: s.w, r: s.r + jit, z: zf[fam] + (used[fam] - 1) };
+  var BB_DEF = [[100, 100, 900, 900], [70, 70, 930, 930]];
+  function usesPhoto(id) { return !!(M.hasPhoto && M.hasPhoto(id)); }
+  function hasImage(id) { return usesPhoto(id) || M.hasArt(id); }
+  /** Boîte des pixels opaques du visuel affiché pour la pièce, en fraction du carré : {x0,y0,x1,y1}. */
+  M.pieceBox = function (id) {
+    var e = BB[id] || [], ph = usesPhoto(id);
+    var b = (ph ? e[1] : e[0]) || BB_DEF[ph ? 1 : 0];
+    return { x0: b[0] / 1000, y0: b[1] / 1000, x1: b[2] / 1000, y1: b[3] / 1000 };
+  };
+
+  // Dimensions réelles à plat (cm). h/w : hauteur et largeur maximale d'un vêtement (la plus contraignante gagne,
+  // ce qui absorbe les manches écartées) ; L : plus grande dimension d'un objet (chaussure, casquette, sac…).
+  var REAL = {
+    tshirt: { h: 72, w: 76 }, maillot: { h: 74, w: 78 }, hoodie: { h: 76, w: 84 }, pull: { h: 70, w: 86 },
+    veste: { h: 70, w: 86 }, manteau: { h: 96, w: 96 },
+    jean: { h: 106, w: 90 }, baggy: { h: 106, w: 94 }, cargo: { h: 104, w: 90 }, jogging: { h: 100, w: 86 }, short: { h: 52, w: 66 },
+    chaussures: { L: 30 }, casquette: { L: 27 }, bonnet: { L: 23 }, lunettes: { L: 14.5 }, sac: { L: 34 }, bijoux: { L: 25 }, accessoire: { L: 46 }
+  };
+  var REAL_ID = {
+    coat_wool_grey: { h: 104, w: 100 }, parka_khaki: { h: 90, w: 100 }, puffer_black: { h: 68, w: 92 },
+    tee_babytee_silver: { h: 50, w: 60 }, backpack_black: { L: 46 }, bag_crossbody: { L: 30 }, boot_black: { L: 31 }, scarf_football: { L: 48 }
+  };
+  M.realSizes = REAL;
+
+  /** Mesures d'une pièce en cm : taille du carré image (k), décalage et taille de la partie visible, paire de chaussures. */
+  function dims(id) {
+    var p = (M.data && M.data.piece(id)) || { id: id, cat: 'accessoire', family: 'secondaire' };
+    var b = M.pieceBox(id), bw = Math.max(.05, b.x1 - b.x0), bh = Math.max(.05, b.y1 - b.y0);
+    var R = REAL_ID[id] || REAL[p.cat] || { L: 30 };
+    var k = R.L ? R.L / Math.max(bw, bh) : Math.min(R.h / bh, R.w / bw);
+    var d = { id: id, fam: p.family || 'secondaire', cat: p.cat, k: k, b: b, ox: b.x0 * k, oy: b.y0 * k, vw: bw * k, vh: bh * k, twin: null, tx: 0, ty: 0 };
+    d.ux = 0; d.uy = 0; d.uw = d.vw; d.uh = d.vh;          // boîte de l'ensemble (paire comprise), relative à la partie visible
+    if (d.fam === 'chaussures' && hasImage(id)) {
+      var ar = bw / bh, photo = usesPhoto(id);
+      // illustrations : toujours UNE chaussure de profil ; photos : en général déjà une paire vue de dessus
+      if (!photo && ar > 1) {             // une chaussure vue de profil → la seconde derrière, décalée (paire posée côte à côte)
+        d.twin = 'side'; d.tx = d.vw * .12; d.ty = -d.vh * .48;
+        d.uy = d.ty; d.uw = d.vw + d.tx; d.uh = d.vh - d.ty;
+      } else if (ar < .52) {              // une chaussure vue de dessus → sa jumelle en miroir à côté
+        d.twin = 'mirror'; d.tx = d.vw + 1.5; d.ty = 0; d.uw = 2 * d.vw + 1.5;
+      }
+    }
+    return d;
+  }
+
+  function jit(id, amp) { return ((M.hash(id) % 1000) / 999 * 2 - 1) * amp; }
+
+  // Emplacements des accessoires autour des pièces principales, par ordre de préférence.
+  var SEC_PREF = {
+    casquette: ['headTR', 'headTL', 'hipR', 'hipL'], bonnet: ['headTR', 'headTL', 'hipR', 'hipL'],
+    lunettes: ['chest', 'hipR', 'footR'], bijoux: ['neck', 'chest', 'hipR'],
+    sac: ['hipR', 'footR', 'headTR'], accessoire: ['hipR', 'headTR', 'footR']
+  };
+  var SEC_ALL = ['hipR', 'headTR', 'headTL', 'footR', 'hipL', 'chest', 'neck'];
+
+  /**
+   * Composition flat lay en cm : haut(s) en haut (couche ouverte devant, haut décalé derrière ; manteau long tout derrière),
+   * bas dessous qui passe sous l'ourlet à la taille, chaussures par paire au bas des jambes, accessoires autour.
+   * → { W, H, list:[{ d, fx, fy, r, z }] } (fx, fy = coin haut-gauche du carré image, en cm depuis le coin de la composition).
+   */
+  function compose(ids, co) {
+    var portrait = !!(co && co.portrait);
+    var all = ids.map(dims);
+    var up = all.filter(function (d) { return d.fam === 'haut' || d.fam === 'couche'; });
+    var bas = all.filter(function (d) { return d.fam === 'bas'; });
+    var sh = all.filter(function (d) { return d.fam === 'chaussures'; });
+    var sec = all.filter(function (d) { return d.fam !== 'haut' && d.fam !== 'couche' && d.fam !== 'bas' && d.fam !== 'chaussures'; });
+    function at(d, x, y, z, r) { d.X = x; d.Y = y; d.z = z; d.r = r; }
+
+    /* hauts */
+    var isLong = function (d) { return d.fam === 'couche' && d.uh > 86; };
+    var longs = up.filter(isLong), shorts = up.filter(function (d) { return !isLong(d); });
+    shorts.sort(function (a, b) { return ((a.fam === 'couche') - (b.fam === 'couche')) || (b.uw * b.uh - a.uw * a.uh); });
+    var order = longs.concat(shorts), n = order.length;
+    var maxW = order.reduce(function (m, d) { return Math.max(m, d.uw); }, 60);
+    var OFF = [[-.06, 0], [.11, -9], [-.2, -14], [.22, -18]];
+    order.forEach(function (d, i) {
+      var depth = n - 1 - i, o = n === 1 ? [0, 0] : OFF[Math.min(depth, 3)];
+      var cx = o[0] * maxW;
+      at(d, cx - d.uw / 2, o[1], depth === 0 ? 5 : 4 - depth, (depth === 0 ? -1.6 : 2.6) + jit(d.id, 1.2));
+      if (isLong(d)) d.z = 1;
+    });
+    var front = order[n - 1] || null;
+    var waist, ov;
+    var wl = shorts.length ? shorts[shorts.length - 1] : null;
+    if (wl) { waist = wl.Y + wl.uh; ov = Math.min(12, wl.uh * .15); }
+    else if (front) { waist = front.Y + front.uh * .6; ov = 0; }
+    else { waist = 0; ov = 0; }
+    var upCx = front ? front.X + front.uw / 2 : 0;
+
+    /* bas */
+    var pTop = waist - ov, pBot = waist, pX0 = upCx - 20, pX1 = upCx + 20;
+    bas.forEach(function (d, i) {
+      var cx = upCx + 3 + i * d.uw * .55;
+      at(d, cx - d.uw / 2, pTop + i * 6, 2 - i * .5, jit(d.id, 1.4) + (i ? 4 : 0));
+      pBot = Math.max(pBot, d.Y + d.uh);
+      if (i === 0) { pX0 = d.X; pX1 = d.X + d.uw; } else { pX0 = Math.min(pX0, d.X); pX1 = Math.max(pX1, d.X + d.uw); }
+    });
+
+    /* chaussures : la paire posée au bas des jambes, côté gauche, sur l'ourlet (la tenue reste compacte et lisible) */
+    var sX0 = 1e9, sX1 = -1e9, sY0 = 1e9, sY1 = -1e9;
+    var pCx = (pX0 + pX1) / 2, pW = pX1 - pX0, pH0 = Math.max(20, pBot - pTop);
+    sh.forEach(function (d, i) {
+      var right = i === 0 ? pX0 + Math.min(d.uw * .48, pW * .4) : sX0 + d.uw * .2;
+      var bottom = pTop + pH0 * .8 - (i ? d.uh * .9 : 0);
+      if (portrait) {                     // cadre en hauteur : la paire sous l'ourlet, centrée (silhouette étroite et haute)
+        right = pCx + d.uw / 2 + (i ? d.uw * .35 : 0);
+        bottom = pBot + d.uh * .72 + (i ? d.uh * .55 : 0);
+      }
+      at(d, right - d.uw, bottom - d.uh, 7 + i, (d.twin === 'side' ? -4 : 4) + jit(d.id, 2));
+      sX0 = Math.min(sX0, d.X); sX1 = Math.max(sX1, d.X + d.uw); sY0 = Math.min(sY0, d.Y); sY1 = Math.max(sY1, d.Y + d.uh);
+    });
+    if (!sh.length) { sX0 = pCx - 10; sX1 = pCx + 10; sY0 = pBot - 10; sY1 = pBot; }
+
+    /* accessoires */
+    var ux0 = 1e9, ux1 = -1e9, uy0 = 1e9;
+    order.forEach(function (d) { ux0 = Math.min(ux0, d.X); ux1 = Math.max(ux1, d.X + d.uw); uy0 = Math.min(uy0, d.Y); });
+    if (!order.length) { ux0 = pX0 - 10; ux1 = pX1 + 10; uy0 = pTop; }
+    var F = front || { X: upCx - 20, Y: uy0, uw: 40, uh: 40 };
+    var fCx = F.X + F.uw / 2, pH = Math.max(20, pBot - pTop);
+    var ANCH = {
+      headTL: function (d) { return [ux0 - d.uw * .08, uy0 - d.uh * .3]; },
+      headTR: function (d) { return [ux1 - d.uw * .92, uy0 - d.uh * .3]; },
+      neck: function (d) { return [fCx - d.uw / 2, F.Y + F.uh * .02]; },
+      chest: function (d) { return [fCx - d.uw / 2 + F.uw * .17, F.Y + F.uh * .36]; },
+      hipL: function (d) { return [pX0 - d.uw * (portrait ? .45 : .78), Math.min(pTop + pH * .12, sY0 - d.uh - 2)]; },
+      hipR: function (d) { return [pX1 - d.uw * (portrait ? .6 : .32), pTop + pH * .22]; },
+      footR: function (d) { return [pX1 - d.uw * .1, pBot - d.uh - pH * .06]; }
+    };
+    var used = {};
+    sec.forEach(function (d, i) {
+      var prefs = (SEC_PREF[d.cat] || []).concat(SEC_ALL), a = null;
+      for (var j = 0; j < prefs.length; j++) if (!used[prefs[j]]) { a = prefs[j]; break; }
+      if (!a) a = 'hipL';
+      used[a] = true;
+      var xy = ANCH[a](d), top = (a === 'neck' || a === 'chest');
+      at(d, xy[0], xy[1], top ? 6 : 9 + i, (a === 'neck' ? 0 : (i % 2 ? 9 : -8)) + jit(d.id, 3));
+    });
+
+    /* boîte de la composition */
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    all.forEach(function (d) { x0 = Math.min(x0, d.X); y0 = Math.min(y0, d.Y); x1 = Math.max(x1, d.X + d.uw); y1 = Math.max(y1, d.Y + d.uh); });
+    if (!all.length) { x0 = y0 = 0; x1 = y1 = 1; }
+    return {
+      W: x1 - x0, H: y1 - y0,
+      list: all.map(function (d) { return { d: d, fx: d.X - x0 - d.ux - d.ox, fy: d.Y - y0 - d.uy - d.oy, r: d.r, z: d.z }; })
+    };
+  }
+  M.composeOutfit = compose;
+
+  /**
+   * Disposition par défaut en % d'une scène de rapport largeur/hauteur `aspect` (défaut 0,8 = carte 4:5) → [{p,x,y,w,r,z}].
+   * Même échelle réelle et même composition que M.renderOutfit. opts.fill : part de la scène occupée (défaut 0,94).
+   */
+  M.layoutOutfit = function (ids, opts) {
+    opts = opts || {};
+    var A = opts.aspect || .8, fill = opts.fill || .94;
+    var c = compose(ids);
+    var u = Math.min(fill * A / c.W, fill / c.H);
+    function r1(v) { return Math.round(v * 10) / 10; }
+    return c.list.map(function (it) {
+      return { p: it.d.id, x: r1((A / 2 + (it.fx - c.W / 2) * u) / A * 100), y: r1((.5 + (it.fy - c.H / 2) * u) * 100), w: r1(it.d.k * u / A * 100), r: r1(it.r), z: Math.round(it.z * 2) };
     });
   };
+
+  function pct(v) { return (Math.round(v * 1000) / 10) + '%'; }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  /**
+   * Placement à l'échelle réelle exprimé en unités de conteneur : à utiliser DANS un .fit__stage (container-type:size).
+   * La composition remplit la scène quelle que soit sa forme (part --fill, défaut 0,96 ; 0,9 en carte et vignette).
+   * → [{p, x, y, w, r, z}] où x, y, w sont des longueurs CSS (calc) prêtes pour left / top / width.
+   */
+  M.placeOutfit = function (ids, po) {
+    var c = compose(ids, po);
+    var u = 'min(100cqw / ' + r2(c.W) + ', 100cqh / ' + r2(c.H) + ') * var(--fill, .96)';
+    return c.list.map(function (it) {
+      return { p: it.d.id, x: 'calc(50cqw + ' + r2(it.fx - c.W / 2) + ' * ' + u + ')', y: 'calc(50cqh + ' + r2(it.fy - c.H / 2) + ' * ' + u + ')', w: 'calc(' + r2(it.d.k) + ' * ' + u + ')', r: r2(it.r), z: Math.round(it.z * 2) };
+    });
+  };
+  /** Valeur CSS d'une coordonnée de disposition : nombre = %, chaîne = longueur CSS (M.placeOutfit). */
+  M.posVal = function (v) { return typeof v === 'number' ? v + '%' : String(v); };
+  /** Variables CSS d'une pièce : boîte visible (--bl --bt --br --bb, en % du carré, pour le pointillé et le tampon). */
+  function boxVars(d) {
+    var pad = .015, l = (d.ox + d.ux) / d.k - pad, t = (d.oy + d.uy) / d.k - pad;
+    var r = 1 - (d.ox + d.ux + d.uw) / d.k - pad, b = 1 - (d.oy + d.uy + d.uh) / d.k - pad;
+    return '--bl:' + pct(l) + ';--bt:' + pct(t) + ';--br:' + pct(r) + ';--bb:' + pct(b);
+  }
+  /** Seconde chaussure de la paire (même visuel, décalé ou en miroir), derrière la première. */
+  function twinHTML(d, eager) {
+    if (!d.twin) return '';
+    var img = M.pieceImg(d.id, { decorative: true, eager: eager });
+    if (img.indexOf('<img') !== 0) return '';
+    var fx = d.twin === 'mirror' ? d.ox + d.tx - (1 - d.b.x1) * d.k : d.tx, fy = d.ty;
+    return img.replace('<img ', '<img class="pc__twin' + (d.twin === 'mirror' ? ' pc__twin--m' : '') + '" style="left:' + pct(fx / d.k) + ';top:' + pct(fy / d.k) + '" aria-hidden="true" ');
+  }
+  /** Contenu d'une figure .pc : visuel + éventuelle seconde chaussure de la paire. */
+  M.pieceFigure = function (id, o) { o = o || {}; return twinHTML(dims(id), o.eager) + M.pieceImg(id, o); };
+  /** Style des variables de boîte visible d'une pièce (à ajouter au style d'une figure .pc). */
+  M.pieceVars = function (id) { return boxVars(dims(id)); };
+  /** Côté réel (cm) du carré image d'une pièce : rapport d'échelle exact entre deux pièces (Fit Builder). */
+  M.pieceCm = function (id) { return dims(id).k; };
 
   /**
    * M.renderOutfit(outfit, { mode:'flatlay'|'card'|'thumb', highlightInherited:true, regs:true, full:false, floor:'asphalt'|'concrete'|'paper', cls:'' })
    * → chaîne HTML <div class="fit …"> avec sol au flash, pièces (img), vignettage, grain, croix de repérage.
-   * outfit.items : ids de pièces, ou objets {p,x,y,w,r,z} (disposition libre du Fit Builder).
+   * outfit.items : ids de pièces → composition à l'échelle réelle qui remplit la scène quelle que soit sa forme
+   * (M.placeOutfit) ; ou objets {p,x,y,w,r,z} (disposition libre du Fit Builder : nombres = %, chaînes = longueurs CSS).
    * La pièce héritée (outfit.inherited) reçoit le pointillé vert + ① HÉRITÉE · G<origine>.
    */
   M.renderOutfit = function (outfit, o) {
@@ -516,16 +745,18 @@
     var mode = o.mode || 'card';
     var hi = o.highlightInherited !== false;
     var items = (outfit.items || []);
-    var layout = items.length && typeof items[0] === 'object' ? items : M.layoutOutfit(items);
+    var layout = items.length && typeof items[0] === 'object' ? items : M.placeOutfit(items, { portrait: !!o.portrait });
     var inh = hi && outfit.inherited ? outfit.inherited : null;
     var inhInfo = inh && M.data.inheritance ? M.data.inheritance(outfit) : null;
     var floor = o.floor || outfit.floor || 'asphalt';
+    var eager = mode === 'flatlay';
     var html = '<div class="fit fit--' + mode + (floor !== 'asphalt' ? ' fit--' + floor : '') + (o.full ? ' fit--full' : '') + (o.cls ? ' ' + o.cls : '') + '" data-outfit="' + M.h(outfit.id || '') + '">';
     html += '<div class="fit__stage">';
     layout.forEach(function (it) {
-      var isInh = inh && it.p === inh;
-      html += '<figure class="pc' + (isInh ? ' is-inh' : '') + '" data-piece="' + M.h(it.p) + '" style="left:' + it.x + '%;top:' + it.y + '%;width:' + it.w + '%;--r:' + (it.r || 0) + 'deg;--z:' + (it.z || 1) + '">' +
-        M.pieceImg(it.p, { eager: mode === 'flatlay' }) +
+      var isInh = inh && it.p === inh, d = dims(it.p);
+      html += '<figure class="pc' + (isInh ? ' is-inh' : '') + '" data-piece="' + M.h(it.p) + '" style="left:' + M.posVal(it.x) + ';top:' + M.posVal(it.y) + ';width:' + M.posVal(it.w) +
+        ';--r:' + (Math.round((it.r || 0) * 10) / 10) + 'deg;--z:' + (it.z || 1) + ';' + boxVars(d) + '">' +
+        twinHTML(d, eager) + M.pieceImg(it.p, { eager: eager }) +
         (isInh ? M.inhTag(1, inhInfo ? inhInfo.originGen : null) : '') + '</figure>';
     });
     html += '</div><div class="fit__hot"></div><div class="fit__vig"></div><div class="fit__grain"></div>';
@@ -539,14 +770,14 @@
   function installTextures() {
     var R = document.documentElement.style;
     R.setProperty('--floor-asphalt', tile(220,
-      "<filter id='a' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .52  0 0 0 0 .52  0 0 0 0 .5  1.05 0 0 0 -.46'/></filter>" +
+      "<filter id='a' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .46  0 0 0 0 .46  0 0 0 0 .44  .62 0 0 0 -.26'/></filter>" +
       "<filter id='b' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='1.3' numOctaves='1' seed='8' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .86  0 0 0 0 .85  0 0 0 0 .82  9 0 0 0 -6.4'/></filter>" +
       "<filter id='c' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' seed='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 9 0 0 -6'/></filter>" +
-      "<rect width='220' height='220' filter='url(#a)'/><rect width='220' height='220' filter='url(#c)' opacity='.8'/><rect width='220' height='220' filter='url(#b)' opacity='.55'/>"));
+      "<rect width='220' height='220' filter='url(#a)'/><rect width='220' height='220' filter='url(#c)' opacity='.32'/><rect width='220' height='220' filter='url(#b)' opacity='.14'/>"));
     R.setProperty('--floor-concrete', tile(600,
       "<filter id='a' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.006' numOctaves='3' seed='6' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6  0 0 0 0 .59  0 0 0 0 .56  .9 0 0 0 -.34'/></filter>" +
       "<filter id='b' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1  0 0 0 0 .1  0 0 0 0 .1  1.1 0 0 0 -.42'/></filter>" +
-      "<rect width='600' height='600' filter='url(#a)'/><rect width='600' height='600' filter='url(#b)'/>"));
+      "<rect width='600' height='600' filter='url(#a)' opacity='.7'/><rect width='600' height='600' filter='url(#b)' opacity='.4'/>"));
     R.setProperty('--floor-paper', tile(240,
       "<filter id='a' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .29  0 0 0 0 .26  .5 0 0 0 -.15'/></filter><rect width='240' height='240' filter='url(#a)'/>"));
     R.setProperty('--grain', tile(256,
@@ -566,9 +797,20 @@
     var d = new Date(); el.textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
   }
 
+  /* barre de nav : icônes du jeu M.icon, version pleine pour l'onglet courant (remplace les SVG statiques d'index.html) */
+  function tabIcons() {
+    M.$$('.tabbar [data-nav]').forEach(function (b) {
+      var n = b.getAttribute('data-nav'), old = b.querySelector('svg'); if (!old || !IC[n]) return;
+      var span = document.createElement('span');
+      if (n === 'create') { span.className = 'tab__ic'; span.innerHTML = M.icon('create', { size: 22, stroke: 2.25 }); }
+      else { span.className = 'tab__ic tab__ic--dual'; span.innerHTML = M.icon(n, { size: 24 }) + M.icon(n, { size: 24, fill: true }); }
+      old.replaceWith(span);
+    });
+  }
+
   M.start = function () {
     phone = M.$('.phone'); host = M.$('.screen-host');
-    installTextures(); fit(); clock();
+    installTextures(); fit(); clock(); tabIcons();
     setInterval(clock, 15000);
     window.addEventListener('resize', fit);
     window.addEventListener('hashchange', onHash);

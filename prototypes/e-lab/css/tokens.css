@@ -12,8 +12,8 @@
   --line:#2C2C2A;        /* filet 1 px, croix de repérage sur noir */
   --line-2:#3A3A37;      /* filet appuyé */
   --tx:#F5F5F0;          /* texte principal ≈ 18:1 */
-  --tx-2:#9A9A93;        /* texte secondaire : 7:1 sur --bg, 5:1 sur le sol photo #2B2B29 (AA garanti partout) */
-  --tx-3:#808079;        /* texte tertiaire : 5:1 sur --bg, 4,7:1 sur --s1. Réservé aux infos d'appoint ; le décor pur passe par --line */
+  --tx-2:#A3A39C;        /* texte secondaire : 7,8:1 sur --bg, 6:1 sur le sol photo #1F1F1D (AA garanti partout) */
+  --tx-3:#87877F;        /* texte tertiaire : 5,5:1 sur --bg, 5:1 sur --s1. Réservé aux infos d'appoint ; le décor pur passe par --line */
 
   /* — Accents — */
   --acc:#C3FF00;         /* accent unique : MUTATE, héritée, génération active, succès */
@@ -44,9 +44,9 @@
   --t-h1:22px;     /* Inter Tight 700 */
   --t-h2:18px;     /* Inter Tight 600 */
   --t-body:15px;   /* Inter Tight 400 */
-  --t-sm:13px;
-  --t-mono:11px;   /* étiquettes mono (uppercase, +.08em) */
-  --t-mono-sm:10px;  /* plancher absolu pour une étiquette non essentielle ; toute information ≥ 11 px */
+  --t-sm:14px;     /* textes secondaires (relevé au tour 3 : lisibilité sur 412 px) */
+  --t-mono:12px;   /* étiquettes mono (uppercase, +.08em) */
+  --t-mono-sm:11px;  /* plancher absolu : aucune étiquette sous 11 px réels */
 
   /* — Espacements : grille 4 pt — */
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px;

@@ -65,10 +65,10 @@
 .mu-stage .pc-ph span,.mu-prev .pc-ph span,.mu-bstage .pc-ph span,.mu-ph .pc-ph span{display:none}
 .mu-stage .pc.mu-drop-in{animation:mu-dropin 300ms var(--ease) both}
 @keyframes mu-dropin{0%{opacity:0;transform:rotate(var(--r,0deg)) scale(1.18) translateY(-8px)}100%{opacity:1;transform:rotate(var(--r,0deg))}}
-.mu-ghost{position:absolute;aspect-ratio:1;transform:rotate(var(--r,0deg));z-index:0;display:grid;place-items:center;
+.mu-ghost{position:absolute;transform:rotate(var(--r,0deg));z-index:0;display:grid;place-items:center;
   border:1.5px dashed rgba(245,245,240,.45);background:rgba(8,8,8,.32);color:rgba(245,245,240,.78);text-align:center;
   font:600 var(--t-mono)/1.3 var(--f-mono);letter-spacing:.1em}
-.mu-ghost span{transform:rotate(calc(-1 * var(--r,0deg)))}
+.mu-ghost span{transform:rotate(calc(-1 * var(--r,0deg)));white-space:nowrap;padding:3px 5px;background:rgba(8,8,8,.72)}   /* l'étiquette reste lisible même sur une petite case (chaussures) */
 .mu-ghost.is-miss{border-color:var(--tx);color:var(--tx);animation:mu-breathe 1.6s var(--ease) infinite}
 @keyframes mu-breathe{50%{background:rgba(245,245,240,.08)}}
 .mu-lockrow{display:flex;gap:8px;align-items:stretch;margin-top:12px}
@@ -98,7 +98,7 @@
 .mu-opt{position:relative;display:flex;flex-direction:column;text-align:left;gap:4px;padding-bottom:6px;transition:transform var(--d-1) var(--ease)}
 .mu-opt:active{transform:scale(.96)}
 .mu-opt .mu-ph{box-shadow:inset 0 0 0 1px var(--line)}
-.mu-opt__n{font:500 12.5px/1.2 var(--f-ui);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mu-opt__n{font:500 13px/1.2 var(--f-ui);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .mu-opt__m{color:var(--tx-2)}
 .mu-opt.is-on .mu-ph{box-shadow:inset 0 0 0 2px var(--tx)}
 .mu-opt__ck{position:absolute;right:0;top:0;z-index:3;display:grid;place-items:center;width:24px;height:24px;background:var(--tx);color:var(--bg)}
@@ -116,10 +116,10 @@
 @keyframes mu-ready{30%{transform:scale(1.04)}100%{transform:none}}
 
 /* ---------- étape 3 : aperçu ---------- */
-.mu-prev{position:relative;max-width:340px;margin:0 auto;box-shadow:0 0 0 1px var(--line-2),6px 6px 0 #000}
+.mu-prev{position:relative;max-width:372px;margin:0 auto;box-shadow:0 0 0 1px var(--line-2),6px 6px 0 #000}
 .mu-prev__lab{position:absolute;left:12px;top:12px;z-index:5;display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 2px rgba(8,8,8,.8)}
 .mu-prev__g{font:400 52px/.85 var(--f-display);color:var(--acc)}
-.mu-prev .fit--card .fit__stage{inset:20% 4% 2% 10%}
+.mu-prev .fit--card .fit__stage{inset:17% 5% 3% 5%;--fill:.96}
 .mu-check{margin:18px 0 0;display:flex!important;width:100%;justify-content:flex-start;line-height:1.4;padding:8px!important}
 .mu-check svg{flex:none;background:var(--acc);color:var(--on-acc)}
 .mu-cap{display:flex;flex-direction:column;gap:8px;margin-top:18px}
@@ -153,7 +153,7 @@
 /* ---------- étape 4 : naissance ---------- */
 .mu-birth{position:absolute;inset:0;background:var(--bg);overflow:hidden}
 .mu-bstage{position:absolute;inset:0}
-.mu-bstage .fit--flatlay.fit--full .fit__stage{inset:calc(var(--sb) + 256px) 12% 292px 12%}
+.mu-bstage .fit--flatlay.fit--full .fit__stage{inset:calc(var(--sb) + 232px) 6% 268px 6%;--fill:1}   /* tenue plus grande, rien ne déborde (échelle réelle en cqw/cqh) */
 .mu-bstage .fit .regs{inset:calc(var(--sb) + 8px) 10px 10px 10px}
 .mu-bstage .pc{transition:left 520ms var(--ease),top 520ms var(--ease),width 520ms var(--ease),transform 520ms var(--ease)}
 /* anciennes pièces : deux moitiés qui se séparent */

@@ -536,8 +536,11 @@
     var best = null, bz = -1;
     M.$$('.fit__stage [data-piece]', art).forEach(function (f) {
       if (!f.classList.contains('pc') && f.closest('.pc')) return;
-      var r = f.getBoundingClientRect(), pad = r.width * 0.12;
-      if (x >= r.left + pad && x <= r.right - pad && y >= r.top + pad && y <= r.bottom - pad) {
+      // partie visible de la pièce (boîte --bl/--bt/--br/--bb posée par M.renderOutfit), pas son carré d'image
+      var r = f.getBoundingClientRect(), cs = getComputedStyle(f);
+      var v = function (k) { var n = parseFloat(cs.getPropertyValue(k)); return isNaN(n) ? 12 : n; };
+      var L = r.left + r.width * v('--bl') / 100, R = r.right - r.width * v('--br') / 100, T = r.top + r.height * v('--bt') / 100, B = r.bottom - r.height * v('--bb') / 100;
+      if (x >= L && x <= R && y >= T && y <= B) {
         var z = +(getComputedStyle(f).zIndex) || 0; if (z >= bz) { bz = z; best = f; }
       }
     });

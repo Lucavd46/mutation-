@@ -221,14 +221,16 @@
       if (st.picks[s.key]) ids.push(st.picks[s.key]);
       else if (!s.opt) { var rep = suggestions(s)[0]; if (rep) { ids.push(rep); ghosts.push({ id: rep, slot: s }); } }
     });
-    var lay = M.layoutOutfit(ids);
+    var lay = M.placeOutfit(ids);   // échelle réelle, cases vides comprises : la tenue garde ses proportions quand on les remplit
     var real = lay.filter(function (it) { return !ghosts.some(function (g) { return g.id === it.p; }); });
     var o = { id: 'mu-draft', parent: st.drop ? null : st.parent.id, gen: nextGen(), inherited: st.drop ? null : st.keep, items: real, floor: st.parent && st.parent.floor };
     var html = M.renderOutfit(o, { mode: 'flatlay', full: true, cls: 'mu-fit' });
     var g = ghosts.map(function (gh) {
       var it = lay.filter(function (x) { return x.p === gh.id; })[0];
       var miss = needed(gh.slot);
-      return '<button type="button" class="mu-ghost' + (miss ? ' is-miss' : '') + '" data-mu="goto" data-slot="' + gh.slot.key + '" style="left:' + it.x + '%;top:' + it.y + '%;width:' + it.w + '%;--r:' + it.r + 'deg" aria-label="Case vide : ' + h(FAM[gh.slot.fam]) + '">' +
+      var b = M.pieceBox(gh.id);   // la case vide épouse la silhouette réelle de la pièce suggérée (pas son carré d'image)
+      var box = 'left:calc(' + it.x + ' + ' + it.w + ' * ' + b.x0 + ');top:calc(' + it.y + ' + ' + it.w + ' * ' + b.y0 + ');width:calc(' + it.w + ' * ' + (b.x1 - b.x0).toFixed(3) + ');height:calc(' + it.w + ' * ' + (b.y1 - b.y0).toFixed(3) + ')';
+      return '<button type="button" class="mu-ghost' + (miss ? ' is-miss' : '') + '" data-mu="goto" data-slot="' + gh.slot.key + '" style="' + box + ';--r:' + it.r + 'deg" aria-label="Case vide : ' + h(FAM[gh.slot.fam]) + '">' +
         '<span>' + h(FAM_UP[gh.slot.fam]) + '<br>VIDE</span></button>';
     }).join('');
     var el = M.el(html);
@@ -321,8 +323,8 @@
   /* ---------- étape 4 : NAISSANCE ---------- */
   function step4() {
     var o = st.born, kp = piece(st.keep), x = survival();
-    var newLay = M.layoutOutfit(D.ids(o));
-    var parLay = st.parent ? (typeof st.parent.items[0] === 'object' ? st.parent.items : M.layoutOutfit(D.ids(st.parent))) : [];
+    var newLay = M.placeOutfit(D.ids(o));   // échelle réelle ; la pièce gardée glisse de sa place chez le parent à sa place chez l'enfant
+    var parLay = st.parent ? (typeof st.parent.items[0] === 'object' ? st.parent.items : M.placeOutfit(D.ids(st.parent))) : [];
     var html = M.renderOutfit({ id: o.id, parent: o.parent, gen: o.gen, inherited: st.drop ? null : st.keep, items: newLay, floor: o.floor }, { mode: 'flatlay', full: true, cls: 'mu-bfit' });
     var el = M.el(html), stage = M.$('.fit__stage', el);
     M.$$('.pc', el).forEach(function (f, i) {
@@ -331,17 +333,17 @@
         f.classList.add('mu-bkeep');
         var from = parLay.filter(function (it) { return it.p === id; })[0];
         var to = newLay.filter(function (it) { return it.p === id; })[0];
-        if (from && to) { f.setAttribute('data-to', JSON.stringify(to)); f.style.left = from.x + '%'; f.style.top = from.y + '%'; f.style.width = from.w + '%'; f.style.setProperty('--r', (from.r || 0) + 'deg'); }
+        if (from && to) { f.setAttribute('data-to', JSON.stringify(to)); f.style.left = M.posVal(from.x); f.style.top = M.posVal(from.y); f.style.width = M.posVal(from.w); f.style.setProperty('--r', (from.r || 0) + 'deg'); }
         if (st.drop) { f.classList.add('is-inh'); f.insertAdjacentHTML('beforeend', '<span class="inh-tag inh-tag--solid"><b aria-hidden="true">!</b>IMPOSÉE</span>'); }
       } else { f.classList.add('mu-bnew'); f.style.setProperty('--i', i); }
     });
     // anciennes pièces du parent : deux moitiés qui se découpent
     parLay.forEach(function (it, i) {
       if (it.p === st.keep) return;
-      var pos = 'left:' + it.x + '%;top:' + it.y + '%;width:' + it.w + '%;--r:' + (it.r || 0) + 'deg;--z:' + (it.z || 1) + ';--i:' + i;
+      var pos = 'left:' + M.posVal(it.x) + ';top:' + M.posVal(it.y) + ';width:' + M.posVal(it.w) + ';--r:' + (it.r || 0) + 'deg;--z:' + (it.z || 1) + ';--i:' + i;
       stage.insertAdjacentHTML('beforeend',
-        '<figure class="pc mu-bold mu-bold--a" style="' + pos + '">' + M.pieceImg(it.p, { decorative: true, eager: true }) + '</figure>' +
-        '<figure class="pc mu-bold mu-bold--b" style="' + pos + '">' + M.pieceImg(it.p, { decorative: true, eager: true }) + '<i class="mu-cut" aria-hidden="true"></i></figure>');
+        '<figure class="pc mu-bold mu-bold--a" style="' + pos + '">' + M.pieceFigure(it.p, { decorative: true, eager: true }) + '</figure>' +
+        '<figure class="pc mu-bold mu-bold--b" style="' + pos + '">' + M.pieceFigure(it.p, { decorative: true, eager: true }) + '<i class="mu-cut" aria-hidden="true"></i></figure>');
     });
     var g0 = st.drop ? null : st.parent.gen;
     var trace = st.drop ? '' :
@@ -489,7 +491,7 @@
     function moveKeep() {
       if (!keep || !keep.getAttribute('data-to')) return;
       var to = JSON.parse(keep.getAttribute('data-to'));
-      keep.style.left = to.x + '%'; keep.style.top = to.y + '%'; keep.style.width = to.w + '%'; keep.style.setProperty('--r', (to.r || 0) + 'deg');
+      keep.style.left = M.posVal(to.x); keep.style.top = M.posVal(to.y); keep.style.width = M.posVal(to.w); keep.style.setProperty('--r', (to.r || 0) + 'deg');
     }
     if (M.reducedMotion()) { moveKeep(); root.setAttribute('data-phase', '4'); M.haptic([12, 60, 24]); return; }
     later(function () { root.setAttribute('data-phase', '1'); M.haptic(8); }, 260);              // découpe

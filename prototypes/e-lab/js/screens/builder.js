@@ -12,30 +12,30 @@
   var D = M.data;
   var MAX_HIST = 50;
   /* largeur par défaut de chaque famille (en % de la scène) : bornes 50 %–200 % (UX §5.3) */
-  var FAMW = { haut: 56, couche: 56, bas: 52, chaussures: 46, secondaire: 24 };
   var FAMLBL = { haut: 'Haut', couche: 'Couche', bas: 'Bas', chaussures: 'Chaussures', secondaire: 'Accessoire' };
   var FLOORS = [['asphalt', 'Asphalte'], ['concrete', 'Béton'], ['paper', 'Papier']];
   var SNAP_R = [0, 15, -15, 90, -90, 180, -180];
 
   /* icônes locales (même trait que M.icon) */
   var IC = {
-    rotL: '<path d="M4 4v5h5"/><path d="M5.5 15A7 7 0 1 0 7 7.5L4 9"/>',
-    rotR: '<path d="M20 4v5h-5"/><path d="M18.5 15A7 7 0 1 1 17 7.5L20 9"/>',
-    sizeDn: '<path d="M4 4h16v16H4z"/><path d="M8.5 12h7"/>',
-    sizeUp: '<path d="M4 4h16v16H4z"/><path d="M8.5 12h7M12 8.5v7"/>',
-    front: '<path d="M4 15V4h11"/><path d="M9 9h11v11H9z" fill="currentColor"/>',
-    back: '<path d="M4 4h11v11H4z" fill="currentColor"/><path d="M15 9h5v11H9v-5"/>',
-    unlock: '<rect x="5" y="10.5" width="14" height="10"/><path d="M8 10.5V7a4 4 0 0 1 7.6-1.7"/>',
-    grid: '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>',
-    compare: '<path d="M3 5h7.5v14H3zM13.5 5H21v14h-7.5z"/><path d="M12 2v20" stroke-dasharray="2 2"/>',
-    floor: '<path d="M2.5 16l9.5-5 9.5 5-9.5 5z"/><path d="M2.5 11.5L12 6.5l9.5 5" opacity=".55"/>',
-    silhouette: '<path d="M9.5 3h5v5h-5z"/><path d="M6 21v-9.5h12V21M9 11.5V21M15 11.5V21"/>',
-    drafts: '<path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8.5 12h7M8.5 16h5"/>'
+    rotL: '<path d="M4.5 4.5v4.75h4.75"/><path d="M5.6 14.5a7 7 0 1 0 1.6-7.1L4.5 9.25"/>',
+    rotR: '<path d="M19.5 4.5v4.75h-4.75"/><path d="M18.4 14.5a7 7 0 1 1-1.6-7.1l2.7 1.85"/>',
+    sizeDn: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 12h7"/>',
+    sizeUp: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8.5 12h7M12 8.5v7"/>',
+    front: '<path d="M4 14.5V6a2 2 0 0 1 2-2h8.5"/><rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor"/>',
+    back: '<rect x="4" y="4" width="11" height="11" rx="2" fill="currentColor"/><path d="M15 9h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-3"/>',
+    unlock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 6.75-1.3"/>',
+    grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.25"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.25"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.25"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.25"/>',
+    compare: '<rect x="3.5" y="5" width="7" height="14" rx="1.5"/><rect x="13.5" y="5" width="7" height="14" rx="1.5"/><path d="M12 2.5v19" stroke-dasharray="2 2.5"/>',
+    floor: '<path d="M2.5 15.5l9.5-5 9.5 5-9.5 5z"/><path d="M2.5 11L12 6l9.5 5" opacity=".55"/>',
+    silhouette: '<circle cx="12" cy="5.5" r="2.5"/><path d="M6.5 21v-8.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2V21M10 15v6M14 15v6"/>',
+    drafts: '<path d="M6.5 3.5h8l4 4v11.5a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M14.5 3.5v4h4M8.5 12h7M8.5 16h5"/>'
   };
+
   function ic(n, s) {
     if (!IC[n]) return M.icon(n, { size: s || 20 });
     var z = s || 20;
-    return '<svg viewBox="0 0 24 24" width="' + z + '" height="' + z + '" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true" focusable="false">' + IC[n] + '</svg>';
+    return '<svg viewBox="0 0 24 24" width="' + z + '" height="' + z + '" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + IC[n] + '</svg>';
   }
 
   /* ------------------------------------------------------------------ état de travail (module : survit aux changements d'onglet) */
@@ -54,7 +54,7 @@
       s.floor = par.floor || 'asphalt';
       var k = keep && D.ids(par).indexOf(keep) >= 0 && D.isMain(keep) ? keep : (par.inherited || D.ids(par).filter(D.isMain)[0]);
       s.keep = k;
-      s.items.push(mk(M.layoutOutfit([k])[0], { inh: true, z: 1 }));
+      s.items.push(mk(refLayout([k]).items[0], { inh: true, z: 1 }));
       s.sel = null;
     }
     return s;
@@ -99,8 +99,28 @@
     var best = null; Object.keys(sc).forEach(function (u) { if (!best || sc[u] > sc[best]) best = u; });
     return best;
   }
-  function famDefault(id) { var p = D.piece(id); return FAMW[(p && p.family) || 'secondaire']; }
+  /* taille de référence d'une pièce sur la planche = sa taille réelle dans une tenue type (≈ 170 cm de haut) */
+  function famDefault(id) { return M.pieceCm(id) * 94 / (170 * stageRatio()); }
+  /** Rapport entre l'échelle en cours sur la planche et celle de la composition calculée (médiane des pièces présentes). */
+  function boardScale(lay) {
+    var r = S.items.map(function (it, i) { return lay[i] && lay[i].w ? it.w / lay[i].w : 0; }).filter(Boolean).sort(function (a, b) { return a - b; });
+    return r.length ? M.clamp(r[Math.floor(r.length / 2)], .5, 2) : 0;
+  }
   function clampW(it, w) { var d = famDefault(it.p); return M.clamp(w, d * 0.5, d * 2); }
+  /* Planche incomplète : on compose avec des pièces de référence invisibles pour les familles manquantes,
+     afin que chaque pièce garde sa taille réelle dans une tenue complète (un cargo seul ne remplit pas la planche). */
+  var REF = { haut: ['tee_white_heavy', 'hoodie_grey'], bas: ['cargo_beige', 'jeans_straight_black'], chaussures: ['lowtop_white', 'runner_silver'] };
+  function refLayout(list) {
+    var fam = {}; list.forEach(function (id) { var p = D.piece(id); if (p) fam[p.family === 'couche' ? 'haut' : p.family] = 1; });
+    var extra = [], efam = [];
+    ['haut', 'bas', 'chaussures'].forEach(function (f) {
+      if (fam[f]) return;
+      var r = REF[f].filter(function (id) { return list.indexOf(id) < 0 && D.piece(id); })[0];
+      if (r) { extra.push(r); efam.push(f); }
+    });
+    var lay = M.layoutOutfit(list.concat(extra), { aspect: stageRatio() });
+    return { items: lay.slice(0, list.length), ghosts: lay.slice(list.length).map(function (l, i) { l.fam = efam[i]; return l; }) };
+  }
   function snapR(r) {
     r = ((r + 180) % 360 + 360) % 360 - 180;
     for (var i = 0; i < SNAP_R.length; i++) if (Math.abs(r - SNAP_R[i]) < 3) return { r: SNAP_R[i], snapped: true };
@@ -154,9 +174,12 @@
       if (!quiet) M.toast(ok.why, { tone: ok.inFit ? null : 'err' });
       return false;
     }
-    var lay = M.layoutOutfit(ids().concat([pid]));
+    // place et échelle réelle de la pièce dans la composition complète, ramenées à l'échelle déjà en cours sur la planche
+    var lay = refLayout(ids().concat([pid])).items;
     var l = lay[lay.length - 1];
     var it = mk(l, { z: maxZ() + 1 });
+    var rho = boardScale(lay);
+    if (rho) { var R0 = stageRatio(), cx = l.x + l.w / 2, cy = l.y + l.w / 2 * R0; it.w = l.w * rho; it.x = cx - it.w / 2; it.y = cy - it.w / 2 * R0; }
     act('Ajout · ' + D.piece(pid).name, function () { S.items.push(it); S.sel = it.uid; normZ(); }, { anim: true });
     M.haptic(10);
     return true;
@@ -170,9 +193,9 @@
     if (old.family === 'secondaire' && p.family !== 'secondaire' && c.main >= 6) { M.toast('6 pièces principales maximum', { tone: 'err' }); return; }
     if (old.family !== 'secondaire' && p.family === 'secondaire' && c.sec >= 4) { M.toast('4 accessoires maximum', { tone: 'err' }); return; }
     act('Remplacement · ' + p.name, function () {
-      // position, rotation et plan conservés ; échelle ramenée à la famille si elle change (une sneaker ne dépasse pas un hoodie)
+      // position, rotation et plan conservés ; échelle réelle conservée (une sneaker ne dépasse jamais un hoodie)
       var cx = it.x + it.w / 2, cyW = it.y + it.w / 2 * stageRatio();
-      if (old.family !== p.family) it.w = FAMW[p.family];
+      it.w = it.w * M.pieceCm(pid) / M.pieceCm(old.id);
       it.x = cx - it.w / 2; it.y = cyW - it.w / 2 * stageRatio();
       it.p = pid; it.locked = false;
     });
@@ -215,7 +238,7 @@
   /** Ranger : grille flat lay propre (gabarit par famille), pièces verrouillées laissées en place. */
   function tidy() {
     if (!S.items.length) return;
-    var lay = M.layoutOutfit(ids());
+    var lay = refLayout(ids()).items;   // échelle réelle par catégorie, composition flat lay (cases manquantes réservées)
     act('Rangement', function () {
       S.items.forEach(function (it, i) { if (it.locked) return; var l = lay[i]; it.x = l.x; it.y = l.y; it.w = l.w; it.r = l.r; it.z = l.z; });
       normZ();
@@ -264,7 +287,7 @@
     if (c2.couche < 1 && c2.main < 6 && Math.random() < 0.45) pick(['couche']);
     var nAcc = Math.max(0, Math.floor(Math.random() * 3) - c2.sec);
     for (var a = 0; a < nAcc; a++) pick(['secondaire']);
-    var lay = M.layoutOutfit(have);
+    var lay = M.layoutOutfit(have, { aspect: stageRatio() });
     var items = have.map(function (id, i) {
       var k = keep.filter(function (it) { return it.p === id; })[0];
       return k ? JSON.parse(JSON.stringify(k)) : mk(lay[i]);
@@ -338,13 +361,14 @@
     var p = D.piece(it.p);
     var lab = p.name + (it.inh ? ', pièce héritée, déplaçable mais non retirable' : '') + (it.locked ? ', verrouillée' : '') + ', plan ' + it.z + ' sur ' + S.items.length;
     return '<figure class="pc fb-pc' + (it.inh ? ' is-inh' : '') + (it.locked ? ' is-locked' : '') + (S.sel === it.uid ? ' is-sel' : '') + '" data-uid="' + it.uid + '" data-piece="' + M.h(it.p) + '" tabindex="0" role="button" aria-label="' + M.h(lab) + '" style="' + pos(it) + '">' +
-      M.pieceImg(it.p, { eager: true }) +
+      M.pieceFigure(it.p, { eager: true }) + '<i class="pc__hit" aria-hidden="true"></i>' +
       (it.inh ? M.inhTag(1, inhInfo ? inhInfo.originGen : null) : '') +
       (it.locked ? '<span class="fb-lockb" aria-hidden="true">' + M.icon('lock', { size: 12, stroke: 2.2 }) + '</span>' : '') +
       '</figure>';
   }
-  function inhPos(it) { var R = stageRatio(); return 'left:' + r1(it.x + it.w * 0.06) + '%;top:' + r1(it.y + it.w * 0.06 * R) + '%'; }
-  function pos(it) { return 'left:' + it.x + '%;top:' + it.y + '%;width:' + it.w + '%;--r:' + it.r + 'deg;--z:' + it.z; }
+  /* tampon ① HÉRITÉE calé sur la partie visible de la pièce (pas sur son carré d'image) */
+  function inhPos(it) { var R = stageRatio(), b = M.pieceBox(it.p); return 'left:' + r1(it.x + it.w * b.x0) + '%;top:' + r1(it.y + it.w * R * (b.y0 + (b.y1 - b.y0) * .2)) + '%'; }
+  function pos(it) { return 'left:' + it.x + '%;top:' + it.y + '%;width:' + it.w + '%;--r:' + it.r + 'deg;--z:' + it.z + ';' + M.pieceVars(it.p); }
 
   function drawStage() {
     var st = stageEl(); if (!st) return;
@@ -395,7 +419,7 @@
       '<div class="fb-kits" role="group" aria-label="Échantillons de départ">' + kits().map(function (k, i) {
         var x = D.universe(k.u);
         return '<button class="fb-kit" type="button" data-act="kit" data-kit="' + k.id + '" aria-label="Partir de l’échantillon ' + M.h(k.t) + ', ' + k.items.length + ' pièces">' +
-          '<span class="fb-kit__img">' + M.renderOutfit({ items: M.layoutOutfit(k.items), floor: 'asphalt', inherited: null }, { mode: 'thumb', highlightInherited: false, regs: false }) + '</span>' +
+          '<span class="fb-kit__img">' + M.renderOutfit({ items: k.items, floor: 'asphalt', inherited: null }, { mode: 'thumb', highlightInherited: false, regs: false }) + '</span>' +
           '<span class="fb-kit__n">E-0' + (i + 1) + ' · ' + k.items.length + ' PCS</span>' +
           '<span class="fb-kit__t">' + M.h(k.t) + '</span><span class="fb-kit__u">' + M.h(x ? x.label : k.u) + '</span></button>';
       }).join('') + '</div>' +
@@ -403,23 +427,23 @@
   }
   function loadKit(id) {
     var k = KITS.filter(function (x) { return x.id === id; })[0]; if (!k) return;
-    var lay = M.layoutOutfit(k.items);
+    var lay = M.layoutOutfit(k.items, { aspect: stageRatio() });
     act('Échantillon · ' + k.t, function () { S.items = lay.map(function (l) { return mk(l); }); S.sel = null; normZ(); }, { anim: true });
     M.haptic(12);
     M.toast('Échantillon « ' + k.t + ' » posé · tout est modifiable', { action: { label: 'Annuler', run: undo } });
   }
   /** Cases fantômes en pointillés aux emplacements de famille manquants (UX §5.2). */
   function ghostSlots() {
-    var c = counts(), out = '';
-    var G = [
-      { need: c.haut + c.couche < 1, fam: 'haut', t: 'Haut ou couche', x: 20, y: 4, w: 56 },
-      { need: c.bas < 1, fam: 'bas', t: 'Bas', x: 26, y: 38, w: 48 },
-      { need: c.chaussures < 1, fam: 'chaussures', t: 'Chaussures', x: 50, y: 70, w: 40 }
-    ];
-    G.forEach(function (g) {
-      if (!g.need) return;
-      out += '<button class="fb-slotghost" type="button" data-act="catalog" data-fam="' + g.fam + '" style="left:' + g.x + '%;top:' + g.y + '%;width:' + g.w + '%" aria-label="Ajouter : ' + M.h(g.t) + '">' +
-        '<span class="fb-slotghost__i">' + M.icon('plus', { size: 18 }) + '</span><span class="fb-slotghost__t">' + M.h(g.t) + '</span><span class="fb-slotghost__r">Requis</span></button>';
+    var c = counts(), out = '', R = stageRatio();
+    var T = { haut: 'Haut ou couche', bas: 'Bas', chaussures: 'Chaussures' };
+    var need = { haut: c.haut + c.couche < 1, bas: c.bas < 1, chaussures: c.chaussures < 1 };
+    // emplacement et taille réels de la pièce manquante dans la tenue complète (même composition que « Ranger »)
+    refLayout(ids()).ghosts.forEach(function (g) {
+      if (!need[g.fam]) return;
+      var b = M.pieceBox(g.p), w = g.w * (b.x1 - b.x0), hh = g.w * R * (b.y1 - b.y0);
+      var st = 'left:' + r1(g.x + g.w * b.x0) + '%;top:' + r1(g.y + g.w * R * b.y0) + '%;width:' + r1(w) + '%;height:' + r1(hh) + '%';
+      out += '<button class="fb-slotghost' + (g.fam === 'chaussures' ? ' fb-slotghost--sm' : '') + '" type="button" data-act="catalog" data-fam="' + g.fam + '" style="' + st + '" aria-label="Ajouter : ' + M.h(T[g.fam]) + '">' +
+        '<span class="fb-slotghost__i">' + M.icon('plus', { size: 18 }) + '</span><span class="fb-slotghost__t">' + M.h(T[g.fam]) + '</span><span class="fb-slotghost__r">Requis</span></button>';
     });
     return out;
   }
@@ -484,12 +508,12 @@
     var ov = root.querySelector('[data-ovl]'); if (!ov) return;
     var it = S.sel && byUid(S.sel);
     if (!it) { ov.innerHTML = ''; return; }
-    ov.innerHTML = '<div class="fb-sel' + (it.y < 9 ? ' is-flip' : '') + (it.locked ? ' is-locked' : '') + (it.inh ? ' is-inh' : '') + '" data-sel style="' + pos(it) + '">' +
+    ov.innerHTML = '<div class="fb-sel' + (it.y < 9 ? ' is-flip' : '') + (it.locked ? ' is-locked' : '') + (it.inh ? ' is-inh' : '') + '" data-sel style="' + pos(it) + '"><div class="fb-sel__box">' +
       (it.locked ? '' :
         '<span class="fb-h fb-h--rot" data-h="rot" aria-hidden="true">' + ic('rotR', 14) + '</span>' +
         '<span class="fb-h fb-h--c fb-h--tl" data-h="res"></span><span class="fb-h fb-h--c fb-h--tr" data-h="res"></span>' +
         '<span class="fb-h fb-h--c fb-h--bl" data-h="res"></span><span class="fb-h fb-h--c fb-h--br" data-h="res"></span>') +
-      '<span class="fb-sel__tag">' + (it.locked ? 'VERROUILLÉE' : 'PLAN ' + plane(it)) + '</span></div>';
+      '<span class="fb-sel__tag">' + (it.locked ? 'VERROUILLÉE' : 'PLAN ' + plane(it)) + '</span></div></div>';
   }
   function paint(it) {
     var f = root.querySelector('.fb-pc[data-uid="' + it.uid + '"]');

@@ -94,15 +94,66 @@
   AR.setCalm = function (on) { M.set('prefs', Object.assign({}, M.state.prefs || {}, { calm: !!on })); };
   AR.today = function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 
-  /** Secondes réelles jusqu'au prochain Drop (19 h locale, GAME_DESIGN §3). */
-  AR.dropLeft = function () {
-    var n = new Date(), t = new Date(n); t.setHours(19, 0, 0, 0);
-    if (t <= n) t.setDate(t.getDate() + 1);
-    return Math.round((t - n) / 1000);
-  };
   /** Échéance d'une Battle de démo : fixée au premier affichage de la session (vrai compte à rebours). */
   var T0 = Date.now();
   AR.leftFrom = function (sec) { return Math.max(0, sec - Math.round((Date.now() - T0) / 1000)); };
+  /** Secondes avant la fin du Daily Drop : chrono unique du socle (M.dropRemaining) s'il existe,
+      sinon la même source que le feed (M.data.drop.endsInSec, compté depuis le chargement). */
+  AR.dropLeft = function () {
+    if (typeof M.dropRemaining === 'function') { var r = +M.dropRemaining(); if (isFinite(r)) return Math.max(0, Math.round(r)); }
+    return AR.leftFrom(M.data.drop.endsInSec || 0);
+  };
+  /** Pseudo de l'utilisateur (M.me() du socle s'il existe). */
+  AR.me = function () {
+    try {
+      if (typeof M.me === 'function') { var r = M.me(); if (typeof r === 'string' && r) return r.replace(/^@/, ''); if (r && r.handle) return String(r.handle).replace(/^@/, ''); }
+    } catch (e) { }
+    var u = M.data.user('toi'); return (u && u.handle) || 'toi';
+  };
+
+  /**
+   * Feuille « Partager » d'un moment de fierté : poster 9:16 + « Copier le lien » (simulé, rien ne sort du prototype).
+   * o = { kicker, big, unit, title, sub, outfit?, outfits?[], link, label }
+   */
+  AR.share = function (o) {
+    o = o || {};
+    var me = AR.me(), link = o.link || 'mutation.app/@' + me;
+    var art = o.outfit ? M.renderOutfit(o.outfit, { mode: 'flatlay', full: true, highlightInherited: false, regs: false })
+      : '<div class="ar-poster__mosaic">' + (o.outfits || []).slice(0, 9).map(function (x) {
+        return '<span>' + (x ? M.renderOutfit(x, { mode: 'thumb', highlightInherited: false, regs: false }) : '') + '</span>';
+      }).join('') + '</div>';
+    var poster = '<div class="ar-poster' + (o.outfit ? '' : ' ar-poster--mosaic') + '" role="img" aria-label="Poster 9:16 : ' + M.h(o.title || '') + '">' +
+      '<div class="ar-poster__art">' + art + '</div>' +
+      '<div class="ar-poster__top"><span class="ar-poster__wm">MUTATION</span><span class="ar-poster__k">' + M.h(o.kicker || '') + '</span></div>' +
+      '<div class="ar-poster__bot"><b class="ar-poster__big">' + M.h(o.big || '') + (o.unit ? '<small>' + M.h(o.unit) + '</small>' : '') + '</b>' +
+      '<span class="ar-poster__t">' + M.h(o.title || '') + '</span>' +
+      (o.sub ? '<span class="ar-poster__s">' + M.h(o.sub) + '</span>' : '') +
+      '<span class="ar-poster__me">@' + M.h(me) + ' · mutation.app</span></div></div>';
+    var body = '<div class="ar-share">' + poster +
+      '<div class="ar-share__side"><p class="label">Poster · format story 9:16</p>' +
+      '<p class="ar-share__link" data-ar-link>' + M.h(link) + '</p>' +
+      '<button class="btn btn--primary btn--block" type="button" data-ar-copy>' + M.icon('copy') + 'Copier le lien</button>' +
+      '<button class="list-btn" type="button" data-ar-fake>' + M.icon('share') + 'Story</button>' +
+      '<button class="list-btn" type="button" data-ar-fake>' + M.icon('arrowR') + 'Enregistrer le poster</button>' +
+      '</div></div><p class="ar-share__note">Simulation : rien ne quitte ce prototype.</p>';
+    return M.sheet({
+      title: 'Partager', label: o.label || 'Partager le résultat', body: body,
+      onOpen: function (sh) {
+        sh.addEventListener('click', function (e) {
+          var c = e.target.closest('[data-ar-copy]');
+          if (c) {
+            M.haptic(12);
+            c.innerHTML = M.icon('check') + 'Lien copié';
+            c.classList.add('is-ok');
+            var l = sh.querySelector('[data-ar-link]'); if (l) l.classList.add('is-ok');
+            return;
+          }
+          var f = e.target.closest('[data-ar-fake]');
+          if (f && !f.querySelector('.ar-share__ok')) { M.haptic(8); f.insertAdjacentHTML('beforeend', '<span class="ar-share__ok">' + M.icon('check', { size: 16 }) + 'Simulé</span>'); }
+        });
+      }
+    });
+  };
 
   /** Met à jour tous les [data-cd] d'un écran : data-cd="drop" | "s:<sec>" (depuis T0) | "t:<timestamp fin>". */
   AR.tick = function (root) {
@@ -138,14 +189,14 @@
           var o = M.data.outfit(id), u = M.data.user(o.author);
           return '<button type="button" class="ar-cs-root" data-root="' + M.h(id) + '" aria-pressed="' + (st.root === id) + '">' +
             M.renderOutfit(o, { mode: 'thumb' }) + '<span class="label label--sm label--tx">' + M.h(o.code) + ' · G0</span><span class="label label--sm">@' + M.h(u.handle) + '</span></button>';
-        }).join('') + '</div><p class="t-sm t-2 mt-2">Vous mutez tous les deux cette racine : même pièce gardée possible, règle MUTATION complète.</p>';
+        }).join('') + '</div><p class="t-sm t-2 mt-2">Vous mutez tous les deux cette tenue : une pièce gardée, le reste est à toi.</p>';
       }
       var ps = AR.chaos(st.seed);
       return '<div class="ar-cs-chaos">' + ps.map(function (id, i) {
         var p = M.data.piece(id);
         return '<figure class="ar-cs-ch"><div class="piece-tile"><figure class="pc">' + M.pieceImg(id) + '</figure></div><figcaption><span class="label label--sm">' + M.fmt.circled(i + 1) + ' ' + M.h(M.data.category(id) ? M.data.category(id).label : p.cat) + '</span><span class="t-sm">' + M.h(p.name) + '</span></figcaption></figure>';
       }).join('') + '</div><button type="button" class="btn btn--tertiary" data-cs="reroll">' + M.icon('shuffle') + 'Nouveau tirage</button>' +
-        '<p class="t-sm t-2">Tirage côté serveur, identique pour vous deux. Les 3 pièces sont obligatoires.</p>';
+        '<p class="t-sm t-2">Le même tirage pour vous deux. Les 3 pièces sont obligatoires.</p>';
     }
     function body() {
       return '<p class="label">01 · ADVERSAIRE</p><div class="ar-cs-opps" role="radiogroup" aria-label="Styliste à défier">' + AR.OPPONENTS.map(function (hd) {
@@ -209,7 +260,7 @@
 
   /** Bandeau d'équité (une ligne). */
   AR.fair = function () {
-    return '<p class="ar-fair">' + M.icon('lock', { size: 14 }) + '<span><b>Aucun avantage payant.</b> Chaque vote est pondéré par l\u2019ancienneté et la cohérence du votant, jamais par l\u2019argent.</span></p>';
+    return '<p class="ar-fair">' + M.icon('lock', { size: 14 }) + '<span><b>Aucun avantage payant.</b> Les votes comptent selon la fiabilité du votant, jamais selon l\u2019argent.</span></p>';
   };
 
   /** Toutes les Battles visibles dans l'Arena, classées : {vote:[], live:[], done:[]} */
@@ -229,20 +280,22 @@
     return '<header class="ar-sec"><span class="label">' + n + '</span><h2 class="ar-sec__t">' + title + '</h2>' + (right || '') + '</header>';
   }
 
+  /** Une seule note de compétition : la division (et l'écart jusqu'à la suivante), expliquée en une phrase. */
   function ratingBlock() {
-    var a = AR.get(), d = AR.division(a.rating.r, a.rating.rd), top = AR.topPct(d.cons);
+    var a = AR.get(), d = AR.division(a.rating.r, a.rating.rd);
     if (AR.calm()) {
-      return '<div class="ar-rank ar-rank--calm boxed">' + M.icon('eye', { size: 18 }) + '<div class="grow"><p class="label label--tx">Mode calme activé</p><p class="t-sm t-2">Divisions, percentiles et scores sont masqués. Tu joues pour le plaisir.</p></div></div>';
+      return '<div class="ar-rank ar-rank--calm boxed">' + M.icon('eye', { size: 18 }) + '<div class="grow"><p class="label label--tx">Mode calme activé</p><p class="t-sm t-2">Divisions et points de saison sont masqués. Tu joues pour le plaisir.</p></div></div>';
     }
     var cells = AR.DIVS.map(function (x, i) {
       return '<li class="' + (i === d.i ? 'is-on' : i < d.i ? 'is-past' : '') + '"><span>' + M.h(x.label) + '</span></li>';
     }).join('');
+    var pct = d.next ? M.clamp(1 - d.toNext / (d.next.min - d.div.min), 0, 1) : 1;
     return '<div class="ar-rank">' + M.regs() +
-      '<div class="ar-rank__top"><div><p class="label">Division · saison 01</p><p class="ar-rank__div">' + M.h(d.div.label) + '</p></div>' +
-      '<div class="ar-rank__pct"><p class="label">Percentile</p><p class="ar-rank__n"><small>TOP</small>' + top + '<small>\u202F%</small></p></div></div>' +
-      '<ol class="ar-ladder" aria-label="Divisions : ' + M.h(d.div.label) + ' sur 6">' + cells + '</ol>' +
-      '<p class="label label--sm ar-rank__meta"><span>Rating conservateur ' + M.fmt.int(d.cons) + '</span><span>' + (d.next ? M.h(d.next.label) + ' dans ' + d.toNext + ' pts' : 'Division maximale') + '</span></p>' +
-      '<p class="t-sm t-2 ar-rank__why">Classement = rating − 2 × incertitude : jouer plus n\u2019est jamais pénalisé, l\u2019absence ne fait rien perdre.</p></div>';
+      '<div class="ar-rank__top"><div><p class="label">Ta division · saison 01</p><p class="ar-rank__div">' + M.h(d.div.label) + '</p></div>' +
+      (d.next ? '<div class="ar-rank__pct"><p class="label">Prochaine</p><p class="ar-rank__nx">' + M.h(d.next.label) + '</p><p class="label label--tx t-num">' + d.toNext + ' pts</p></div>' : '<div class="ar-rank__pct"><p class="label label--acc">Division maximale</p></div>') + '</div>' +
+      '<ol class="ar-ladder" aria-label="Divisions : ' + M.h(d.div.label) + ', ' + (d.i + 1) + ' sur 6">' + cells + '</ol>' +
+      (d.next ? '<div class="progress ar-rank__bar" role="progressbar" aria-label="Progression vers ' + M.h(d.next.label) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(pct * 100) + '"><i style="--v:' + Math.round(pct * 100) + '%"></i></div>' : '') +
+      '<p class="t-sm ar-rank__why">Tu montes en gagnant des Battles, surtout contre plus fort que toi. Jouer beaucoup ne compte pas, et une pause ne te fait rien perdre.</p></div>';
   }
 
   function dropBlock() {
@@ -251,8 +304,8 @@
     var faces = D.outfits.map(function (id) { var o = M.data.outfit(id); return o ? M.avatar(o.author, 'sm') : ''; }).join('');
     return '<article class="ar-drop" aria-labelledby="ar-drop-t">' +
       '<div class="ar-drop__art">' + art + '</div>' +
-      '<div class="ar-drop__top"><span class="label label--solid">Daily Drop</span><span class="label label--tx">N° ' + M.h(D.id.split('-')[1]) + ' · ' + M.fmt.date(D.date, 'short') + '</span>' +
-      '<span class="ar-chrono" role="timer" aria-label="Temps restant avant le prochain Drop"><i class="live-dot" aria-hidden="true"></i><b data-cd="drop">' + M.fmt.clock(AR.dropLeft()) + '</b></span></div>' +
+      '<div class="ar-drop__top"><span class="label label--solid">Daily Drop</span><span class="label label--tx" title="' + M.fmt.date(AR.today()) + '">Aujourd\u2019hui</span>' +
+      '<span class="ar-chrono" role="timer" aria-label="Temps restant pour jouer le Drop du jour"><i class="live-dot" aria-hidden="true"></i><b data-cd="drop">' + M.fmt.clock(AR.dropLeft()) + '</b></span></div>' +
       '<div class="ar-drop__body">' +
       '<p class="label label--acc">Pièce imposée · à garder</p>' +
       '<h2 class="ar-drop__t" id="ar-drop-t">' + M.h(D.title) + '</h2>' +
@@ -261,7 +314,7 @@
       (played ? '<span class="label label--acc">' + M.icon('check', { size: 14 }) + ' Tu joues</span>' : '') + '</div>' +
       '<div class="ar-drop__cta"><button type="button" class="btn btn--primary btn--lg grow" data-go="mutate" data-params=\'{"drop":true}\'>' + M.icon('mutate') + 'Muter le Drop</button>' +
       '<button type="button" class="ibtn ar-drop__tree" data-go="lineage" data-params=\'{"id":"o_drop_1"}\' aria-label="Voir l\u2019arbre du Drop du jour">' + M.icon('tree') + '</button></div>' +
-      '<p class="label label--sm ar-drop__foot">Vote demain en paires · résultats en percentiles · les Drops passés restent jouables hors classement</p>' +
+      '<p class="label label--sm ar-drop__foot">Vote demain · les Drops passés restent jouables, hors saison</p>' +
       '</div></article>';
   }
 
@@ -279,7 +332,7 @@
         var revealed = b.status === 'done' || AR.get().revealed[b.id];
         var w = b.winner || (b.votes.a >= b.votes.b ? 'a' : 'b');
         var wu = M.data.outfit(b[w]).author;
-        status = '<span class="label ar-st">Terminée' + (b.upset && !calm ? ' · <span class="label--acc">Upset</span>' : '') + '</span>';
+        status = '<span class="label ar-st">Terminée' + (b.upset && !calm ? ' · <span class="label--acc">Exploit</span>' : '') + '</span>';
         meta = revealed ? '@' + wu + ' l\u2019emporte' : '';
       }
     } else {
@@ -289,7 +342,7 @@
       B = c.status === 'done' ? co.b : null;
       title = 'Défi vs @' + c.opp;
       if (c.status === 'done') { status = '<span class="label ar-st">Terminé</span>'; meta = c.result && c.result.win ? 'Tu l\u2019emportes' : 'Belle Battle'; }
-      else { status = '<span class="label label--tx ar-st"><i class="ar-pulse" aria-hidden="true"></i>En création · <b data-cd="t:' + (c.created + 864e5) + '">' + M.fmt.clock((c.created + 864e5 - Date.now()) / 1000) + '</b></span>'; meta = c.seed.type === 'chaos' ? 'Seed CHAOS · 3 pièces' : 'Racine ' + M.data.outfit(c.seed.outfit).code; }
+      else { status = '<span class="label label--tx ar-st"><i class="ar-pulse" aria-hidden="true"></i>En création · <b data-cd="t:' + (c.created + 864e5) + '">' + M.fmt.clock((c.created + 864e5 - Date.now()) / 1000) + '</b></span>'; meta = c.seed.type === 'chaos' ? 'Chaos · 3 pièces imposées' : 'Racine ' + M.data.outfit(c.seed.outfit).code; }
     }
     var thA = '<span class="ar-bt__th">' + M.renderOutfit(A, { mode: 'thumb', highlightInherited: false }) + '</span>';
     var thB = B ? '<span class="ar-bt__th">' + M.renderOutfit(B, { mode: 'thumb', highlightInherited: false }) + '</span>' : '<span class="ar-bt__th ar-bt__th--q" aria-hidden="true"><b>?</b></span>';
@@ -313,7 +366,7 @@
       (items.length ? '<ul class="ar-bts">' + items.map(function (id) { return battleRow(id, sel); }).join('') + '</ul>'
         : '<p class="ar-none t-sm t-2">' + (sel === 'live' ? 'Aucune Battle en cours. Défie un styliste : même point de départ, 24 h.' : sel === 'vote' ? 'Tu as voté partout. Reviens au prochain Drop.' : 'Aucune Battle terminée.') + '</p>') +
       '<button type="button" class="ar-challenge" data-act="challenge"><span class="ar-challenge__ic" aria-hidden="true">' + M.icon('plus') + '</span>' +
-      '<span class="grow"><b>Défier un styliste</b><span class="t-sm t-2">Tenue racine ou seed CHAOS · vote anonyme · 24 h</span></span>' + M.icon('arrowR', { size: 18 }) + '</button>' +
+      '<span class="grow"><b>Défier un styliste</b><span class="t-sm t-2">Même point de départ · vote anonyme · 24 h</span></span>' + M.icon('arrowR', { size: 18 }) + '</button>' +
       '</div>';
   }
 

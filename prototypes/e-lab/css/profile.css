@@ -38,6 +38,9 @@ html.pf-rm .phone *,html.pf-rm .phone *::before,html.pf-rm .phone *::after{anima
 .pf-av{flex:none;display:grid;place-items:center;width:84px;height:84px;background:var(--s2);border:2px solid var(--tx);box-shadow:5px 5px 0 #000;
   font:400 36px/1 var(--f-display);letter-spacing:.02em}
 .pf-av--acc{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.pf-av--none{background:rgba(8,8,8,.5);border:2px dashed var(--acc);color:var(--acc);box-shadow:none}
+.pf-handle__at{color:var(--acc);margin-right:.02em}
+.pf-handle--none{color:var(--tx)}
 .pf-handle{font:400 50px/.86 var(--f-display);text-transform:uppercase;letter-spacing:-.005em;word-break:break-all;text-shadow:3px 3px 0 rgba(0,0,0,.6)}
 .pf-rank{display:flex;align-items:center;gap:8px;color:var(--tx);margin-bottom:8px}
 .pf-rank i{flex:none;width:22px;height:1px;background:var(--tx)}
@@ -50,15 +53,16 @@ html.pf-rm .phone *,html.pf-rm .phone *::before,html.pf-rm .phone *::after{anima
 .pf-city{display:inline-flex;align-items:center;gap:4px;margin-top:8px;font:500 var(--t-mono)/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
 .pf-city svg{width:14px;height:14px}
 .pf-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.pf-acts .btn--sm{min-height:40px}
+.pf-acts .btn{flex:1 1 auto;min-height:48px;padding:0 14px}
+.pf-acts .btn svg{flex:none}
 .pf-follow{min-width:150px}
 .pf-stats{display:grid;grid-template-columns:repeat(4,1fr);margin:18px calc(-1 * var(--gutter)) 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .pf-stat{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:6px;padding:12px 0 12px var(--gutter);border-left:1px solid var(--line)}
 .pf-stat:first-child{border-left:0}
 .pf-stat dd{font:400 28px/1 var(--f-display)}
 .pf-stat dt{white-space:nowrap}
-.pf-inf-link{display:inline-flex;align-items:flex-start;gap:4px;font:inherit;min-height:28px}
-.pf-inf-link i{display:inline-grid;place-items:center;width:15px;height:15px;border:1px solid var(--acc);color:var(--acc);font:600 10px/1 var(--f-mono);font-style:normal;margin-top:1px}
+.pf-inf-link{display:inline-flex;align-items:center;gap:6px;font:inherit;min-height:44px;min-width:64px;margin:-8px 0;padding-right:8px}
+.pf-inf-link i{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid var(--acc);color:var(--acc);font:600 11px/1 var(--f-mono);font-style:normal}
 .pf-calm{padding:8px 0 0}
 
 /* ---------- niveau ---------- */
@@ -66,7 +70,12 @@ html.pf-rm .phone *,html.pf-rm .phone *::before,html.pf-rm .phone *::after{anima
 .pf-lvl__top{display:flex;align-items:flex-end;gap:12px;margin-bottom:10px}
 .pf-lvl__n{font:400 64px/.8 var(--f-display);letter-spacing:-.01em}
 .pf-lvl__r{font:400 26px/1 var(--f-display);text-transform:uppercase;margin-bottom:5px}
+.pf-lvl__k{font:400 var(--t-sm)/1.3 var(--f-ui);color:var(--tx-2)}
+.pf-lvl__k b{color:var(--tx);font-weight:600}
 .pf-lvl__bar{height:6px}
+.pf-lvl__bar.is-zero > i{display:none}
+.pf-lvl__next{margin-top:10px;font:400 var(--t-sm)/1.3 var(--f-ui);color:var(--tx-2)}
+.pf-lvl__next b{color:var(--tx);font-weight:600}
 .pf-ranks{display:grid;grid-template-columns:repeat(6,1fr);margin-top:10px}
 .pf-ranks li{display:flex;flex-direction:column;gap:3px;padding-top:6px;border-top:1px solid var(--line);font:500 11px/1.1 var(--f-ui);color:var(--tx-2);opacity:.6}
 .pf-ranks li.is-past{opacity:1}
@@ -84,6 +93,9 @@ html.pf-rm .phone *,html.pf-rm .phone *::before,html.pf-rm .phone *::after{anima
 .pf-sh > .label:first-child{grid-column:1 / -1}
 .pf-sh__t{font:400 28px/.95 var(--f-display);text-transform:uppercase}
 .pf-note{margin:0 0 12px;color:var(--tx-2);line-height:1.5}
+.pf-note:not(.label){font:400 var(--t-sm)/1.45 var(--f-ui)}
+.pf-inf__n.is-off{color:var(--tx-2)}
+.pf-blr .btn--sm{min-height:44px}
 .pf-empty-line{font:400 var(--t-sm)/1.45 var(--f-ui);color:var(--tx-2);padding:12px 0;border-top:1px dashed var(--line-2)}
 
 /* ADN en % */
@@ -212,7 +224,14 @@ html.pf-rm .phone *,html.pf-rm .phone *::before,html.pf-rm .phone *::after{anima
 .pf-fld{display:flex;flex-direction:column;gap:6px}
 .pf-fld textarea,.pf-fld input{width:100%;padding:12px;background:var(--bg);border:1px solid var(--line-2);font:400 15px/1.4 var(--f-ui);resize:none}
 .pf-fld textarea:focus,.pf-fld input:focus{border-color:var(--acc)}
-.pf-fld input::placeholder{color:var(--tx-3)}
+.pf-fld textarea:focus-visible,.pf-fld input:focus-visible{outline:none;box-shadow:inset 0 0 0 1px var(--acc)}
+.pf-fld__ps{display:flex;align-items:center;border:1px solid var(--line-2);background:var(--bg);padding-left:12px}
+.pf-fld__ps:focus-within{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.pf-fld__ps b{font:600 16px/1 var(--f-mono);color:var(--acc)}
+.pf-fld .pf-fld__ps input{border:0;padding-left:4px;font:500 16px/1.4 var(--f-mono)}
+.pf-fld .pf-fld__ps input:focus-visible{box-shadow:none}
+.pf-fld__err{margin-top:-6px}
+.pf-fld input::placeholder,.pf-fld textarea::placeholder{color:var(--tx-2)}
 .pf-bl{display:flex;flex-direction:column;gap:10px;padding:4px 0}
 .pf-bl li{position:relative;padding-left:18px;font:400 var(--t-body)/1.4 var(--f-ui)}
 .pf-bl li::before{content:"";position:absolute;left:0;top:8px;width:8px;height:1px;background:var(--tx-2)}
@@ -238,3 +257,31 @@ html.pf-rm .phone *,html.pf-rm .phone *::before,html.pf-rm .phone *::after{anima
 .pf-st__go{flex:none;min-width:64px;min-height:44px;padding:0 12px;border:1px solid var(--tx);background:none;color:var(--tx);font:600 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .pf-st__go.is-acc{background:var(--acc);border-color:var(--acc);color:var(--on-acc);box-shadow:3px 3px 0 var(--tx)}
 .pf-st__go:active{transform:translate(1px,1px)}
+
+/* ---------- feuille « Partager » + poster 9:16 (partagée par onboarding, profil, Fit Builder via M._fcShare) ---------- */
+.pf-shr{display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);gap:14px;align-items:start}
+.pf-shr__poster{position:relative;aspect-ratio:9/16;display:flex;flex-direction:column;gap:6px;padding:10px 10px 12px;overflow:hidden;
+  background:radial-gradient(ellipse 90% 55% at 50% 38%,#2a2a27,#0b0b0a 75%);box-shadow:5px 5px 0 #000;outline:1px solid var(--line-2)}
+.pf-shr__poster::before,.pf-shr__poster::after{content:"";position:absolute;width:9px;height:9px;border:solid var(--photo-cross)}
+.pf-shr__poster::before{right:6px;top:6px;border-width:1px 1px 0 0}
+.pf-shr__poster::after{left:6px;bottom:6px;border-width:0 0 1px 1px}
+.pf-shr__top{display:flex;flex-direction:column;gap:3px;padding-bottom:6px;border-bottom:1px solid rgba(245,245,240,.35)}
+.pf-shr__top b{font:400 17px/.9 var(--f-display);letter-spacing:.02em}
+.pf-shr__top span{font:500 10px/1.15 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx)}
+.pf-shr__fit{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center}
+.pf-shr__fit .fit{height:100%;width:auto;max-width:100%;aspect-ratio:4/5;box-shadow:3px 3px 0 #000}
+.pf-shr__fit .pc-ph span{display:none}
+.pf-shr__av{flex:1;min-height:0;display:grid;place-items:center}
+.pf-shr__av span{display:grid;place-items:center;width:72%;aspect-ratio:1;background:var(--acc);color:var(--on-acc);font:400 54px/1 var(--f-display);box-shadow:4px 4px 0 #000}
+.pf-shr__big{font:400 46px/.82 var(--f-display);color:var(--acc);letter-spacing:-.01em;text-transform:uppercase;overflow-wrap:anywhere}
+.pf-shr__sub{font:italic 400 13px/1.2 var(--f-ed);color:var(--tx)}
+.pf-shr__h{font:600 11px/1 var(--f-mono);letter-spacing:.04em;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-shr__side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.pf-shr__link{font:500 12px/1.35 var(--f-mono);color:var(--tx);overflow-wrap:anywhere;padding:8px 10px;border:1px dashed var(--line-2)}
+.pf-shr__side .btn{min-height:48px;padding:0 10px}
+.pf-shr__side .btn.is-ok{background:var(--tx);color:var(--bg)}
+.pf-shr__side .list-btn{min-height:48px}
+.pf-shr__note{margin-top:14px;color:var(--tx-2)}
+.pf-shr__big.is-long{font-size:24px;line-height:.95}
+.pf .label--sm{font-size:11px}
+.pf .pf-cov__mast .label{font-size:10px}

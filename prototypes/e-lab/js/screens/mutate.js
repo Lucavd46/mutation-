@@ -19,6 +19,10 @@
     alt: ['Une seule pièce a survécu. Le reste, c\u2019est moi.', 'Même ADN, autre nuit.']
   };
   function P(o) { return h(JSON.stringify(o)); }
+  function meHandle() { return M.me ? M.me().handle : 'toi'; }
+  function handleOf(a) { return M.userOf ? M.userOf(a).handle : a; }
+  /** Libellé court de catégorie (« Sneakers & chaussures » → « Chaussures ») pour tenir sur une ligne sous une vignette. */
+  function catShort(p) { var l = (D.category(p.cat) || {}).label || ''; return l.split(/\s*&\s*/).pop(); }
   function piece(id) { return D.piece(id); }
   function famOf(id) { var p = piece(id); return p ? p.family : 'secondaire'; }
 
@@ -195,7 +199,7 @@
       '<div class="mu-parent">' +
         '<div class="mu-parent__fit">' + M.renderOutfit(par, { mode: 'thumb' }) + '</div>' +
         '<div class="mu-parent__tx"><span class="label">PARENT · ' + h(par.code) + '·G' + par.gen + '</span>' +
-        '<b>@' + h(u.handle) + '</b><span class="mu-parent__cap">' + h(par.caption || '') + '</span></div>' +
+        '<b>@' + h(handleOf(par.author)) + '</b><span class="mu-parent__cap">' + h(par.caption || '') + '</span></div>' +
       '</div>' +
       '<h1 class="mu-h">Garde une pièce.<br><span class="t-acc">Une seule.</span></h1>' +
       '<p class="mu-ed">Elle traverse vers la G' + nextGen() + '. Tout le reste repart de zéro.</p>' +
@@ -238,7 +242,7 @@
     var r = rules();
     function it(ok, txt) { return '<li class="' + (ok ? 'is-ok' : '') + '">' + (ok ? M.icon('check', { size: 12, stroke: 2.6 }) : '<i aria-hidden="true"></i>') + '<span>' + txt + '</span></li>'; }
     return '<ul class="mu-rules" aria-label="Règle de mutation">' +
-      it(r.cnt, 'PRINCIPALES ' + r.main + '/3–6') + it(r.top, 'HAUT') + it(r.bas, 'BAS') + it(r.sh, 'CHAUSSURES') +
+      it(r.cnt, '3 À 6 PIÈCES · ' + r.main) + it(r.top, 'HAUT') + it(r.bas, 'BAS') + it(r.sh, 'CHAUSSURES') +
       '</ul>';
   }
 
@@ -254,7 +258,7 @@
         var p = piece(id), on = cur === id;
         return '<button class="mu-opt' + (on ? ' is-on' : '') + '" type="button" role="radio" aria-checked="' + on + '" data-mu="pick" data-slot="' + s.key + '" data-id="' + h(id) + '">' +
           tileImg(id) + (on ? '<span class="mu-opt__ck" aria-hidden="true">' + M.icon('check', { size: 14, stroke: 2.8 }) + '</span>' : '') +
-          '<span class="mu-opt__n">' + h(p.name) + '</span><span class="label label--sm mu-opt__m">' + h((D.category(p.cat) || {}).label || '') + ' · ' + M.fmt.price(p.price) + '</span></button>';
+          '<span class="mu-opt__n">' + h(p.name) + '</span><span class="label label--sm mu-opt__m">' + h(catShort(p)) + ' · ' + M.fmt.price(p.price) + '</span></button>';
       }).join('') + '</div>' +
       '<button class="mu-all" type="button" data-mu="cat" data-slot="' + s.key + '">Voir tout le catalogue · ' + count + ' ' + h(FAM[s.fam].toLowerCase()) + M.icon('arrowR', { size: 16 }) + '</button>' +
       '</section>';
@@ -265,16 +269,16 @@
     return '<div class="mu-body" data-mu-scroll>' +
       '<div class="mu-board">' +
         '<div class="mu-stage" data-mu-stage>' + stageHTML() + '</div>' +
-        '<div class="mu-board__side">' +
-          '<span class="label label--acc">' + genLabel() + ' · EN COURS</span>' +
-          '<h1 class="mu-h mu-h--sm">' + (st.drop ? 'Elle est imposée.' : 'Une pièce reste.') + '<br>Le reste change.</h1>' +
-          '<div class="mu-lock">' + M.icon('lock', { size: 16 }) + '<span><b>' + h(kp.name) + '</b><span class="label label--sm">' +
-            (st.drop ? 'IMPOSÉE PAR LE DROP' : 'VERROUILLÉE · ×' + x + ' GÉN.') + '</span></span></div>' +
-          (st.drop ? '' : '<button class="btn btn--tertiary mu-change" type="button" data-mu="rekeep">Changer de pièce</button>') +
-          '<div data-mu-rules>' + ruleBar() + '</div>' +
-        '</div>' +
+        '<div class="mu-stage__lab" aria-hidden="true"><span class="mu-stage__g">' + genLabel() + '</span><span class="label label--tx">EN COURS</span></div>' +
       '</div>' +
-      '<p class="mu-note label">' + (st.drop ? '3 PROPOSITIONS PAR CASE · COMPOSE LE RESTE LIBREMENT' : '3 PROPOSITIONS PAR CASE · LES PIÈCES DU PARENT SONT EXCLUES (D-002)') + '</p>' +
+      '<h1 class="mu-h mu-h--sm">' + (st.drop ? 'Elle est imposée.' : 'Une pièce reste.') + ' <span class="t-acc">Le reste change.</span></h1>' +
+      '<div class="mu-lockrow">' +
+        '<div class="mu-lock">' + M.icon('lock', { size: 16 }) + '<span><b>' + h(kp.name) + '</b><span class="label">' +
+          (st.drop ? 'IMPOSÉE PAR LE DROP' : 'GARDÉE · ' + x + ' GÉNÉRATIONS') + '</span></span></div>' +
+        (st.drop ? '' : '<button class="btn btn--secondary mu-change" type="button" data-mu="rekeep">Changer</button>') +
+      '</div>' +
+      '<div data-mu-rules>' + ruleBar() + '</div>' +
+      '<p class="mu-note label">' + (st.drop ? '3 PROPOSITIONS PAR CASE · COMPOSE LE RESTE LIBREMENT' : '3 PROPOSITIONS PAR CASE · LES PIÈCES DU PARENT NE SONT PAS PROPOSÉES') + '</p>' +
       '<div data-mu-slots>' + st.slots.map(slotHTML).join('') + '</div>' +
       '<button class="btn btn--tertiary mu-builder" type="button" data-mu="builder">Composer librement dans le Fit Builder</button>' +
       '</div>' +
@@ -283,7 +287,7 @@
   function foot2() {
     var r = rules();
     return (st.drop ? '' : '<button class="btn btn--secondary mu-back" type="button" data-mu="rekeep" aria-label="Revenir au choix de la pièce gardée">' + M.icon('arrowL') + '</button>') +
-      (r.ok ? '<button class="btn btn--primary btn--lg mu-go" type="button" data-mu="next">Publier ' + genLabel() + M.icon('arrowR') + '</button>'
+      (r.ok ? '<button class="btn btn--primary btn--lg mu-go" type="button" data-mu="next">Aperçu de la ' + genLabel() + M.icon('arrowR') + '</button>'
         : '<button class="btn btn--lg mu-go mu-go--wait" type="button" data-mu="missing" aria-describedby="mu-miss">Il manque : ' + h(r.miss.join(' + ').toLowerCase()) + '</button>');
   }
 
@@ -300,9 +304,9 @@
     return '<div class="mu-body" data-mu-scroll>' +
       '<div class="mu-prev">' + M.renderOutfit(o, { mode: 'card', cls: 'mu-prev__fit' }) +
         '<div class="mu-prev__lab"><span class="mu-prev__g">' + genLabel() + '</span><span class="label label--tx">SPÉCIMEN ' + h(code()) + (st.drop ? '' : '·G' + nextGen()) + '</span>' +
-        (st.drop ? '<span class="label">DAILY DROP · ' + h(D.drop.title.toUpperCase()) + '</span>' : '<span class="label">PARENT @' + h(st.parent.author) + ' · G' + st.parent.gen + '</span>') + '</div>' +
+        (st.drop ? '<span class="label">DAILY DROP · ' + h(D.drop.title.toUpperCase()) + '</span>' : '<span class="label">PARENT @' + h(handleOf(st.parent.author)) + ' · G' + st.parent.gen + '</span>') + '</div>' +
       '</div>' +
-      '<p class="mu-check label label--box label--acc">' + M.icon('check', { size: 12, stroke: 2.6 }) + (st.drop ? 'IMPOSÉE' : 'GARDÉE') + ' : ' + h(kp.name.toUpperCase()) + ' · NOUVELLES : ' + r.news + ' · RÈGLE OK</p>' +
+      '<p class="mu-check label label--box label--acc">' + M.icon('check', { size: 12, stroke: 2.6 }) + h(kp.name.toUpperCase()) + (st.drop ? ' IMPOSÉE' : ' GARDÉE') + ' · ' + r.news + ' PIÈCE' + (r.news > 1 ? 'S' : '') + ' NEUVE' + (r.news > 1 ? 'S' : '') + ' · TOUT EST BON</p>' +
       '<label class="mu-cap"><span class="label">LÉGENDE · FACULTATIVE</span>' +
         '<textarea data-mu-cap maxlength="120" rows="2" placeholder="Une ligne. Ou rien.">' + h(st.caption) + '</textarea>' +
         '<span class="label label--sm mu-cap__n" data-mu-capn>' + st.caption.length + ' / 120</span></label>' +
@@ -346,7 +350,7 @@
         '<rect x="8" y="46" width="12" height="12" class="mu-trace__n"/>' +
         '<rect x="198" y="4" width="16" height="16" class="mu-trace__n is-new"/>' +
       '</svg>' +
-      '<div class="mu-trace__lb"><span class="label">G' + g0 + ' · @' + h(st.parent.author) + '</span><span class="label label--acc">G' + o.gen + ' · TOI</span></div>';
+      '<div class="mu-trace__lb"><span class="label">G' + g0 + ' · @' + h(handleOf(st.parent.author)) + '</span><span class="label label--acc">G' + o.gen + ' · @' + h(meHandle()) + '</span></div>';
     return '<div class="mu-birth" data-phase="0" role="dialog" aria-modal="false" aria-labelledby="mu-btitle">' +
       '<div class="mu-bstage">' + el.outerHTML + '<div class="mu-scan" aria-hidden="true"></div></div>' +
       '<div class="mu-bhead">' +
@@ -358,10 +362,10 @@
         '<div class="mu-btrace">' + trace + '</div>' +
         '<p class="label label--tx mu-bstat">' + h(kp.name.toUpperCase()) + (st.drop ? ' · ' + M.fmt.int(D.drop.participants + 1) + ' PARTICIPATIONS' : ' · ' + x + ' GÉNÉRATIONS') + ' · <span class="t-acc">+' + (st.drop ? 30 : 40) + ' XP</span></p>' +
         '<div class="mu-bcta">' +
-          '<button class="btn btn--secondary" type="button" data-mu="tree">' + M.icon('tree') + 'Voir dans l\u2019arbre</button>' +
-          '<button class="btn btn--primary" type="button" data-mu="feed">Retour au feed' + M.icon('arrowR') + '</button>' +
+          '<button class="btn btn--primary btn--lg mu-bshare" type="button" data-mu="share">' + M.icon('share') + 'Partager ma ' + (st.drop ? 'tenue' : 'G' + o.gen) + '</button>' +
+          '<button class="btn btn--secondary btn--lg" type="button" data-mu="tree">' + M.icon('tree') + 'Voir l\u2019arbre</button>' +
         '</div>' +
-        '<p class="demo-mark">' + h(D.label) + '</p>' +
+        '<div class="mu-bend"><button class="btn btn--tertiary" type="button" data-mu="feed">Retour au fil</button><p class="demo-mark">' + h(D.label) + '</p></div>' +
       '</div>' +
       '</div>';
   }
@@ -372,7 +376,7 @@
       '<p class="label label--acc">' + (st.drop ? 'DAILY DROP · DÉJÀ JOUÉ' : 'DÉJÀ MUTÉ · 1 MUTATION PAR TENUE') + '</p>' +
       '<h1 class="mu-h">Ta ' + (st.drop ? 'tenue' : 'G' + mm.gen) + '<br>est en ligne.</h1>' +
       '<div class="mu-donefit">' + M.renderOutfit(mm, { mode: 'card' }) + '</div>' +
-      '<p class="mu-ed">' + (st.drop ? 'Un seul passage par Drop. Le prochain ouvre demain.' : 'Une seule mutation par personne et par tenue parente. Tu peux la supprimer et refaire.') + '</p>' +
+      '<p class="mu-ed">' + (st.drop ? 'Un seul passage par Drop. Le prochain ouvre demain.' : 'Une seule mutation par tenue. Tu peux la supprimer et la refaire.') + '</p>' +
       '</div>' +
       '<footer class="mu-foot">' +
         '<button class="btn btn--secondary" type="button" data-mu="redo">' + M.icon('undo') + 'Supprimer et refaire</button>' +
@@ -488,10 +492,10 @@
       keep.style.left = to.x + '%'; keep.style.top = to.y + '%'; keep.style.width = to.w + '%'; keep.style.setProperty('--r', (to.r || 0) + 'deg');
     }
     if (M.reducedMotion()) { moveKeep(); root.setAttribute('data-phase', '4'); M.haptic([12, 60, 24]); return; }
-    later(function () { root.setAttribute('data-phase', '1'); M.haptic(8); }, 380);              // découpe
-    later(function () { root.setAttribute('data-phase', '2'); moveKeep(); }, 1000);               // la pièce gardée se replace
-    later(function () { root.setAttribute('data-phase', '3'); M.flash(); M.haptic([12, 60, 24]); }, 1500);   // naissance
-    later(function () { root.setAttribute('data-phase', '4'); }, 2300);
+    later(function () { root.setAttribute('data-phase', '1'); M.haptic(8); }, 260);              // découpe
+    later(function () { root.setAttribute('data-phase', '2'); moveKeep(); }, 760);                // la pièce gardée se replace
+    later(function () { root.setAttribute('data-phase', '3'); M.flash(); M.haptic([12, 60, 24]); }, 1120);   // naissance
+    later(function () { root.setAttribute('data-phase', '4'); }, 1600);                           // CTA visibles à 1,6 s
   }
 
   function onClick(e) {
@@ -526,6 +530,7 @@
       case 'publish': M.haptic(14); publish(); break;
       case 'builder': M.go('create', st.drop ? { draft: { items: chosenIds() } } : { parent: st.parent.id, keep: st.keep }); break;
       case 'tree': M.go('lineage', { id: st.born.id }, { replace: true }); break;
+      case 'share': M.haptic(10); if (M.sharePoster) M.sharePoster(D.outfit(st.born.id) || st.born); break;
       case 'feed': M.go('feed', { fresh: st.born.id }, { dir: 'tab' }); break;
       case 'redo':
         var mm = st.drop ? myDrop() : myMutationOf(st.parent.id);

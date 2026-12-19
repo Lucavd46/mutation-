@@ -13,8 +13,8 @@
   var D = function () { return M.data; };
 
   var RANKS = [
-    { n: 'Rookie', from: 1 }, { n: 'Creator', from: 10 }, { n: 'Stylist', from: 20 },
-    { n: 'Trendsetter', from: 30 }, { n: 'Icon', from: 40 }, { n: 'Legend', from: 50 }
+    { n: 'Recrue', from: 1 }, { n: 'Créateur', from: 10 }, { n: 'Styliste', from: 20 },
+    { n: 'Prescripteur', from: 30 }, { n: 'Icône', from: 40 }, { n: 'Légende', from: 50 }
   ];
   var TABS = [
     { id: 'lab', label: 'Planche' }, { id: 'fits', label: 'Tenues' }, { id: 'badges', label: 'Badges' }, { id: 'closet', label: 'Dressing' }
@@ -33,12 +33,15 @@
   M.on('*', function (v, k) { if (k === '*') applyMotionPref(); });
 
   /* ------------------------------------------------------------------ données dérivées */
-  function meHandle() { return (prefs().me && prefs().me.handle) || 'toi'; }
-  function isMeHandle(h) { return h === 'toi' || h === meHandle(); }
+  /* pseudo choisi (M.me() du socle, sinon celui enregistré à l'onboarding) ; null tant qu'il n'est pas choisi */
+  function myPseudo() { return M._fcMe ? M._fcMe() : ((prefs().me && prefs().me.handle) || null); }
+  function initialsOf(h) { return M._fcInitials ? M._fcInitials(h) : String(h || '').slice(0, 2).toUpperCase(); }
+  function isMeHandle(h) { return h === 'toi' || (!!h && h === myPseudo()); }
   function userFor(handle, me) {
     if (me) {
       var base = D().me, pm = prefs().me || {};
-      var u = Object.assign({}, base, { handle: meHandle(), initials: meHandle().replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase() || 'TO' });
+      var ps = myPseudo();
+      var u = Object.assign({}, base, { handle: ps || '', initials: ps ? initialsOf(ps) : '', noPseudo: !ps });
       if (pm.bio != null) u.bio = pm.bio;
       if (pm.city != null) u.city = pm.city;
       u.showCity = !!pm.showCity && !prefs().minor;
@@ -81,11 +84,11 @@
   var REF = { I: 500, M: 2000, P: 20 };
   function N(x, ref) { return Math.min(1, Math.log(1 + x) / Math.log(1 + ref)); }
   function influence(u, outs) {
-    var muts = 0, depth = 0, inspired = {};
+    var muts = 0, depth = 0, inspired = {}, others = 0;
     outs.forEach(function (o) {
       muts += o.children || 0;
       var desc = descendants(o.id);
-      desc.forEach(function (d) { if (d.author !== u.handle && d.author !== 'toi') inspired[d.author] = 1; });
+      desc.forEach(function (d) { if (d.author !== u.handle && d.author !== 'toi') { inspired[d.author] = 1; others++; } });
       var L = D().lineages[o.code];
       var real = desc.reduce(function (m, d) { return Math.max(m, d.gen - o.gen); }, 0);
       depth = Math.max(depth, L && (o.children || 0) > 0 ? Math.max(real, L.totals.maxGen - o.gen) : real);
@@ -97,8 +100,12 @@
     var parts = { I: N(I, REF.I), M: N(muts, REF.M), P: N(depth, REF.P), O: O };
     var sum = W.I * parts.I + W.M * parts.M + W.P * parts.P + W.O * parts.O;
     var Dv = 0.6 + 0.4 * div;
-    return { score: Math.round(1000 * Dv * sum), raw: { I: I, M: muts, P: depth, O: O }, parts: parts, div: div, Dv: Dv };
+    /* pas encore muté par quelqu'un : le score n'est pas « allumé » (affiché « — »), cohérent avec la Planche */
+    var lit = u.isMe ? others > 0 : (I > 0 || muts > 0);
+    if (!lit) parts = { I: 0, M: 0, P: 0, O: 0 };
+    return { score: lit ? Math.round(1000 * Dv * sum) : null, raw: { I: I, M: muts, P: depth, O: lit ? O : 0 }, parts: parts, div: div, Dv: Dv };
   }
+  function infTxt(inf) { return inf.score == null ? '—' : String(inf.score); }
 
   /* Statistiques de transmission : mutations générées, pays atteints, pièce la plus transmise */
   function transmission(u, outs) {
@@ -193,10 +200,12 @@
       '<div class="pf-cov__mast" aria-hidden="true"><b>MUTATION</b><span class="label label--sm">Dossier styliste · N° ' + issue + ' · ' + M.h(M.fmt.date(new Date().toISOString(), 'short')) + '</span></div>' +
       (feat ? '<span class="pf-cov__side label label--sm" aria-hidden="true">SPÉCIMEN ' + M.h(feat.code) + '·G' + feat.gen + (feat.city && (u.showCity || !u.isMe) ? ' · ' + M.h(feat.city).toUpperCase() : '') + '</span>' : '') +
       '<div class="pf-cov__id">' +
-        '<span class="pf-av' + (u.official ? ' pf-av--acc' : '') + '" aria-hidden="true">' + M.h(u.initials) + '</span>' +
+        (u.noPseudo
+          ? '<span class="pf-av pf-av--none" aria-hidden="true">@</span>'
+          : '<span class="pf-av' + (u.official ? ' pf-av--acc' : '') + '" aria-hidden="true">' + M.h(u.initials) + '</span>') +
         '<div class="grow">' +
-          '<p class="pf-rank label label--sm"><span class="pf-rank__lv t-num">NIV. ' + pad(u.level) + '</span><i></i>' + M.h(r.n) + '</p>' +
-          '<h1 class="pf-handle">' + M.h(u.handle) + '</h1>' +
+          '<p class="pf-rank label"><span class="pf-rank__lv t-num">NIV. ' + pad(u.level) + '</span><i></i>' + M.h(r.n) + '</p>' +
+          (u.noPseudo ? '<h1 class="pf-handle pf-handle--none">Ton labo</h1>' : '<h1 class="pf-handle"><span class="pf-handle__at" aria-hidden="true">@</span>' + M.h(u.handle) + '</h1>') +
         '</div>' +
       '</div>' +
     '</header>';
@@ -207,7 +216,9 @@
     var calm = !!prefs().calm;
     var followed = !me && M.has('follows', u.handle);
     var acts = me
-      ? '<button class="btn btn--secondary btn--sm" type="button" data-pf="edit">Modifier</button><button class="btn btn--secondary btn--sm" type="button" data-pf="share">' + M.icon('share') + 'Partager</button><button class="btn btn--secondary btn--sm" type="button" data-go="onboarding">Revoir l’intro</button>'
+      ? (u.noPseudo
+          ? '<button class="btn btn--primary" type="button" data-pf="edit">' + M.icon('plus', { size: 18 }) + 'Choisir mon pseudo</button><button class="btn btn--secondary" type="button" data-pf="share">' + M.icon('share', { size: 18 }) + 'Partager mon profil</button>'
+          : '<button class="btn btn--secondary" type="button" data-pf="share">' + M.icon('share', { size: 18 }) + 'Partager mon profil</button><button class="btn btn--secondary" type="button" data-pf="edit">Modifier</button>')
       : '<button class="btn ' + (followed ? 'btn--secondary' : 'btn--primary') + ' pf-follow" type="button" data-pf="follow" aria-pressed="' + followed + '">' + (followed ? M.icon('check') + 'Abonné' : M.icon('plus') + 'Suivre') + '</button>' +
         '<button class="btn btn--secondary" type="button" data-go="arena">Défier en Battle</button>';
     function stat(k, v, raw) { return '<div class="pf-stat"><dd class="t-num">' + v + '</dd><dt class="label label--sm">' + k + '</dt></div>'; }
@@ -220,7 +231,7 @@
         stat('Abonnés', calm ? '—' : M.fmt(u.followers || 0)) +
         stat('Abonnements', calm ? '—' : M.fmt(u.following || 0)) +
         stat('Créations', outsN) +
-        stat('Influence', '<button class="pf-inf-link" type="button" data-pf="why">' + inf.score + '<span class="sr"> — pourquoi ce score ?</span><i aria-hidden="true">?</i></button>') +
+        stat('Influence', '<button class="pf-inf-link" type="button" data-pf="why">' + infTxt(inf) + '<span class="sr"> — comment ça marche ?</span><i aria-hidden="true">?</i></button>') +
       '</dl>' +
       (calm ? '<p class="label label--sm pf-calm">Mode calme · compteurs masqués</p>' : '') +
     '</section>';
@@ -228,20 +239,19 @@
 
   function levelBlock(u) {
     var r = rankOf(u.level), lv = u.level, bar, k;
+    var nx = RANKS.filter(function (x) { return x.from > lv; })[0];
     if (u.isMe) {
       var L = D().levels, xp = M.state.xp || 0, lo = L[lv - 1] || 0, hi = L[lv];
-      var pct = hi ? (xp - lo) / (hi - lo) : 1;
-      bar = pct; k = '<b class="t-num">' + M.fmt.int(xp) + '</b> XP' + (hi ? ' · encore ' + M.fmt.int(hi - xp) + ' pour le niveau ' + pad(lv + 1) : '');
+      bar = hi ? M.clamp((xp - lo) / (hi - lo), 0, 1) : 1;
+      k = '<b class="t-num">' + M.fmt.int(xp) + ' XP</b>' + (hi ? ' · encore ' + M.fmt.int(hi - xp) + ' pour le niveau ' + pad(lv + 1) : '');
     } else {
-      bar = Math.min(1, (lv - r.from + 0.5) / 10); k = 'Niveau ' + pad(lv) + ' · ' + r.n + ' depuis le niveau ' + pad(r.from);
+      bar = Math.min(1, (lv - r.from + 0.5) / 10); k = 'Niveau ' + pad(lv);
     }
+    var pctv = Math.round(bar * 100);
     return '<section class="pf-lvl">' +
-      '<div class="pf-lvl__top"><span class="pf-lvl__n t-num">' + pad(lv) + '</span><div class="grow"><p class="pf-lvl__r">' + M.h(r.n) + '</p><p class="label label--sm">' + k + '</p></div></div>' +
-      '<div class="progress pf-lvl__bar"><i style="--v:' + Math.round(bar * 100) + '%"></i></div>' +
-      '<ol class="pf-ranks" aria-label="Rangs : Rookie à Legend">' + RANKS.map(function (x) {
-        var st = x === r ? 'is-on' : x.from < r.from ? 'is-past' : '';
-        return '<li class="' + st + '"' + (x === r ? ' aria-current="step"' : '') + '><span class="label label--sm">' + pad(x.from) + '</span>' + M.h(x.n) + '</li>';
-      }).join('') + '</ol>' +
+      '<div class="pf-lvl__top"><span class="pf-lvl__n t-num">' + pad(lv) + '</span><div class="grow"><p class="pf-lvl__r">' + M.h(r.n) + '</p><p class="pf-lvl__k">' + k + '</p></div></div>' +
+      '<div class="progress pf-lvl__bar' + (pctv ? '' : ' is-zero') + '" role="progressbar" aria-label="Progression vers le niveau suivant" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pctv + '"><i style="--v:' + pctv + '%"></i></div>' +
+      (nx ? '<p class="pf-lvl__next">Prochain rang : <b>' + M.h(nx.n) + '</b> au niveau ' + pad(nx.from) + '</p>' : '') +
     '</section>';
   }
 
@@ -274,12 +284,12 @@
       (u.isMe && !outs.length ? starter() : '') +
       '<section class="pf-sec">' + sectionHead('Fig. 01', 'ADN stylistique') + dnaHead + '<ol class="pf-dna">' + dnaRows + '</ol></section>' +
       '<section class="pf-sec pf-inf">' + sectionHead('Fig. 02', 'Influence') +
-        '<div class="pf-inf__row"><span class="pf-inf__n t-num">' + inf.score + '</span><span class="pf-inf__max label label--sm">/ 1000</span>' +
-        '<button class="btn btn--tertiary pf-inf__why" type="button" data-pf="why">Pourquoi ce score ?</button></div>' +
+        '<div class="pf-inf__row"><span class="pf-inf__n t-num' + (inf.score == null ? ' is-off' : '') + '">' + infTxt(inf) + '</span><span class="pf-inf__max label">/ 1000</span>' +
+        '<button class="btn btn--tertiary pf-inf__why" type="button" data-pf="why">Comment ça marche ?</button></div>' +
         '<ul class="pf-gauges">' + ['I', 'M', 'P', 'O'].map(function (k) {
           return '<li' + (k === weakest ? ' class="is-weak"' : '') + '><span class="label label--sm">' + WN[k] + '</span><span class="pf-g"><i style="width:' + Math.round(inf.parts[k] * 100) + '%"></i></span><span class="label label--sm t-num">' + Math.round(inf.parts[k] * 100) + '</span></li>';
         }).join('') + '</ul>' +
-        '<p class="pf-note label label--sm">' + (u.isMe && !inf.score ? 'Score à 0 tant que personne n’a muté tes tenues. Publie, puis laisse le labo travailler.' : 'Les likes ne comptent pas. Être muté par des inconnus, si.') + '</p>' +
+        '<p class="pf-note">' + (inf.score == null ? (u.isMe ? 'Ton Influence s’allume quand quelqu’un mute une de tes tenues. Les likes ne comptent pas.' : 'Personne n’a encore muté ses tenues.') : 'Les likes ne comptent pas. Être muté par des inconnus, si.') + '</p>' +
       '</section>' +
       '<section class="pf-sec">' + sectionHead('Fig. 03', 'Transmission') + trans + '</section>' +
     '</div>';
@@ -429,28 +439,28 @@
   function sheetWhy() {
     var inf = S.inf, u = S.u;
     var rows = [
-      { k: 'I', n: 'Inspirés', w: W.I, d: 'Stylistes différents qui ont muté une de tes tenues.', raw: M.fmt.int(inf.raw.I) + ' comptes', ref: 'réf. 500' },
-      { k: 'M', n: 'Mutations', w: W.M, d: 'Toutes les tenues nées des tiennes, même loin dans l’arbre (moins de poids à chaque génération).', raw: M.fmt.int(inf.raw.M) + ' descendants', ref: 'réf. 2 000' },
-      { k: 'P', n: 'Profondeur', w: W.P, d: 'Le nombre de générations qu’a atteint ta lignée la plus longue.', raw: inf.raw.P + ' générations', ref: 'réf. 20' },
-      { k: 'O', n: 'Originalité', w: W.O, d: 'Tes tenues ressemblent-elles aux autres ? Bonus si une pièce que tu as introduite est reprise.', raw: Math.round(inf.raw.O * 100) + ' / 100', ref: 'déjà sur 1' }
+      { k: 'I', n: 'Inspirés', d: 'Le nombre de stylistes différents qui ont muté une de tes tenues. C’est ce qui compte le plus.', raw: M.fmt.int(inf.raw.I) + ' styliste' + (inf.raw.I > 1 ? 's' : '') },
+      { k: 'M', n: 'Mutations', d: 'Toutes les tenues nées des tiennes, même loin dans l’arbre.', raw: M.fmt.int(inf.raw.M) + ' tenue' + (inf.raw.M > 1 ? 's' : '') },
+      { k: 'O', n: 'Originalité', d: 'Des associations que personne n’avait tentées, et des pièces que tu lances et que d’autres reprennent.', raw: Math.round(inf.raw.O * 100) + ' / 100' },
+      { k: 'P', n: 'Profondeur', d: 'Jusqu’où va ta lignée la plus longue.', raw: inf.raw.P + ' génération' + (inf.raw.P > 1 ? 's' : '') }
     ];
     var weakest = rows.slice().sort(function (a, b) { return inf.parts[a.k] - inf.parts[b.k]; })[0];
+    var off = inf.score == null;
     var body = '<div class="pf-why">' +
-      '<div class="pf-why__top"><span class="pf-inf__n t-num">' + inf.score + '</span><span class="label label--sm">' + (u.isMe ? 'Ton' : 'Son') + ' influence / 1000</span></div>' +
+      '<div class="pf-why__top"><span class="pf-inf__n t-num' + (off ? ' is-off' : '') + '">' + infTxt(inf) + '</span><span class="label">' + (u.isMe ? 'Ton' : 'Son') + ' Influence / 1000</span></div>' +
       '<p class="pf-why__lead">L’Influence mesure ce que ' + (u.isMe ? 'tes tenues font' : 'ses tenues font') + ' vivre aux autres, pas ta popularité. Les likes et les abonnés ne comptent pas.</p>' +
+      (off ? '<p class="pf-why__lever"><span class="label label--acc">Pour l’allumer</span> Publie une tenue avec une pièce forte et un reste simple : c’est ce qu’on a le plus envie de muter.</p>' : '') +
       '<ul class="pf-why__rows">' + rows.map(function (r) {
-        return '<li><div class="pf-why__h"><b>' + r.n + '</b><span class="label label--sm t-num">poids ' + Math.round(r.w * 1000) / 10 + ' %</span></div>' +
+        return '<li><div class="pf-why__h"><b>' + r.n + '</b><span class="label t-num">' + M.h(r.raw) + '</span></div>' +
           '<p>' + r.d + '</p>' +
-          '<div class="pf-why__g"><span class="pf-g"><i style="width:' + Math.round(inf.parts[r.k] * 100) + '%"></i></span><span class="label label--sm t-num">' + Math.round(inf.parts[r.k] * 100) + ' / 100</span></div>' +
-          '<p class="label label--sm">' + M.h(r.raw) + ' · ' + r.ref + ' · échelle log</p></li>';
+          '<div class="pf-why__g"><span class="pf-g"><i style="width:' + Math.round(inf.parts[r.k] * 100) + '%"></i></span><span class="label t-num">' + Math.round(inf.parts[r.k] * 100) + ' / 100</span></div></li>';
       }).join('') + '</ul>' +
-      '<div class="pf-why__f"><p class="label label--sm">Formule (D-008)</p>' +
-        '<p class="pf-why__eq">Influence = 1000 × Diversité × (37,5 % Inspirés + 31,25 % Mutations + 12,5 % Profondeur + 18,75 % Originalité)</p>' +
-        '<p class="pf-why__s">Diversité = ' + inf.Dv.toFixed(2).replace('.', ',') + ' : plus ' + (u.isMe ? 'tes' : 'ses') + ' inspirés viennent de cercles différents, plus elle monte (0,6 à 1). Les compétitions (20 %) comptent à partir de la V1 : leur poids est redistribué. Tout se calcule sur 90 jours glissants, et se muter entre amis rapporte peu.</p></div>' +
-      '<p class="pf-why__lever"><span class="label label--acc">Levier</span> ' + M.h(weakest.n) + ' est la composante la plus faible. ' +
-        ({ I: 'Publie des tenues faciles à reprendre : une pièce forte, le reste neutre.', M: 'Fais vivre une tenue jusqu’à G3 : chaque génération compte.', P: 'Mute les branches qui avancent déjà dans une lignée.', O: 'Ose une association que personne n’a tentée.' })[weakest.k] + '</p>' +
+      '<div class="pf-why__f"><p class="label">Comment on calcule</p>' +
+        '<p class="pf-why__s">Les inspirés pèsent le plus, puis les mutations, l’originalité et la profondeur. Plus ' + (u.isMe ? 'tes' : 'ses') + ' inspirés viennent de cercles différents, plus le score monte. Tout se compte sur les 90 derniers jours, et se muter entre amis rapporte peu.</p></div>' +
+      (off ? '' : '<p class="pf-why__lever"><span class="label label--acc">Ton levier</span> ' + M.h(weakest.n) + ' est ton point le plus faible. ' +
+        ({ I: 'Publie des tenues faciles à reprendre : une pièce forte, le reste neutre.', M: 'Fais vivre une tenue jusqu’à G3 : chaque génération compte.', P: 'Mute les branches qui avancent déjà dans une lignée.', O: 'Ose une association que personne n’a tentée.' })[weakest.k] + '</p>') +
       '<p class="demo-mark">' + M.h(M.data.label) + '</p></div>';
-    M.sheet({ title: 'Pourquoi ce score', body: body });
+    M.sheet({ title: 'Ton Influence'.replace('Ton', u.isMe ? 'Ton' : 'Son'), body: body });
   }
 
   function swRow(key, title, sub, on) {
@@ -506,9 +516,12 @@
   }
   function sheetEdit() {
     var pm = prefs().me || {}, u = S.u || userFor('toi', true), minor = !!prefs().minor;
+    var curPs = myPseudo() || '';
     var body = '<div class="pf-edit">' +
-      '<label class="pf-fld"><span class="label label--sm">Bio · 120 caractères</span><textarea maxlength="120" rows="3" data-f="bio">' + M.h(pm.bio != null ? pm.bio : u.bio || '') + '</textarea></label>' +
-      '<label class="pf-fld"><span class="label label--sm">Ville · facultative</span><input type="text" maxlength="40" data-f="city" value="' + M.h(pm.city != null ? pm.city : '') + '" placeholder="Ex. Lyon"></label>' +
+      '<label class="pf-fld"><span class="label">Pseudo</span><span class="pf-fld__ps"><b aria-hidden="true">@</b><input type="text" maxlength="20" autocomplete="off" spellcheck="false" autocapitalize="off" data-f="handle" value="' + M.h(curPs) + '" placeholder="ton.pseudo"></span></label>' +
+      '<p class="pf-fld__err label" aria-live="polite">Lettres, chiffres, point · 3 à 20 caractères</p>' +
+      '<label class="pf-fld"><span class="label">Bio · 120 caractères</span><textarea maxlength="120" rows="3" data-f="bio">' + M.h(pm.bio != null ? pm.bio : u.bio || '') + '</textarea></label>' +
+      '<label class="pf-fld"><span class="label">Ville · facultative</span><input type="text" maxlength="40" data-f="city" value="' + M.h(pm.city != null ? pm.city : '') + '" placeholder="Ex. Lyon"></label>' +
       (minor ? '<p class="pf-note label label--sm">Compte protégé : ta ville n’est jamais affichée.</p>' : swRow('showCity', 'Afficher ma ville sur mon profil', 'Désactivé par défaut.', pm.showCity)) +
     '</div>';
     M.sheet({
@@ -520,7 +533,15 @@
           var sw = e.target.closest('[data-sw]'); if (sw) { showCity = sw.getAttribute('aria-checked') !== 'true'; sw.setAttribute('aria-checked', showCity); return; }
           if (e.target.closest('[data-pf-save]')) {
             var bio = el.querySelector('[data-f="bio"]').value.trim(), city = el.querySelector('[data-f="city"]').value.trim();
-            setPref({ me: Object.assign({}, prefs().me || {}, { bio: bio, city: city, showCity: showCity && !!city }) });
+            var hin = el.querySelector('[data-f="handle"]'), err = el.querySelector('.pf-fld__err');
+            var hv = (hin.value || '').trim().replace(/^@/, '').toLowerCase();
+            if (hv || curPs) {
+              if (!/^[a-z0-9.]{3,20}$/.test(hv)) { err.textContent = 'Pseudo invalide : 3 à 20 lettres, chiffres ou points.'; err.classList.add('label--red'); hin.focus(); return; }
+              if (hv !== curPs && M.data.user(hv) && hv !== 'toi') { err.textContent = '@' + hv + ' est déjà pris. Essaie une variante.'; err.classList.add('label--red'); hin.focus(); return; }
+            }
+            var pm2 = Object.assign({}, prefs().me || {}, { bio: bio, city: city, showCity: showCity && !!city });
+            if (hv) pm2.handle = hv;
+            setPref({ me: pm2 });
             M.sheet.close(); M.toast('Profil mis à jour.', { tone: 'acc' }); M.refresh();
           }
         });
@@ -607,10 +628,23 @@
     M.sheet({ title: c.title, body: body });
   }
   function share() {
-    var url = location.href.split('#')[0] + '#' + (S.u.isMe ? 'profile' : 'user');
-    try { if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).catch(function () { }); } catch (e) { }
-    M.sheet.close();
-    M.toast('Lien du profil @' + S.u.handle + ' copié.', { icon: '✓' });
+    var u = S.u, wasOpen = M.sheet.isOpen();
+    if (wasOpen) M.sheet.close();
+    if (!M._fcShare) return;
+    var best = outfitsOf(u).slice().sort(function (a, b) { return (b.likes || 0) - (a.likes || 0); })[0];
+    var hd = u.isMe ? myPseudo() : u.handle;
+    var inf = S.inf;
+    setTimeout(function () {
+      M._fcShare({
+        title: 'Partager', label: u.isMe ? 'Partager mon profil' : 'Partager le profil de @' + u.handle,
+        handle: hd, initials: u.initials,
+        outfit: best || null,
+        kicker: 'Niv. ' + pad(u.level) + ' · ' + rankOf(u.level).n,
+        big: hd ? '@' + hd : 'Mon labo',
+        sub: inf && inf.score != null ? 'Influence ' + inf.score + ' / 1000 · ' + outfitsOf(u).length + ' création' + (outfitsOf(u).length > 1 ? 's' : '') : 'Viens muter mes tenues.',
+        link: 'mutation.app/@' + (hd || 'labo')
+      });
+    }, wasOpen ? 360 : 0);
   }
 
   function handleAction(a, b) {

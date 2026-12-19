@@ -33,8 +33,10 @@
     if (type === 'parent') {
       var opts = q.options.slice();
       // 4e vignette : une tenue d'une génération voisine, d'une autre branche (jamais le vrai parent)
+      // jamais deux choix du même styliste (sinon on croit à un doublon)
+      var authors = opts.map(function (id) { var x = M.data.outfit(id); return x && x.author; });
       var pool = M.data.allOutfits().filter(function (o) {
-        return o.demo !== false && o.id !== child.id && opts.indexOf(o.id) < 0 && o.parent !== child.id && !/^u_/.test(o.id) && Math.abs(o.gen - (child.gen - 1)) <= 1 && o.mode !== 'drop';
+        return o.demo !== false && o.id !== child.id && opts.indexOf(o.id) < 0 && authors.indexOf(o.author) < 0 && o.parent !== child.id && !/^u_/.test(o.id) && Math.abs(o.gen - (child.gen - 1)) <= 1 && o.mode !== 'drop';
       });
       if (pool.length) opts.push(pool[seeded(salt, 'x') % pool.length].id);
       return { type: 'parent', q: q, child: child, options: shuffle(opts, salt), answer: q.answer };
@@ -67,7 +69,7 @@
       '<div class="gs-hero" aria-hidden="true">' +
       '<div class="gs-hero__col">' + node(gp, 'is-dim') + '<i class="gs-hero__l"></i>' +
       '<span class="gs-hero__q"><b>G?</b><span class="label label--sm">parent</span></span><i class="gs-hero__l"></i>' + node(c, 'is-child') + '</div>' +
-      '<div class="gs-hero__txt"><p class="label label--sm label--cobalt">Protocole GX-05</p>' +
+      '<div class="gs-hero__txt"><p class="label label--sm label--tx">Mini-jeu de lignée</p>' +
       '<p class="gs-hero__big">Chaque tenue<br>a un parent.</p>' +
       '<p class="t-ed gs-hero__ed">Retrouve-le avant que le chrono ne tombe.</p></div>' + M.regs() + '</div>' +
       '<table class="nomen gs-rules"><thead><tr><th>N°</th><th>Protocole</th><th>Valeur</th></tr></thead><tbody>' +
@@ -76,7 +78,7 @@
       '<tr><td>03</td><td>Trouver le parent <span class="t-2">ou</span> la pièce transmise</td><td class="gs-rules__v">4 choix</td></tr>' +
       '<tr><td>04</td><td>Bonne réponse · bonus vitesse</td><td class="gs-rules__v">100 + 5/s</td></tr>' +
       '<tr><td>05</td><td>Indice</td><td class="gs-rules__v">−' + HINT_COST + '</td></tr>' +
-      '<tr><td>06</td><td>4/5 et plus</td><td class="gs-rules__v gs-rules__v--acc">Badge B-21</td></tr>' +
+      '<tr><td>06</td><td>4/5 et plus</td><td class="gs-rules__v gs-rules__v--acc">Badge</td></tr>' +
       '</tbody></table>' +
       '<div class="gs-intro__cta"><button class="btn btn--primary btn--block btn--lg" type="button" data-gs="start">Lancer l\u2019analyse ' + M.icon('arrowR', { size: 18 }) + '</button>' +
       '<p class="label label--sm gs-keys">Clavier : 1–4 choisir · H indice · Entrée suivant</p></div>' +
@@ -98,8 +100,8 @@
     var secs = Math.ceil(G.left / 1000);
     var head = topbar('<span class="gs-top__score"><span class="label label--sm">Score</span><b data-gs-score>' + M.fmt.int(G.score) + '</b></span>');
     var prompt = Q.type === 'parent'
-      ? '<p class="label label--sm label--cobalt">Question ' + (G.i + 1) + ' · filiation</p><h2 class="gs-ask">Qui est son <em>parent direct</em> ?</h2><p class="t-sm t-2">Une seule pièce principale a été gardée d\u2019une génération à l\u2019autre.</p>'
-      : '<p class="label label--sm label--cobalt">Question ' + (G.i + 1) + ' · transmission</p><h2 class="gs-ask">Quelle pièce a été <em>transmise</em> ?</h2><p class="t-sm t-2">Elle vient de G' + (c.gen - 1) + '. Les accessoires ne se transmettent pas.</p>';
+      ? '<p class="label label--sm label--tx">Question ' + (G.i + 1) + ' · filiation</p><h2 class="gs-ask">Qui est son <em>parent direct</em> ?</h2><p class="t-sm t-2">Une seule pièce principale a été gardée d\u2019une génération à l\u2019autre.</p>'
+      : '<p class="label label--sm label--tx">Question ' + (G.i + 1) + ' · transmission</p><h2 class="gs-ask">Quelle pièce a été <em>transmise</em> ?</h2><p class="t-sm t-2">Elle vient de G' + (c.gen - 1) + '. Les accessoires ne se transmettent pas.</p>';
     var hintTxt = Q.type === 'parent' ? Q.q.hint : 'Une pièce principale (haut, couche, bas ou chaussures) — jamais un accessoire.';
     var h = head +
       '<div class="gs-q">' +
@@ -167,8 +169,8 @@
         '<span class="gs-rp__pc' + (has ? ' is-on' : '') + '">' + (has ? '<figure class="pc">' + M.pieceImg(pid, { decorative: true }) + '</figure>' : '<span class="gs-rp__no" aria-hidden="true">—</span>') + '</span>' +
         '<span class="gs-rp__who">' + (isC ? 'spécimen' : '@' + M.h(o.author)) + '</span></div>';
     }).join('');
-    return '<div class="gs-rp" aria-label="Replay de la lignée : ' + M.h(p ? p.name : '') + ' transmis sur ' + (inf ? inf.survived : 2) + ' générations">' +
-      '<div class="gs-rp__hd"><span class="label label--sm">Replay · ' + M.h(c.code) + '</span>' + M.inhTag(1, inf ? inf.originGen : c.gen - 1) + '</div>' +
+    return '<div class="gs-rp" aria-label="Trajet de la pièce dans la lignée : ' + M.h(p ? p.name : '') + ' transmis sur ' + (inf ? inf.survived : 2) + ' générations">' +
+      '<div class="gs-rp__hd"><span class="label label--sm">Trajet · ' + M.h(c.code) + '</span>' + M.inhTag(1, inf ? inf.originGen : c.gen - 1) + '</div>' +
       '<div class="gs-rp__row">' + nodes + '</div>' +
       '<p class="gs-rp__cap"><b>' + M.h(p ? p.name : '') + '</b> · porté ' + (inf ? inf.survived : 2) + ' générations de suite' + (inf && inf.originGen < c.gen - 1 ? ', depuis ' + M.fmt.gen(inf.originGen) : '') + '</p></div>';
   }
@@ -188,7 +190,7 @@
       '</div></div>';
   }
 
-  function rankOf(n) { return n >= 5 ? ['Généalogiste en chef', 'Lignée lue sans faute.'] : n >= 4 ? ['Généalogiste', 'Badge B-21 débloqué.'] : n >= 2 ? ['Assistant de labo', 'Encore une analyse pour le badge B-21.'] : ['Stagiaire', 'Les lignées se lisent par la pièce gardée.']; }
+  function rankOf(n) { return n >= 5 ? ['Généalogiste en chef', 'Lignée lue sans faute.'] : n >= 4 ? ['Généalogiste', 'Badge Généalogiste débloqué.'] : n >= 2 ? ['Assistant de labo', 'Encore un effort pour le badge Généalogiste.'] : ['Stagiaire', 'Les lignées se lisent par la pièce gardée.']; }
 
   function viewEnd() {
     var ok = G.ans.filter(function (a) { return a.ok; }).length, rk = rankOf(ok), g = M.state.guess || {};
@@ -202,7 +204,7 @@
     return topbar('<span class="label label--sm gs-top__r">Rapport</span>') +
       '<div class="gs-end">' +
       '<div class="gs-end__hero">' + M.regs() +
-      '<p class="label label--sm label--cobalt">Analyse terminée · ' + M.fmt.date(new Date().toISOString(), 'short') + '</p>' +
+      '<p class="label label--sm label--acc">Analyse terminée · ' + M.fmt.date(new Date().toISOString(), 'short') + '</p>' +
       '<div class="gs-end__score"><b>' + ok + '</b><span>/5</span></div>' +
       '<p class="gs-end__rk">' + M.h(rk[0]) + '</p><p class="t-ed gs-end__ed">' + M.h(rk[1]) + '</p>' +
       '<div class="gs-end__nums">' +
@@ -212,9 +214,27 @@
       (G.record ? '<span class="label label--solid gs-end__rec">' + M.icon('crown', { size: 14 }) + 'Nouveau record</span>' : '') +
       '</div>' +
       '<table class="nomen gs-end__t"><thead><tr><th>N°</th><th></th><th>Spécimen</th><th>Résultat</th></tr></thead><tbody>' + rows + '</tbody></table>' +
-      '<div class="gs-end__acts"><button class="btn btn--primary btn--block btn--lg" type="button" data-gs="again" data-autofocus>' + M.icon('shuffle', { size: 18 }) + 'Rejouer · nouveaux choix</button>' +
-      '<button class="btn btn--secondary btn--block" type="button" data-gs="arena">Retour à l\u2019Arena</button></div>' +
+      (ok >= 3
+        ? '<div class="gs-end__acts"><button class="btn btn--primary btn--block btn--lg" type="button" data-gs="share" data-autofocus>' + M.icon('share', { size: 18 }) + 'Partager mon score</button>' +
+          '<div class="gs-end__row"><button class="btn btn--secondary" type="button" data-gs="again">' + M.icon('shuffle', { size: 18 }) + 'Rejouer</button>' +
+          '<button class="btn btn--secondary" type="button" data-gs="arena">Arena</button></div></div>'
+        : '<div class="gs-end__acts"><button class="btn btn--primary btn--block btn--lg" type="button" data-gs="again" data-autofocus>' + M.icon('shuffle', { size: 18 }) + 'Rejouer · nouveaux choix</button>' +
+          '<div class="gs-end__row"><button class="btn btn--secondary" type="button" data-gs="share">' + M.icon('share', { size: 18 }) + 'Partager</button>' +
+          '<button class="btn btn--secondary" type="button" data-gs="arena">Arena</button></div></div>') +
       '<p class="demo-mark">' + M.h(M.data.label) + '</p></div>';
+  }
+
+  function shareEnd() {
+    var ok = G.ans.filter(function (a) { return a.ok; }).length, rk = rankOf(ok);
+    if (!M.ar || !M.ar.share) return;
+    M.haptic(8);
+    M.ar.share({
+      label: 'Partager mon score Devine l\u2019ancêtre', kicker: 'Devine l\u2019ancêtre',
+      big: ok + '/5', title: rk[0] + ' · ' + M.fmt.int(G.score) + ' points',
+      sub: 'Tu reconnais le parent d\u2019une tenue ? Prouve-le.',
+      outfits: G.qs.map(function (Q) { return Q.child; }).concat(G.qs.slice(0, 4).map(function (Q) { return M.data.outfit(Q.child.parent) || null; })),
+      link: 'mutation.app/ancetre/@' + (M.ar.me ? M.ar.me() : 'toi')
+    });
   }
 
   /* ------------------------------------------------------------------ cycle */
@@ -284,10 +304,10 @@
       G.saved = true;
       var ok = G.ans.filter(function (a) { return a.ok; }).length;
       var g = M.state.guess || { best: 0, played: 0 };
-      G.record = ok > (g.best || 0) || (!g.played && ok > 0);
+      G.record = (g.played || 0) > 0 && ok > (g.best || 0);   /* pas de « record » dès la première partie */
       G.xp = ok * 10 + (ok === N ? 20 : 0);
       M.set('guess', { best: Math.max(g.best || 0, ok), played: (g.played || 0) + 1, bestScore: Math.max(g.bestScore || 0, G.score) });
-      if (G.xp) M.addXp(G.xp, 'Devine l\u2019ancêtre ' + ok + '/5');
+      if (G.xp) M.addXp(G.xp);   /* « +XP » est affiché dans le rapport : pas de toast sur les boutons */
     }
     paint('[data-autofocus]'); scrollTop();
   }
@@ -303,6 +323,7 @@
         if (G && !G.ans[G.i] && !G.hint) { G.hint = true; var l = G.left; paint(); G.left = l; startClock(); var h = root.querySelector('.gs-hint'); if (h) h.setAttribute('tabindex', '-1'); }
         break;
       case 'next': next(); break;
+      case 'share': if (G && G.phase === 'end') shareEnd(); break;
       case 'tree': stopClock(); M.go('lineage', { id: cur().child.id }); break;
       case 'arena': G = null; M.go('arena', {}, { dir: 'back' }); break;
       case 'quit':

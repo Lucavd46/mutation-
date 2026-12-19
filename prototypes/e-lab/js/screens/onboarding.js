@@ -2,15 +2,18 @@
    js/screens/onboarding.js — ONBOARDING (agent ÉCRANS · onboarding + profil)
    Route #onboarding (nav null, sans tabbar). Lancé au premier démarrage tant que M.state.onboarded est faux,
    rejouable depuis le profil. Étapes internes (pas de routes) :
-     splash → create → mutate → influence → styles (échantillons, min 3) → age (D-006, refus doux < 15)
-     → tuto (première tenue guidée du Daily Drop, inscription différée D-022) → done → #feed
+     splash → promise (carrousel CREATE / MUTATE / INFLUENCE, auto, sautable) → styles (échantillons, min 3)
+     → age (refus doux < 15) → tuto (première tenue guidée du Daily Drop, inscription différée) → done (partage) → #feed
+   4 écrans avant le tuto.
    Retour / Passer disponibles à chaque étape. Styles : css/onboarding.css (préfixe .ob-).
    ========================================================================== */
 (function () {
   'use strict';
 
-  var ORDER = ['splash', 'create', 'mutate', 'influence', 'styles', 'age', 'tuto', 'done'];
-  var PROG = ['create', 'mutate', 'influence', 'styles', 'age', 'tuto'];   // étapes comptées dans la barre
+  var ORDER = ['splash', 'promise', 'styles', 'age', 'tuto', 'done'];
+  var PROG = ['promise', 'styles', 'age', 'tuto'];   // étapes comptées dans la barre
+  var SLIDES = ['create', 'mutate', 'influence'];    // promesses fusionnées en un carrousel
+  var SLIDE_MS = { create: 3400, mutate: 5400, influence: 3800 };
   var SS_BLOCK = 'mutation.elab.ageblock';
 
   /* pièce « échantillon » par univers (de préférence avec visuel) */
@@ -45,13 +48,76 @@
   function blocked() { try { return sessionStorage.getItem(SS_BLOCK) === '1'; } catch (e) { return !!(S && S.blockedMem); } }
   function rm() { return M.reducedMotion() || (M.state.prefs && M.state.prefs.reduceMotion); }
 
+  /* ------------------------------------------------------------------ utilitaires partagés par mes écrans (onboarding, profil, Fit Builder)
+     M._fcMe() → pseudo choisi (M.me() du socle s'il existe, sinon prefs.me.handle), ou null s'il n'a pas encore été choisi.
+     M._fcInitials(h) → initiales du pseudo (lucas.test → LT).
+     M._fcShare(o) → feuille « Partager » avec poster 9:16 (styles .pf-shr dans css/profile.css). Simulation : rien n'est publié. */
+  M._fcMe = function () {
+    var h = null;
+    try {
+      var m = typeof M.me === 'function' ? M.me() : M.me;
+      h = typeof m === 'string' ? m : (m && m.handle);
+    } catch (e) { h = null; }
+    if (!h || h === 'toi') h = M.state.prefs && M.state.prefs.me && M.state.prefs.me.handle;
+    return h && h !== 'toi' ? String(h).replace(/^@/, '') : null;
+  };
+  M._fcInitials = function (h) {
+    if (!h) return '';
+    var seg = String(h).split(/[^a-zA-Z]+/).filter(Boolean);
+    var s = seg.length > 1 ? seg[0][0] + seg[1][0] : (seg[0] || String(h)).slice(0, 2);
+    return s.toUpperCase();
+  };
+  M._fcShare = function (o) {
+    var hd = o.handle !== undefined ? o.handle : M._fcMe();
+    var visual = o.outfit
+      ? '<div class="pf-shr__fit">' + M.renderOutfit(o.outfit, { mode: 'card', regs: false }) + '</div>'
+      : '<div class="pf-shr__av"><span>' + M.h(o.initials || M._fcInitials(hd) || 'M') + '</span></div>';
+    var body = '<div class="pf-shr">' +
+      '<div class="pf-shr__poster" role="img" aria-label="' + M.h('Aperçu du poster : ' + (o.big || '') + ' ' + (o.sub || '')) + '">' +
+        '<p class="pf-shr__top"><b>MUTATION</b><span>' + M.h(o.kicker || '') + '</span></p>' + visual +
+        '<p class="pf-shr__big' + (String(o.big || '').length > 6 ? ' is-long' : '') + '">' + M.h(o.big || '') + '</p>' +
+        '<p class="pf-shr__sub">' + M.h(o.sub || '') + '</p>' +
+        '<p class="pf-shr__h">' + (hd ? '@' + M.h(hd) : 'MUTATION') + '</p>' +
+      '</div>' +
+      '<div class="pf-shr__side">' +
+        '<p class="label">Poster · format story</p>' +
+        '<p class="pf-shr__link">' + M.h(o.link || 'mutation.app') + '</p>' +
+        '<button class="btn btn--primary btn--block" type="button" data-shr-copy>' + M.icon('copy', { size: 18 }) + 'Copier le lien</button>' +
+        '<button class="list-btn" type="button" data-shr-fake="Story">' + M.icon('share') + 'Story</button>' +
+        '<button class="list-btn" type="button" data-shr-fake="Poster exporté">' + M.icon('arrowR') + 'Exporter le poster</button>' +
+        '<button class="list-btn" type="button" data-shr-fake="Autres apps">' + M.icon('more') + 'Plus</button>' +
+      '</div></div>' +
+      '<p class="label pf-shr__note">Simulation : rien ne quitte ce prototype.</p>';
+    return M.sheet({
+      title: o.title || 'Partager', label: o.label || 'Partager', body: body,
+      onOpen: function (sh) {
+        sh.addEventListener('click', function (e) {
+          var c = e.target.closest('[data-shr-copy]');
+          if (c) {
+            try { if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText('https://' + (o.link || 'mutation.app')).catch(function () { }); } catch (er) { }
+            M.haptic(12); c.innerHTML = M.icon('check', { size: 18 }) + 'Lien copié'; c.classList.add('is-ok');
+            M.toast('Lien copié · simulation', { tone: 'acc' });
+            return;
+          }
+          var f = e.target.closest('[data-shr-fake]');
+          if (f) { M.haptic(8); M.toast(f.getAttribute('data-shr-fake') + ' · simulation, rien n’est publié'); }
+        });
+      }
+    });
+  };
+  function shareG0() {
+    var o = S.pub || (M.state.published || []).filter(function (x) { return x.code === M.data.drop.id; }).slice(-1)[0];
+    if (!o) return;
+    M._fcShare({ title: 'Partager', label: 'Partager ma première tenue', outfit: o, kicker: 'Génération 0 · ' + o.code, big: 'G0', sub: 'Ma première tenue. Garde une pièce, change le reste.', link: 'mutation.app/t/' + o.code.toLowerCase() + '-' + String(o.id).slice(-4) });
+  }
+
   function freshState() {
     return {
       step: blocked() ? 'refuse' : 'splash',
       styles: (M.state.styles || []).slice(),
       birth: { d: '', m: '', y: '' },
       fill: { bas: null, chaussures: null, haut: null },
-      slot: 'bas', coach: 1, pub: null, loop: 0
+      slot: 'bas', coach: 1, pub: null, loop: 0, pi: 0
     };
   }
 
@@ -83,18 +149,23 @@
     body.scrollTop = 0;
     if (!(opts && opts.still) && !rm()) { body.classList.remove('ob-in', 'ob-in-back'); void body.offsetWidth; body.classList.add(opts && opts.back ? 'ob-in-back' : 'ob-in'); }
     if (AFTER[step]) AFTER[step](body);
-    var h = body.querySelector('h1,h2'); if (h && step !== 'splash') { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) { } }
+    var h = body.querySelector('h1,h2'); if (h && step !== 'splash' && !(opts && opts.auto)) { h.setAttribute('tabindex', '-1'); try { h.focus({ preventScroll: true }); } catch (e) { } }
   }
-  function next() { var i = ORDER.indexOf(S.step); if (i >= 0 && i < ORDER.length - 1) go(ORDER[i + 1]); }
+  function next() {
+    if (S.step === 'promise' && S.pi < SLIDES.length - 1) { S.pi++; go('promise'); return; }
+    var i = ORDER.indexOf(S.step); if (i >= 0 && i < ORDER.length - 1) go(ORDER[i + 1]);
+  }
   function prev() {
     if (S.step === 'refuse') return;
+    if (S.step === 'promise' && S.pi > 0) { S.pi--; go('promise', { back: true }); return; }
+    if (S.step === 'styles') { S.pi = SLIDES.length - 1; }
     var i = ORDER.indexOf(S.step);
     if (i <= 0) { M.back(); return; }
     go(ORDER[i - 1], { back: true });
   }
   function skip() {
     switch (S.step) {
-      case 'splash': case 'create': case 'mutate': case 'influence': go('styles'); break;
+      case 'splash': case 'promise': go('styles'); break;
       case 'styles': saveStyles(); go('age'); break;
       case 'age': go('tuto'); M.toast('Ton âge te sera demandé au moment de publier.'); break;
       default: finish();
@@ -125,6 +196,7 @@
   }
 
   var VIEWS = {
+    promise: function () { return VIEWS[SLIDES[S.pi]](); },
     splash: function () {
       return '<button class="ob-splash" type="button" data-ob="next" aria-label="MUTATION — toucher pour continuer">' +
         '<span class="ob-splash__k label label--sm">LABO · NUIT DU ' + M.h(M.fmt.date(new Date().toISOString(), 'short')) + '</span>' +
@@ -140,7 +212,7 @@
       return promise(1, 'Create',
         '<div class="ob-photo">' + M.renderOutfit(o, { mode: 'flatlay', full: true, highlightInherited: false }) +
           '<span class="ob-photo__tl label label--sm">SPÉCIMEN G0 · TA CRÉATION</span>' +
-          '<span class="ob-photo__br label label--sm">4 PIÈCES · ÉCH. 1:8</span></div>',
+          '<span class="ob-photo__br label label--sm">4 PIÈCES</span></div>',
         'Compose ta tenue pièce par pièce.', '3 à 6 pièces principales. Ton œil, ta règle.');
     },
 
@@ -233,7 +305,7 @@
         '<p class="ob-age__big" aria-hidden="true">15+</p>' +
         '<p class="demo-mark ob-demo">' + M.h(M.data.label) + '</p>' +
       '</div>' +
-      '<div class="ob-foot"><span class="ob-foot__k label">Étape 05</span><button class="btn btn--primary" type="button" data-ob="age-ok" disabled>Valider ' + M.icon('arrowR') + '</button></div>';
+      '<div class="ob-foot"><span class="ob-foot__k label">Jamais affiché</span><button class="btn btn--primary" type="button" data-ob="age-ok" disabled>Valider ' + M.icon('arrowR') + '</button></div>';
     },
 
     refuse: function () {
@@ -258,7 +330,8 @@
           '<span class="ob-tuto__clock label label--sm t-num" data-clock-drop>' + M.fmt.clock(d.endsInSec) + '</span>' +
         '</div>' +
         '<h1 class="ob-tuto__h">Ta première tenue</h1>' +
-        '<div class="ob-tuto__wrap"><div class="ob-tuto__stage"></div><div class="ob-coach" role="status"></div></div>' +
+        '<div class="ob-tuto__wrap"><div class="ob-tuto__stage"></div></div>' +
+        '<div class="ob-coach" role="status"></div>' +
         '<div class="ob-tuto__slots" role="tablist" aria-label="Cases à remplir"></div>' +
         '<div class="ob-tuto__tray" role="group" aria-label="Suggestions"></div>' +
       '</div>' +
@@ -266,18 +339,20 @@
     },
 
     done: function () {
-      var o = S.pub || (M.state.published || []).filter(function (x) { return x.code === 'DROP-1812'; }).slice(-1)[0];
+      var o = S.pub || (M.state.published || []).filter(function (x) { return x.code === M.data.drop.id; }).slice(-1)[0];
       var notif = !!(M.state.prefs && M.state.prefs.notif && M.state.prefs.notif.mutations);
+      var hd = M._fcMe();
       return '<div class="ob-pad ob-done">' +
-        '<p class="label label--acc">Spécimen enregistré · ' + M.h(o ? o.code : 'DROP-1812') + '</p>' +
-        '<h1 class="ob-h ob-h--xl"><span class="t-acc">G0</span> publiée.</h1>' +
-        (o ? '<div class="ob-done__card">' + M.renderOutfit(o, { mode: 'card' }) + '<span class="ob-done__stamp label label--sm">@' + M.h(M.state.prefs && M.state.prefs.me && M.state.prefs.me.handle || 'toi') + ' · ' + M.h(M.fmt.date(o.date, 'short')) + '</span></div>' : '') +
-        '<p class="ob-done__xp"><span class="label label--solid t-num">+50 XP</span><span class="label label--sm">Daily Drop joué · badge B-12 débloqué</span></p>' +
+        '<p class="label label--acc">Génération zéro · ' + M.h(o ? o.code : M.data.drop.id) + '</p>' +
+        '<h1 class="ob-h ob-h--xl"><span class="t-acc">G<span class="ob-zero">0</span></span> publiée.</h1>' +
+        (o ? '<div class="ob-done__card">' + M.renderOutfit(o, { mode: 'card' }) + '<span class="ob-done__stamp label label--sm">' + (hd ? '@' + M.h(hd) + ' · ' : '') + M.h(M.fmt.date(o.date, 'short')) + '</span></div>' : '') +
+        '<p class="ob-done__xp"><span class="label label--solid t-num">+50 XP</span><span class="label">Badge « Daily Drop joué » débloqué</span></p>' +
         '<p class="t-ed ob-done__ed">Si quelqu’un garde une de tes pièces, ta tenue devient l’ancêtre d’une G1.</p>' +
         '<button class="ob-toggle" type="button" role="switch" data-ob="notif" aria-checked="' + notif + '"><span><b>Préviens-moi quand on mute ma tenue</b><small>Une notification par mutation, jamais la nuit.</small></span><i aria-hidden="true"></i></button>' +
+        '<button class="btn btn--tertiary ob-done__prof" type="button" data-ob="to-profile">Voir mon profil</button>' +
         '<p class="demo-mark ob-demo">' + M.h(M.data.label) + '</p>' +
       '</div>' +
-      '<div class="ob-foot ob-foot--2"><button class="btn btn--secondary" type="button" data-ob="to-profile">Mon profil</button><button class="btn btn--primary" type="button" data-ob="finish">Entrer dans le feed ' + M.icon('arrowR') + '</button></div>';
+      '<div class="ob-foot ob-foot--2"><button class="btn btn--secondary" type="button" data-ob="share">' + M.icon('share', { size: 18 }) + 'Partager</button><button class="btn btn--primary" type="button" data-ob="finish">Voir le feed ' + M.icon('arrowR', { size: 18 }) + '</button></div>';
     }
   };
 
@@ -288,7 +363,9 @@
         '<h1 class="ob-word">' + M.h(word) + '<i>.</i></h1>' +
         '<p class="ob-line">' + M.h(line) + '</p>' +
         '<p class="ob-p">' + M.h(sub) + '</p>' +
-        '<div class="ob-dots" aria-hidden="true">' + [1, 2, 3].map(function (k) { return '<b' + (k === n ? ' class="is-on"' : '') + '></b>'; }).join('') + '</div>' +
+        '<div class="ob-dots" role="group" aria-label="Promesses">' + [1, 2, 3].map(function (k) {
+          return '<button type="button" data-ob="dot" data-k="' + (k - 1) + '" aria-label="Promesse ' + k + ' sur 3"' + (k === n ? ' aria-current="step" class="is-on"' : '') + '><b' + (k === n && !rm() ? ' style="animation-duration:' + SLIDE_MS[SLIDES[k - 1]] + 'ms"' : '') + '></b></button>';
+        }).join('') + '</div>' +
       '</div>' +
       '<div class="ob-foot ob-foot--clear">' +
         (n === 1 ? '<button class="btn btn--tertiary" type="button" data-ob="have-account">J’ai déjà un compte</button>' : '<span class="demo-mark">' + M.h(M.data.label) + '</span>') +
@@ -299,6 +376,11 @@
 
   /* ------------------------------------------------------------------ comportements par étape */
   var AFTER = {
+    promise: function (body) {
+      var k = SLIDES[S.pi];
+      if (AFTER[k]) AFTER[k](body);
+      if (!rm() && S.pi < SLIDES.length - 1) later(function () { S.pi++; go('promise', { auto: true }); }, SLIDE_MS[k]);
+    },
     splash: function () { later(function () { M.flash(); }, rm() ? 0 : 640); later(next, rm() ? 1100 : 2100); },
     mutate: function (body) {
       if (rm()) return;
@@ -367,8 +449,8 @@
   function ready() { return !!(S.fill.bas && S.fill.chaussures); }
   var COACH = {
     1: { n: 1, t: 'La pièce du Drop est déjà verrouillée.', s: 'Tout le monde part du bombers orange aujourd’hui.' },
-    2: { n: 2, t: 'Remplis les cases vides : tape une suggestion.', s: 'Un bas et une paire de chaussures, au minimum.' },
-    3: { n: 3, t: 'Publie.', s: 'Ta tenue rejoint le Drop. Tu peux encore changer une pièce.' }
+    2: { n: 2, t: 'Touche une suggestion pour remplir la case.', s: 'Un bas et une paire de chaussures, au minimum.' },
+    3: { n: 3, t: 'C’est prêt : publie.', s: 'Tu peux encore changer une pièce avant.' }
   };
   function drawTuto(body) {
     var stage = body.querySelector('.ob-tuto__stage');
@@ -406,7 +488,8 @@
       coach.hidden = false;
       coach.setAttribute('data-n', c.n);
       coach.innerHTML = '<span class="ob-coach__n" aria-hidden="true">' + c.n + '</span><span class="ob-coach__t"><b>' + M.h(c.t) + '</b><small>' + M.h(c.s) + '</small></span>' +
-        '<span class="ob-coach__a"><button class="ob-coach__ok" type="button" data-ob="coach-ok">' + (c.n === 1 ? 'Compris' : 'OK') + '</button><button class="ob-coach__x" type="button" data-ob="coach-off">Masquer l’aide</button></span>';
+        '<button class="ob-coach__ok" type="button" data-ob="coach-ok">' + (c.n === 1 ? 'Compris' : 'OK') + '</button>' +
+        '<button class="ob-coach__x" type="button" data-ob="coach-off" aria-label="Masquer l’aide">' + M.icon('close', { size: 18 }) + '</button>';
     } else coach.hidden = true;
   }
   function openSignup() {
@@ -469,7 +552,7 @@
   /* ------------------------------------------------------------------ gestes : swipe horizontal sur les promesses */
   function bindSwipe(el) {
     var x0 = null, y0 = 0, t0 = 0;
-    function down(e) { if (['create', 'mutate', 'influence'].indexOf(S.step) < 0 || e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); }
+    function down(e) { if (S.step !== 'promise' || e.target.closest('button')) return; x0 = e.clientX; y0 = e.clientY; t0 = Date.now(); }
     function up(e) {
       if (x0 == null) return;
       var dx = (e.clientX - x0) / (M.scale || 1), dy = (e.clientY - y0) / (M.scale || 1); x0 = null;
@@ -495,6 +578,8 @@
           case 'next': M.haptic(8); next(); break;
           case 'prev': M.haptic(8); prev(); break;
           case 'skip': skip(); break;
+          case 'dot': { var k = +b.getAttribute('data-k'); if (k !== S.pi) { var bk = k < S.pi; S.pi = k; go('promise', { back: bk }); } break; }
+          case 'share': shareG0(); break;
           case 'have-account':
             M.sheet({ title: 'Déjà un compte', body: '<p class="ob-p">La connexion arrive avec la bêta privée. Dans ce prototype, tout est local : tes choix restent sur cet appareil.</p>',
               foot: '<button class="btn btn--primary btn--block" type="button" data-sheet-close>Continuer la découverte</button>' });
@@ -546,7 +631,7 @@
       });
       el.addEventListener('keydown', function (e) {
         if (M.sheet.isOpen() || /SELECT|INPUT/.test(e.target.tagName)) return;
-        if (['create', 'mutate', 'influence', 'splash'].indexOf(S.step) < 0) return;
+        if (['promise', 'splash'].indexOf(S.step) < 0) return;
         if (e.key === 'ArrowRight') { e.preventDefault(); next(); } else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
       });
     },

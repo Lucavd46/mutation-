@@ -78,6 +78,10 @@
     }).sort(function (a, b) { return (EX.isNew ? (b.isNew - a.isNew) : 0) || b.popularity - a.popularity; });
   }
 
+  /* libellé court de catégorie (« Sneakers & chaussures » → « Chaussures ») */
+  function catLabel(id) { var c = D.category(id); return id === 'chaussures' ? 'Chaussures' : (c ? c.label : id); }
+  M.exCatLabel = catLabel;
+
   /* ------------------------------------------------------------------ fragments */
   function pieceNo(p) { return 'N°' + String(D.pieces.indexOf(p) + 1).padStart(2, '0'); }
   M.exPieceNo = pieceNo;
@@ -88,10 +92,12 @@
         '<span class="ex-tile__img"><span class="pc">' + M.pieceImg(p.id, { decorative: true }) + '</span>' +
           '<span class="ex-tile__no">' + pieceNo(p) + '</span>' +
           (p.isNew ? '<span class="ex-tile__new">NEW</span>' : '') +
-          (st.inherited ? '<span class="ex-tile__inh"><b>' + M.fmt.circled(1) + '</b>HÉRITÉE ×' + st.inherited + '</span>' : '') +
+          /* tampon réservé aux vrais gènes forts : ×3 et plus ; « gène dominant » à partir de ×5 */
+          (st.inherited >= 5 ? '<span class="ex-tile__inh is-dom"><b>' + M.fmt.circled(1) + '</b>GÈNE DOMINANT ×' + st.inherited + '</span>'
+            : st.inherited >= 3 ? '<span class="ex-tile__inh"><b>' + M.fmt.circled(1) + '</b>HÉRITÉE ×' + st.inherited + '</span>' : '') +
         '</span>' +
         '<span class="ex-tile__nm">' + M.h(p.name) + '</span>' +
-        '<span class="ex-tile__meta"><span>' + M.h(D.category(p.cat).label) + '</span><span class="t-num">' + M.fmt.price(p.price) + '</span></span>' +
+        '<span class="ex-tile__meta"><span>' + M.h(catLabel(p.cat)) + '</span><span class="t-num">' + M.fmt.price(p.price) + '</span></span>' +
       '</button>' +
       '<button class="ex-tile__save" type="button" data-save="' + M.h(p.id) + '" aria-pressed="' + saved + '" aria-label="' + (saved ? 'Retirer du dressing : ' : 'Ajouter au dressing : ') + M.h(p.name) + '">' + M.icon('save', { size: 18, fill: saved }) + '</button>' +
     '</article>';
@@ -119,7 +125,7 @@
           '<div><dt>Villes</dt><dd>' + pass.cities.length + '</dd></div>' +
         '</dl>' +
         '<div class="ex-gene__a">' +
-          '<button class="btn btn--primary btn--sm" type="button" data-go="piece" data-params=\'' + M.h(JSON.stringify({ id: p.id })) + '\'>Voir la pièce' + M.icon('arrowR', { size: 16 }) + '</button>' +
+          '<button class="btn btn--primary" type="button" data-go="piece" data-params=\'' + M.h(JSON.stringify({ id: p.id })) + '\'>Voir la pièce' + M.icon('arrowR', { size: 16 }) + '</button>' +
           '<button class="btn btn--tertiary" type="button" data-go="passport" data-params=\'' + M.h(JSON.stringify({ id: p.id })) + '\'>Passeport</button>' +
         '</div>' +
         (u ? '<span class="label label--sm ex-gene__u">' + M.h(u.code + ' · ' + u.label) + '</span>' : '') +
@@ -247,7 +253,7 @@
   function cats() {
     return '<button class="chip" type="button" data-cat="" aria-pressed="' + !EX.cat + '">Tout</button>' + D.categories.map(function (c) {
       var n = D.pieces.filter(function (p) { return p.cat === c.id; }).length;
-      return '<button class="chip" type="button" data-cat="' + c.id + '" aria-pressed="' + (EX.cat === c.id) + '">' + M.h(c.label) + '<span class="chip__n">' + n + '</span></button>';
+      return '<button class="chip" type="button" data-cat="' + c.id + '" aria-pressed="' + (EX.cat === c.id) + '">' + M.h(catLabel(c.id)) + '<span class="chip__n">' + n + '</span></button>';
     }).join('');
   }
 
@@ -265,6 +271,19 @@
     root.querySelector('[data-cats]').innerHTML = cats();
     root.querySelector('[data-facets]').innerHTML = facets();
     var c = root.querySelector('[data-qclear]'); if (c) c.hidden = !EX.q;
+    var fn = root.querySelector('[data-fn]');
+    if (fn) { var n = ['cat', 'universe', 'color', 'price', 'fit', 'season', 'pop', 'isNew'].filter(function (k) { return !!EX[k]; }).length; fn.hidden = !n; fn.textContent = n; }
+  }
+  /* En défilant, l'en-tête collant se replie (recherche seule + bouton Filtres) pour laisser la place au catalogue. */
+  function onScroll() {
+    if (!root) return;
+    var sc = root.closest('.scr'), st = root.querySelector('[data-sticky]'); if (!sc || !st) return;
+    var hd = root.querySelector('.ex-head');   // (offsetTop d'un élément collant suit le défilement : on se cale sur l'en-tête)
+    var compact = sc.scrollTop > (hd ? hd.offsetHeight : 120) + 40;
+    if (compact !== st.classList.contains('is-compact')) {
+      st.classList.toggle('is-compact', compact);
+      if (!compact) { st.classList.remove('is-open'); var t = st.querySelector('[data-ftog]'); if (t) t.setAttribute('aria-expanded', 'false'); }
+    }
   }
   function checkCode() {
     clearTimeout(codeTimer);
@@ -330,6 +349,7 @@
             '<input type="search" data-q placeholder="Pièce, styliste ou code MT-…" aria-label="Rechercher une pièce, un styliste ou un code de lignée" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + M.h(EX.q) + '">' +
             '<button class="ex-q__x" type="button" data-qclear aria-label="Effacer la recherche"' + (EX.q ? '' : ' hidden') + '>' + M.icon('close', { size: 18 }) + '</button>' +
           '</label>' +
+          '<button class="ex-ftog" type="button" data-ftog aria-expanded="false" aria-label="Afficher les filtres">' + M.icon('filter', { size: 20 }) + '<b class="ex-ftog__n" data-fn hidden></b></button>' +
           '<div class="chips ex-cats" data-cats role="group" aria-label="Catégories">' + cats() + '</div>' +
           '<div class="chips ex-facets" data-facets role="group" aria-label="Filtres">' + facets() + '</div>' +
         '</div>' +
@@ -350,8 +370,11 @@
         if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); paintBody(); var c = root.querySelector('.ex-res__lin'); if (c && /^MT-?[A-Z0-9]{4}$/i.test(EX.q.trim())) c.click(); q.blur(); }
         if (e.key === 'Escape' && q.value) { e.preventDefault(); q.value = ''; EX.q = ''; paintBody(); }
       });
+      var scr = el.closest('.scr') || el;
+      scr.addEventListener('scroll', onScroll, { passive: true });
       root.addEventListener('click', function (e) {
         var b;
+        if ((b = e.target.closest('[data-ftog]'))) { var stk = root.querySelector('[data-sticky]'), op = !stk.classList.contains('is-open'); stk.classList.toggle('is-open', op); b.setAttribute('aria-expanded', op); b.setAttribute('aria-label', op ? 'Masquer les filtres' : 'Afficher les filtres'); M.haptic(6); return; }
         if ((b = e.target.closest('[data-unset]'))) { e.stopPropagation(); EX[b.getAttribute('data-unset')] = ''; paintBody(); return; }
         if ((b = e.target.closest('[data-qclear]'))) { q.value = ''; EX.q = ''; paintBody(); q.focus(); return; }
         if ((b = e.target.closest('[data-cat]'))) { EX.cat = b.getAttribute('data-cat'); M.haptic(6); paintBody(); var bc = root.querySelector('[data-cat="' + EX.cat + '"]'); if (bc && bc.scrollIntoView) bc.scrollIntoView({ inline: 'nearest', block: 'nearest' }); if (EX.cat) scrollToRes(); return; }
@@ -376,6 +399,7 @@
       });
       /* un code MT- reçu en paramètre ouvre l'arbre ; au retour (Précédent) le champ garde le code sans relancer la navigation */
       if (qFromParams) { qFromParams = false; checkCode(); }
+      if (active()) paintBody();   // compteur du bouton Filtres
     },
     unmount: function () { clearTimeout(codeTimer); root = null; }
   });

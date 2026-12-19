@@ -554,3 +554,65 @@
 .gs-end__t tr.is-ko .gs-end__r{color:var(--red)}
 .gs-end__acts{display:flex;flex-direction:column;gap:10px;padding:20px var(--gutter) 0}
 .gs-end .demo-mark{padding:16px var(--gutter) 0}
+
+/* === lineage · round 2 (FIX-JEU) : arbre lisible au premier affichage, Replay en avant === */
+.ln-top__rp{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px 0 10px;margin-left:4px;background:var(--acc);color:var(--on-acc);
+  font:700 12px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;box-shadow:3px 3px 0 #000}
+.ln-top__rp svg{width:16px;height:16px}
+.ln-top__rp:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.ln-top__ed{font-size:13px;max-width:100px}
+.ln-plate__nums span,.ln-plate__gens{font-size:10px}
+.ln-seg button,.ln-track__chips .chip{min-height:44px}
+.ln-gen span{color:var(--tx-2)}
+.ln-node::after{content:"";position:absolute;inset:-6px -8px}
+.ln-node__cap b{font-size:11px}
+.ln-node__cap i{font-size:10px}
+.ln-node__flag{font-size:10px;padding:4px 7px}
+.ln-echip{font-size:10px}
+.ln-echip b{width:13px;height:13px;font-size:9px}
+.ln-mk{min-width:34px;height:22px;font:600 11px/20px var(--f-mono);color:var(--tx);border-color:var(--tx-2)}
+.ln-mk::before{inset:-12px -6px}
+.ln-cl span,.ln-cl i{font-size:10px}
+.ln-crumb__path button{min-height:44px;padding:0 8px}
+.ln-crumb__path i{color:var(--tx-2)}
+.ln-list__inh{font-size:10.5px}
+.ln-list__d{font-size:10px}
+.ln-panel__pc span:last-child{font-size:10px}
+.ln-legend{position:absolute;z-index:4;left:8px;bottom:10px;max-width:calc(100% - 72px);display:flex;flex-direction:column;gap:3px;padding:6px 8px;background:rgba(8,8,8,.88);border:1px solid var(--line);
+  font:500 var(--t-mono-sm)/1.25 var(--f-mono);letter-spacing:.04em;color:var(--tx-2);pointer-events:none}
+.ln-legend span{display:flex;align-items:center;gap:6px}
+.ln-legend span:first-child{color:var(--tx)}
+.ln-legend__k{flex:none;width:12px;height:12px;outline:1.5px dashed var(--acc);outline-offset:1px}
+.ln[data-view="list"] .ln-legend{display:none}
+.ln.is-focus .ln-legend{display:none}
+.ln-zoom button[aria-pressed="true"]{background:var(--tx);color:var(--bg)}
+.ln-bar button span{font-size:var(--t-mono-sm)}
+.ln-pst__note{text-transform:none;letter-spacing:.02em}
+
+/* === passport · round 2 (FIX-JEU) === */
+.ln-pp__rp{display:flex;align-items:center;gap:12px;width:calc(100% - 2 * var(--gutter));min-height:64px;margin:14px var(--gutter) 0;padding:10px 12px 10px 10px;
+  border:1px solid var(--acc);background:linear-gradient(90deg,rgba(195,255,0,.10),rgba(195,255,0,0) 70%);color:var(--tx);text-align:left}
+.ln-pp__rpic{flex:none;display:grid;place-items:center;width:44px;height:44px;background:var(--acc);color:var(--on-acc)}
+.ln-pp__rpic svg{width:18px;height:18px}
+.ln-pp__rp b{display:block;font:400 22px/1 var(--f-display);text-transform:uppercase}
+.ln-pp__rp i{display:block;margin-top:4px;font:500 var(--t-mono-sm)/1.2 var(--f-mono);font-style:normal;letter-spacing:.06em;color:var(--tx-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln-pp__rp > svg{flex:none;color:var(--acc)}
+.ln-pp__rp:active{background:var(--s1)}
+.ln-pp__mapbtn{min-height:44px}
+.ln-map__lab{font-size:10px}
+.ln-stamp__k{font-size:10px}
+.ln-stamp__d,.ln-stamp__g{font-size:10px}
+.ln-pp__route i{color:var(--tx-2)}
+
+/* === guess · round 2 (FIX-JEU) === */
+.gs-spec__unk{color:var(--tx)!important;letter-spacing:.12em}
+.gs-intro__stats{color:var(--tx-2)}
+.gs-rp__who{font-size:10px}
+.gs-end__nums span{font-size:10px}
+.gs-end__row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gs-end__row .btn{min-height:48px}
+.gs-hint-btn{min-height:44px}
+.scr[data-screen="lineage"] .ln-demo{bottom:calc(56px + 66px)}
+.ln.is-focus .ln-demo{bottom:calc(56px + 10px)}
+/* « ICI » / « TOI » posé dans le bas de la vignette : ne heurte plus l'étiquette HÉRITÉE de l'arête entrante */
+.ln-node__flag{top:auto;bottom:calc(100% - 76px + 4px);left:50%;transform:translateX(-50%);box-shadow:2px 2px 0 #000}

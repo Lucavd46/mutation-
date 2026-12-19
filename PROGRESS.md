@@ -16,3 +16,13 @@ Phase 1 (conception) : 10 livrables sur 10 terminés et relus par le CTO. Phases
 | 11 QA | Tests et sécurité | Non commencé | 0 % | — | — | — | Vague 4 |
 
 Incident : une limite d'usage a coupé 5 agents de la vague 2 vers 09:35 UTC ; ils ont été relancés à 13:15 UTC et ont terminé.
+
+## Mise à jour 19/12/2026 — prototype haute fidélité AFTERHOURS LAB (D-025, D-028)
+
+| Agent | Mission | Statut | Avancement réel | Fichiers | Tests effectués | Problèmes | Prochaine action |
+|---|---|---|---|---|---|---|---|
+| 04 Front-core | Socle (routeur, store, design system, données) | Terminé | 100 % | prototypes/e-lab/index.html, css/base.css, css/tokens.css, js/core.js, js/data.js | 14 routes sans erreur console | — | — |
+| 04 Visuels / Photos | 51 visuels, dont 35 photos réelles CC0 détourées | Terminé | 35/51 en photo | assets/garments, assets/photos, js/photos.js | Planche contact, 0 requête en échec | 16 pièces restent en illustration | Shooting maison de pièces sans logo |
+| 04 Écrans (5 agents) | Onboarding, profil, feed, mutation, Fit Builder, Explore, fiche pièce, arbre, passeport, Devine l'ancêtre, Arena, Battle, Swipe Duel | Terminé | 14/14 écrans | js/screens/*, css/* | Parcours rejoués sous Playwright en 412×915 et 1280×900 | Pincement tactile non testé sur vrai téléphone | Validation de luca |
+| Critique UX indépendante | Audit | Terminé | 6 P0, 16 P1, 10 P2 relevés | docs/UX_CRITIQUE.md | Captures + mesures | — | — |
+| Corrections (4 agents) | P0 et P1 de la critique | Terminé | 6/6 P0 traités (P0-1 en partie : 35/51 photos), P1 traités | voir CHANGELOG | 0 erreur console sur 14 routes | Export vidéo du Replay non fait | — |

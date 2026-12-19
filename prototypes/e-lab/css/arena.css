@@ -404,3 +404,108 @@ button.bt-card:active{transform:scale(.985)}
 /* === battle · résultat : vert = vainqueur seulement ; ton vote (s'il diffère) en blanc === */
 .bt-duel.is-result .bt-card.is-pick:not(.is-win)::after{box-shadow:inset 0 0 0 2px var(--tx)}
 .bt-duel.is-result .bt-card.is-pick:not(.is-win) .bt-stamp--vote{background:var(--tx);color:var(--bg)}
+
+/* === arena · round 2 (FIX-JEU) : une seule note de compétition, lisibilité === */
+.ar-rank__nx{font:400 28px/.95 var(--f-display);text-transform:uppercase;margin:6px 0 4px;color:var(--tx)}
+.ar-ladder li span{font-size:10px;color:var(--tx-2)}
+.ar-ladder li.is-on span{color:var(--on-acc)}
+.ar-rank__bar{margin-top:10px}
+.ar-rank__why{color:var(--tx)}
+.ar-drop__foot{font-size:var(--t-mono-sm)}
+
+/* === partage (poster 9:16 + copier le lien) : utilisé par battle, duel et guess === */
+.ar-share{display:grid;grid-template-columns:172px 1fr;gap:14px;align-items:start}
+.ar-share__side{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ar-share__link{font:500 12px/1.3 var(--f-mono);color:var(--tx);padding:10px;border:1px dashed var(--line-2);overflow-wrap:anywhere}
+.ar-share__link.is-ok{border-color:var(--acc);color:var(--acc)}
+.ar-share .btn.is-ok{background:var(--tx);color:var(--bg)}
+.ar-share .list-btn{min-height:44px}
+.ar-share__ok{margin-left:auto;display:inline-flex;align-items:center;gap:4px;font:500 var(--t-mono-sm)/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.ar-share__note{margin-top:12px;font:500 var(--t-mono-sm)/1.3 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--tx-2)}
+.ar-poster{position:relative;width:172px;aspect-ratio:9/16;overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px var(--line-2),6px 6px 0 #000}
+.ar-poster__art{position:absolute;left:0;right:0;top:14%;bottom:34%}
+.ar-poster__art .fit{position:absolute;inset:0;height:auto}
+.ar-poster__art .pc-ph span{display:none}
+.ar-poster__mosaic{position:absolute;inset:0 8px;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:3px}
+.ar-poster__mosaic span{position:relative;overflow:hidden;background:var(--s1)}
+.ar-poster__mosaic .fit{position:absolute;inset:0;height:auto;aspect-ratio:auto}
+.ar-poster__top{position:absolute;left:10px;right:10px;top:10px;z-index:4;display:flex;flex-direction:column;gap:3px}
+.ar-poster__wm{font:400 19px/1 var(--f-display);letter-spacing:.04em}
+.ar-poster__k{font:600 9px/1.2 var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--acc)}
+.ar-poster__bot{position:absolute;left:10px;right:10px;bottom:10px;z-index:4;display:flex;flex-direction:column;gap:4px;
+  padding-top:24px;background:linear-gradient(to top,var(--bg) 62%,rgba(8,8,8,0))}
+.ar-poster__big{font:400 54px/.85 var(--f-display);color:var(--acc);font-variant-numeric:tabular-nums}
+.ar-poster__big small{font-size:26px;margin-left:2px}
+.ar-poster__t{font:700 12px/1.15 var(--f-ui);color:var(--tx)}
+.ar-poster__s{font:400 10px/1.25 var(--f-ui);color:var(--tx-2)}
+.ar-poster__me{margin-top:2px;font:500 8.5px/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--tx-2)}
+@media (max-width:360px){.ar-share{grid-template-columns:1fr}.ar-poster{margin:0 auto}}
+
+/* === battle · round 2 (FIX-JEU) === */
+/* le titre de la barre haute (Anton) coupait les accents (« RÉSULTAT ») : interligne local plus haut */
+.scr[data-screen="battle"] .topbar__title{line-height:1.3;padding-top:3px}
+/* vote : en-tête compact, consigne au-dessus, A et B côte à côte → tout tient sans défiler */
+.bt-head--row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.bt-pad--vote .bt-head__t{font-size:40px;margin-top:0}
+.bt-xp{flex:none;padding:5px 8px;background:var(--acc);color:var(--on-acc);font:700 var(--t-mono)/1 var(--f-mono);letter-spacing:.06em;animation:btStamp var(--d-3) var(--ease) both}
+.bt-ask{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:600 16px/1.2 var(--f-ui);color:var(--tx)}
+.bt-ask svg{color:var(--acc);transform:rotate(90deg)}
+.bt-duel--2{grid-template-columns:1fr 1fr;gap:8px;margin:0}
+.bt-duel--2 .bt-card,.bt-duel--2:not(.is-result) .bt-card{height:auto;aspect-ratio:4/5}
+.bt-duel--2 .bt-card .fit--flatlay.fit--full .fit__stage{inset:7% 6% 5% 6%;width:auto;transform:none;aspect-ratio:auto}
+.bt-duel--2 .bt-card__l{left:8px;top:6px;font-size:44px}
+.bt-duel--2 .bt-card .pc .inh-tag{display:none}
+.bt-duel--2 .bt-vs{top:calc(50% - 22px);width:38px;height:38px;font-size:16px}
+.bt-duel--2 .bt-stamp{right:6px;top:6px;padding:4px 6px}
+.bt-duel--2 .bt-id{position:relative;left:auto;bottom:auto;margin-top:6px;max-width:none;width:100%;background:var(--s1)}
+.bt-duel--2 .bt-id--mask{justify-content:space-between;padding:4px 4px 4px 8px;min-height:36px}
+.bt-duel--2 .bt-id__bar{padding:0 5px}
+.bt-duel--2 .bt-id .avatar{flex:none}
+.bt-duel--2 .bt-id__who b{font-size:13px}
+button.bt-card.is-voteable::before{content:"";position:absolute;inset:0;z-index:6;pointer-events:none;box-shadow:inset 0 0 0 1px var(--line-2)}
+button.bt-card.is-voteable:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bt-pad--vote .bt-under{margin-top:12px}
+.bt-pad--vote .bt-under .btn{min-height:44px;flex:none}
+.bt-pad--vote .bt-wait{margin-top:16px}
+.bt-wait > .row{align-items:baseline}
+.bt-crit{margin-top:12px}
+.bt-tags .chip{min-height:44px}
+
+/* résultat : le vainqueur en héros (vert), score et partage au-dessus de la ligne de flottaison */
+.bt-win{position:relative;overflow:hidden;padding:18px 16px 16px;margin-bottom:12px;border:1px solid var(--acc);background:radial-gradient(120% 80% at 50% 0%,rgba(195,255,0,.10),rgba(195,255,0,0) 60%),var(--bg)}
+.bt-win__k{display:flex;align-items:center;gap:6px}
+.bt-win__t{margin-top:10px;font:400 56px/.9 var(--f-display);text-transform:uppercase;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:4px}
+.bt-win__s{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font:500 15px/1.25 var(--f-ui);color:var(--tx)}
+.bt-win__sw{position:relative;margin-left:auto;flex:none}
+.bt-win__stamp{position:relative;display:inline-block;z-index:3;padding:6px 9px;border:2px solid var(--acc);color:var(--acc);font:400 18px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;transform:rotate(-4deg)}
+.bt-win .bt-score{margin-top:14px;padding:0;border:0;gap:8px}
+.bt-win .bt-score__n b{font-size:46px;display:inline-flex;align-items:baseline;gap:6px}
+.bt-win .bt-score__n b small{font:400 18px/1 var(--f-display);color:var(--tx-2)}
+.bt-win .bt-score__n b.is-w small{color:var(--acc)}
+.bt-win .bt-bar{height:8px}
+.bt-score__p{color:var(--tx)}
+.bt-win__share{margin-top:14px}
+.bt-burst{position:absolute;left:50%;top:50%;width:0;height:0;z-index:2;pointer-events:none}
+.bt-burst i{position:absolute;left:0;top:0;width:2px;height:14px;background:var(--acc);opacity:0;transform-origin:50% 0;transform:rotate(calc(var(--k) * 45deg)) translateY(10px)}
+.bt-burst i:nth-child(1){--k:0}.bt-burst i:nth-child(2){--k:1}.bt-burst i:nth-child(3){--k:2}.bt-burst i:nth-child(4){--k:3}
+.bt-burst i:nth-child(5){--k:4}.bt-burst i:nth-child(6){--k:5}.bt-burst i:nth-child(7){--k:6}.bt-burst i:nth-child(8){--k:7}
+.bt-res.is-reveal .bt-win{animation:btWinIn 360ms var(--ease) both}
+@keyframes btWinIn{from{box-shadow:0 0 0 0 rgba(195,255,0,.7);transform:translateY(10px);opacity:0}60%{box-shadow:0 0 0 10px rgba(195,255,0,0)}to{box-shadow:0 0 0 0 rgba(195,255,0,0);transform:none;opacity:1}}
+.bt-res.is-reveal .bt-win__t{animation:btSlam 520ms var(--ease) 180ms both}
+.bt-res.is-reveal .bt-win__stamp{animation:btStampWin 220ms var(--ease) 640ms both}
+@keyframes btStampWin{from{transform:scale(2.2) rotate(-14deg);opacity:0}to{transform:rotate(-4deg);opacity:1}}
+.bt-res.is-reveal .bt-burst i{animation:btRay 520ms var(--ease) 760ms both}
+@keyframes btRay{0%{opacity:0;transform:rotate(calc(var(--k) * 45deg)) translateY(8px) scaleY(.2)}40%{opacity:1}100%{opacity:0;transform:rotate(calc(var(--k) * 45deg)) translateY(46px) scaleY(1)}}
+.bt-res.is-reveal .bt-win .bt-bar i{animation:btGrow 900ms var(--ease) 300ms both}
+.bt-res.is-reveal .bt-win__share{animation:scrUp var(--d-3) var(--ease) 900ms both}
+.bt-res.is-revealing .bt-win{visibility:hidden}
+.bt-duel--2.is-result .bt-stamp--win{font-size:10px;padding:4px 6px}
+.bt-rating,.bt-recv{margin-top:12px}
+.bt-res .bt-actions{margin-top:16px}
+@media (prefers-reduced-motion:reduce){.bt-burst{display:none}}
+
+/* === duel · round 2 (FIX-JEU) : grille 5 × 2 fixe, partage === */
+.du-cells{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,auto)}
+.du-cells b{font-size:11px;padding:3px 5px}
+.du-end__row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.du-end__row .btn{min-height:48px}

@@ -12,7 +12,6 @@
 
   /* ------------------------------------------------------------------ état du module (survit aux re-rendus) */
   var S = { tab: 'foryou', idx: { foryou: 0, following: 0, drop: 0 } };
-  var DROP_END = Date.now() + M.data.drop.endsInSec * 1000;          // compte à rebours réel
   var CRIT = ['Silhouette', 'Palette', 'Proportions', 'Audace', 'Cohérence', 'Textures', 'Superposition', 'Chaussures', 'Portable', 'Trop chargé', 'Couleurs ternes', 'Fit à revoir'];
   var TABS = [{ id: 'foryou', label: 'Pour toi' }, { id: 'following', label: 'Suivis' }, { id: 'drop', label: 'Drop' }];
   var FAM_SHORT = { haut: 'HAUT', couche: 'COUCHE', bas: 'BAS', chaussures: 'CHAUSS.', secondaire: 'SEC.' };
@@ -20,7 +19,12 @@
   var D = M.data;
   var h = M.h;
   function P(o) { return h(JSON.stringify(o)); }
-  function dropLeft() { return Math.max(0, Math.round((DROP_END - Date.now()) / 1000)); }
+  /* horloge unique du Daily Drop (core) ; repli sur la donnée de démo si le core est plus ancien */
+  var DROP_FALLBACK = Date.now() + D.drop.endsInSec * 1000;
+  function dropLeft() { return M.dropRemaining ? M.dropRemaining() : Math.max(0, Math.round((DROP_FALLBACK - Date.now()) / 1000)); }
+  function dropDate() { return M.dropDate ? M.dropDate() : D.drop.date; }
+  function isMe(a) { return M.isMe ? M.isMe(a) : a === 'toi'; }
+  function userOf(a) { return M.userOf ? M.userOf(a) : (D.user(a) || { handle: a }); }
 
   /* ------------------------------------------------------------------ données dérivées */
   function mine() { return (M.state.published || []).slice().reverse(); }
@@ -74,20 +78,23 @@
   }
 
   function specimen(o) {
-    var b = branch(o), u = D.user(o.author);
-    var g = o.mode === 'drop' && !o.parent ? '<span class="fd-g fd-g--drop">DROP</span>'
-      : '<span class="fd-g">G' + o.gen + (o.gen === 0 ? '<b>RACINE</b>' : '') + '</span>';
-    var meta = [b ? 'BRANCHE ' + b.i + '/' + b.n : (o.mode === 'original' ? 'CRÉATION ORIGINALE' : o.mode === 'drop' ? 'DAILY DROP' : 'RACINE'),
-      (o.city || (u && u.city) || '').toUpperCase(), M.fmt.date(o.date, 'short')].filter(Boolean).join(' · ');
+    var root = o.mode === 'drop' && !o.parent;
+    var g = root ? '<span class="fd-g fd-g--drop">DROP</span>' : '<span class="fd-g">G' + o.gen + '</span>';
     return '<button class="fd-spec" type="button" data-go="lineage" data-params="' + P({ id: o.id }) + '" aria-label="Voir la lignée ' + h(o.code) + ', génération ' + o.gen + '">' +
       g +
-      '<span class="label label--tx fd-spec__code">SPÉCIMEN ' + h(codeOf(o)) + '</span>' +
-      '<span class="label fd-spec__meta">' + h(meta) + '</span>' +
-      (o.mode === 'drop' && !o.parent ? '' : frise(o)) +
-      '</button>';
+      '<span class="fd-spec__r"><span class="label label--tx fd-spec__code">' + h(codeOf(o)) + '</span>' +
+      (root ? '<span class="label fd-spec__sub">DAILY DROP</span>' : o.gen === 0 ? '<span class="label fd-spec__sub">RACINE · NOUVELLE LIGNÉE</span>' : frise(o)) +
+      '</span></button>';
+  }
+  /** Ligne de méta (branche · ville · date) : vit dans la feuille des pièces, plus sur la photo. */
+  function metaOf(o) {
+    var b = branch(o), u = userOf(o.author);
+    return [b ? 'BRANCHE ' + b.i + '/' + b.n : (o.mode === 'original' ? 'CRÉATION ORIGINALE' : o.mode === 'drop' ? 'DAILY DROP' : 'RACINE'),
+      (o.city || (u && u.city) || '').toUpperCase(), M.fmt.date(o.date, 'short')].filter(Boolean).join(' · ');
   }
 
-  function nomen(o) {
+  /** Nomenclature complète (feuille des pièces) : la pièce héritée d'abord, puis principales, puis secondaires. */
+  function nomenRows(o) {
     var ids = D.ids(o), inh = o.inherited, info = inh ? D.inheritance(o) : null;
     var main = ids.filter(D.isMain), sec = ids.filter(function (id) { return !D.isMain(id); });
     if (inh) main = [inh].concat(main.filter(function (id) { return id !== inh; }));
@@ -99,16 +106,35 @@
       if (!isInh) n++;
       rows.push('<li class="fd-n' + (isInh ? ' is-inh' : '') + (isImp ? ' is-imp' : '') + '"><button type="button" data-go="piece" data-params="' + P({ id: id }) + '">' +
         '<span class="fd-n__k">' + (isInh ? M.fmt.circled(1) : String(n + (inh ? 1 : 0)).padStart(2, '0')) + '</span>' +
-        '<span class="fd-n__p">' + h(p.name) + '</span>' +
+        '<span class="fd-n__p">' + h(p.name) + '<small>' + h(M.fmt.price(p.price)) + '</small></span>' +
         '<span class="fd-n__o">' + (isInh ? 'HÉRITÉE · G' + (info ? info.originGen : o.gen - 1) + (info && info.survived > 1 ? ' ×' + info.survived : '') : isImp ? 'IMPOSÉE' : FAM_SHORT[p.family]) + '</span></button></li>');
     });
     sec.forEach(function (id) {
       var p = D.piece(id); if (!p) return;
-      rows.push('<li class="fd-n is-sec"><button type="button" data-go="piece" data-params="' + P({ id: id }) + '"><span class="fd-n__k">—</span><span class="fd-n__p">' + h(p.name) + '</span><span class="fd-n__o">SEC.</span></button></li>');
+      rows.push('<li class="fd-n is-sec"><button type="button" data-go="piece" data-params="' + P({ id: id }) + '"><span class="fd-n__k">—</span><span class="fd-n__p">' + h(p.name) + '<small>' + h(M.fmt.price(p.price)) + '</small></span><span class="fd-n__o">ACCESSOIRE</span></button></li>');
     });
-    var max = 4, more = rows.length - max;
-    if (more > 0) rows = rows.slice(0, max - 1).concat(['<li class="fd-n is-more"><span class="fd-n__k">+' + (more + 1) + '</span><span class="fd-n__p">pièces · voir l\u2019ADN</span></li>']);
-    return '<ol class="fd-nomen" aria-label="Nomenclature des pièces">' + rows.join('') + '</ol>';
+    return '<ol class="fd-nomen" aria-label="Pièces de la tenue">' + rows.join('') + '</ol>';
+  }
+
+  /** Une seule ligne d'ADN sur la photo : la pièce héritée (ou imposée), puis « +N pièces » qui ouvre la feuille. */
+  function dnaLine(o) {
+    var ids = D.ids(o), inh = o.inherited, info = inh ? D.inheritance(o) : null;
+    var imposed = o.code === D.drop.id ? D.drop.piece : null;
+    var lead = inh || imposed, p = lead ? D.piece(lead) : null;
+    var rest = ids.length - (p ? 1 : 0);
+    var main;
+    if (p && inh) {
+      main = '<button class="fd-dna__inh" type="button" data-go="piece" data-params="' + P({ id: inh }) + '" aria-label="' + h('Pièce héritée : ' + p.name + ', depuis la génération ' + (info ? info.originGen : o.gen - 1) + (info && info.survived > 1 ? ', ' + info.survived + ' générations' : '')) + '">' +
+        '<span class="fd-dna__k" aria-hidden="true">' + M.fmt.circled(1) + '</span><span class="fd-dna__p">' + h(p.name) + '</span>' +
+        '<span class="fd-dna__o">HÉRITÉE · G' + (info ? info.originGen : o.gen - 1) + (info && info.survived > 1 ? ' ×' + info.survived : '') + '</span></button>';
+    } else if (p) {
+      main = '<button class="fd-dna__inh is-imp" type="button" data-go="piece" data-params="' + P({ id: imposed }) + '" aria-label="' + h('Pièce imposée par le Daily Drop : ' + p.name) + '">' +
+        '<span class="fd-dna__k" aria-hidden="true">!</span><span class="fd-dna__p">' + h(p.name) + '</span><span class="fd-dna__o">IMPOSÉE</span></button>';
+    } else {
+      main = '<span class="fd-dna__root label label--tx">' + (o.gen === 0 ? 'G0 · TENUE D\u2019ORIGINE' : 'CRÉATION ORIGINALE') + '</span>';
+    }
+    return '<div class="fd-dna">' + main +
+      '<button class="fd-dna__more" type="button" data-act="pieces" aria-label="Voir les ' + ids.length + ' pièces de la tenue">' + (p ? '+' + rest : ids.length) + '<span>' + ((p ? rest : ids.length) > 1 ? 'pièces' : 'pièce') + '</span></button></div>';
   }
 
   /** Synthèse critique (D-006) : 3 tags dominants, % déterministes + le choix de l'utilisateur. */
@@ -128,6 +154,9 @@
       '</button>';
   }
 
+  /* glyphe « M à jambe transmise » de l'onboarding : la jambe droite, détachée, est celle qui traverse */
+  var MGLYPH = '<svg class="fd-mut__g" viewBox="0 0 112 112" aria-hidden="true"><path d="M8 104V8h24l24 50 24-50h4v40L64 90H48L28 48v56z" fill="currentColor"/><rect class="fd-mut__leg" x="88" y="8" width="16" height="96" fill="currentColor"/></svg>';
+
   function rb(act, icon, label, n, pressed) {
     var tog = pressed != null;
     return '<button class="fd-rb" type="button" data-act="' + act + '"' + (tog ? ' aria-pressed="' + pressed + '"' : '') + ' aria-label="' + h(label) + '">' +
@@ -136,37 +165,36 @@
   }
 
   function rail(o) {
-    var L = M.has('likes', o.id), Sv = M.has('saves', o.id), mm = myMutationOf(o.id), isMine = o.author === 'toi';
+    var L = M.has('likes', o.id), Sv = M.has('saves', o.id), mm = myMutationOf(o.id), isMine = isMe(o.author);
     var nl = o.likes + (L ? 1 : 0), ns = o.saves + (Sv ? 1 : 0), nm = mutCount(o);
     return '<div class="fd-rail">' +
       rb('like', 'heart', 'J\u2019aime, ' + M.fmt.int(nl), M.fmt(nl), L) +
       rb('save', 'save', 'Enregistrer, ' + M.fmt.int(ns), M.fmt(ns), Sv) +
-      rb('share', 'share', 'Partager le poster de lignée', 'PARTAGE') +
+      rb('share', 'share', 'Partager le poster de lignée', 'PARTAGER') +
       '<button class="fd-rb" type="button" data-go="lineage" data-params="' + P({ id: o.id }) + '" aria-label="ADN : voir l\u2019arbre de la lignée ' + h(o.code) + '"><span class="fd-rb__ic">' + M.icon('dna', { size: 28 }) + '</span><span class="fd-rb__n">ADN</span></button>' +
       '<button class="fd-mut' + (mm ? ' is-done' : '') + (isMine ? ' is-mine' : '') + '" type="button" data-act="mutate" aria-label="' +
         (mm ? 'Déjà muté : voir ta G' + mm.gen : 'Muter cette tenue, ' + M.fmt.int(nm) + ' mutations') + '">' +
-        '<span class="fd-mut__sq" aria-hidden="true">' + (mm ? M.icon('check', { size: 30, stroke: 2.6 }) : '<i class="fd-mut__leg"></i>') + '</span>' +
-        '<span class="fd-mut__lb">' + (mm ? 'MUTÉ' : 'MUTATE') + '</span>' +
+        '<span class="fd-mut__sq" aria-hidden="true">' + (mm ? M.icon('check', { size: 26, stroke: 2.6 }) : MGLYPH) +
+          '<span class="fd-mut__lb">' + (mm ? 'MUTÉ' : 'MUTATE') + '</span></span>' +
         '<span class="fd-mut__n" data-fd-mn>' + M.fmt(nm) + '</span></button>' +
       '</div>';
   }
 
   function who(o) {
-    var u = D.user(o.author) || { handle: o.author };
-    var isMe = o.author === 'toi', F = M.has('follows', o.author);
+    var mine = isMe(o.author), u = userOf(o.author), F = M.has('follows', o.author);
     var style = (D.universe(o.style) || {}).label || o.style || '';
     return '<div class="fd-who">' + M.avatar(u, 'sm') +
-      '<button class="fd-who__h" type="button" ' + (isMe ? 'data-go="profile"' : 'data-go="user" data-params="' + P({ handle: u.handle }) + '"') + '>' +
+      '<button class="fd-who__h" type="button" ' + (mine ? 'data-go="profile"' : 'data-go="user" data-params="' + P({ handle: u.handle }) + '"') + '>' +
         '<span class="fd-who__n">@' + h(u.handle) + (u.official ? ' <span class="badge-off" aria-label="officiel">✓</span>' : '') + '</span>' +
-        '<span class="label label--sm fd-who__s">' + h(style) + (isMe ? ' · TOI' : '') + '</span></button>' +
-      (isMe ? '' : '<button class="fd-follow" type="button" data-act="follow" data-handle="' + h(u.handle) + '" aria-pressed="' + F + '">' + (F ? 'SUIVI' : 'SUIVRE') + '</button>') +
+        '<span class="label label--sm fd-who__s">' + h(style) + '</span></button>' +
+      (mine ? '' : '<button class="fd-follow" type="button" data-act="follow" data-handle="' + h(u.handle) + '" aria-pressed="' + F + '"><span>' + (F ? 'SUIVI' : 'SUIVRE') + '</span></button>') +
       '</div>';
   }
 
   function postHTML(id, i, n) {
     var o = D.outfit(id); if (!o) return '';
-    var isMine = o.author === 'toi';
-    var u = D.user(o.author) || { handle: o.author };
+    var isMine = isMe(o.author);
+    var u = userOf(o.author);
     return '<article class="fd-post' + (isMine ? ' is-mine' : '') + '" data-id="' + h(o.id) + '" aria-roledescription="publication" aria-label="' +
         h('Tenue de @' + u.handle + ', ' + (o.mode === 'drop' && !o.parent ? 'Daily Drop' : 'génération ' + o.gen) + ', lignée ' + o.code + ', ' + (i + 1) + ' sur ' + n) + '">' +
       M.renderOutfit(o, { mode: 'flatlay', cls: 'fd-fit' }) +
@@ -175,10 +203,11 @@
       (isMine ? '<span class="fd-mine label--solid">' + M.icon('bolt', { size: 12, fill: true }) + 'TA ' + (o.parent ? 'MUTATION' : 'TENUE') + '</span>' : '') +
       '<div class="fd-info">' + who(o) +
         (o.caption ? '<p class="fd-cap">' + h(o.caption) + '</p>' : '') +
-        nomen(o) + critRow(o) +
+        dnaLine(o) +
       '</div>' +
       rail(o) +
-      '<span class="fd-burst" aria-hidden="true">' + M.icon('heart', { size: 120, fill: true }) + '</span>' +
+      '<span class="fd-burst" aria-hidden="true">' + M.icon('heart', { size: 120, fill: true }) +
+        '<i class="fd-burst__rays"><b></b><b></b><b></b><b></b><b></b><b></b></i><em class="fd-burst__plus">+1</em></span>' +
       '</article>';
   }
 
@@ -186,13 +215,13 @@
     var d = D.drop, p = D.piece(d.piece), mineD = myDrop();
     var thumbs = d.outfits.map(function (oid, k) {
       var o = D.outfit(oid); if (!o) return '';
-      return '<button class="fd-dthumb" type="button" data-act="drop-see" data-k="' + (k + 1 + (mineD ? 1 : 0)) + '" aria-label="Voir la participation de @' + h(o.author) + '">' +
-        M.renderOutfit(o, { mode: 'thumb', highlightInherited: false }) + '<span class="label label--sm">@' + h(o.author) + '</span></button>';
+      return '<button class="fd-dthumb" type="button" data-act="drop-see" data-k="' + (k + 1 + (mineD ? 1 : 0)) + '" aria-label="Voir la participation de @' + h(userOf(o.author).handle) + '">' +
+        M.renderOutfit(o, { mode: 'thumb', highlightInherited: false }) + '<span class="label label--sm">@' + h(userOf(o.author).handle) + '</span></button>';
     }).join('');
     return '<article class="fd-post fd-drop" data-id="DROP" aria-roledescription="publication" aria-label="Daily Drop du jour, ' + (i + 1) + ' sur ' + n + '">' +
       '<div class="fd-drop__floor fit" aria-hidden="true"><div class="fit__hot"></div><div class="fit__vig"></div><div class="fit__grain"></div></div>' +
       '<div class="fd-drop__in">' +
-        '<p class="label label--acc fd-drop__k"><span class="fd-live" aria-hidden="true"></span>DAILY DROP · ' + h(M.fmt.date(d.date, 'short')) + ' · ' + h(d.id) + '</p>' +
+        '<p class="label label--acc fd-drop__k"><span class="fd-live" aria-hidden="true"></span>DAILY DROP · ' + h(M.fmt.date(dropDate(), 'short')) + ' · ' + h(d.id) + '</p>' +
         '<h2 class="fd-drop__t">' + h(d.title) + '</h2>' +
         '<div class="fd-drop__pc">' + M.regs('photo') +
           '<span class="fd-drop__frame" aria-hidden="true"></span><figure class="pc fd-drop__fig">' + M.pieceImg(d.piece, { eager: true }) + '</figure>' +
@@ -260,7 +289,7 @@
       '<button class="ibtn" type="button" data-go="explore" aria-label="Rechercher une pièce ou une lignée">' + M.icon('search') + '</button>' +
       '</header>' +
       '<button class="fd-ban" type="button" data-act="tab" data-tab="drop" aria-label="Daily Drop : ' + h(p ? p.name : '') + ', fermeture dans ' + M.fmt.clock(dropLeft()) + '">' +
-        '<span class="fd-live" aria-hidden="true"></span><span>DAILY DROP</span><i aria-hidden="true">·</i><span class="fd-ban__p">BOMBERS ORANGE</span><i aria-hidden="true">·</i><b data-fd-clock>' + M.fmt.clock(dropLeft()) + '</b>' +
+        '<span class="fd-live" aria-hidden="true"></span><span>DROP</span><i aria-hidden="true">·</i><span class="fd-ban__p">' + h((p ? p.name : '').toUpperCase()) + '</span><i aria-hidden="true">·</i><b data-fd-clock>' + M.fmt.clock(dropLeft()) + '</b>' +
         '<span class="fd-ban__go" aria-hidden="true">' + M.icon('arrowR', { size: 14 }) + '</span></button>';
   }
 
@@ -269,7 +298,7 @@
     var inf = o.inherited ? D.inheritance(o) : null, p = inf ? D.piece(inf.piece) : null;
     var title = p ? p.name + ' a survécu ' + inf.survived + ' génération' + (inf.survived > 1 ? 's' : '')
       : (o.mode === 'drop' ? 'Daily Drop · ' + D.drop.title : 'Nouvelle racine · G0');
-    var u = D.user(o.author) || { handle: o.author };
+    var u = userOf(o.author);
     return '<div class="fd-poster" aria-label="Aperçu du poster 9:16">' +
       M.renderOutfit(o, { mode: 'flatlay', full: true, cls: 'fd-poster__fit' }) +
       '<div class="fd-poster__top"><span class="fd-poster__wm">MUTATION</span><span class="label label--sm">' + h(codeOf(o)) + '</span></div>' +
@@ -317,7 +346,7 @@
     var syn = critSynth(o);
     var body = '<p class="label fd-critsh__k">SYNTHÈSE · ' + M.fmt.int(Math.round(o.likes / 7) + 3) + ' CRITIQUES</p>' +
       '<ul class="fd-synth mt-2">' + syn.tags.map(function (t, i) { return '<li>' + h(t) + '<i aria-hidden="true"><b style="--v:' + syn.pct[i] + '%"></b></i><span>' + syn.pct[i] + ' %</span></li>'; }).join('') + '</ul>' +
-      '<p class="t-sm t-2 fd-critsh__p">Pas de commentaire libre : choisis jusqu\u2019à 3 mots. @' + h(o.author) + ' voit la synthèse, jamais ton nom.</p>' +
+      '<p class="t-sm t-2 fd-critsh__p">Pas de commentaire libre : choisis jusqu\u2019à 3 mots. @' + h(userOf(o.author).handle) + ' voit la synthèse, jamais ton nom.</p>' +
       '<div class="fd-critsh__grid" role="group" aria-label="Tags de critique">' + CRIT.map(function (t) {
         return '<button class="chip" type="button" data-fd-tag="' + h(t) + '" aria-pressed="' + (sel.indexOf(t) >= 0) + '">' + h(t) + '</button>';
       }).join('') + '</div>' +
@@ -355,16 +384,37 @@
     });
   }
 
+  /** Feuille « pièces de la tenue » : nomenclature complète, méta (branche, ville, date) et critique en 3 mots. */
+  function openPieces(o) {
+    var u = userOf(o.author);
+    var body = '<p class="label fd-pcs__meta">' + h(codeOf(o)) + ' · ' + h(metaOf(o)) + '</p>' +
+      nomenRows(o) +
+      (isMe(o.author) ? '' : '<div class="fd-pcs__crit">' + critRow(o) + '</div>') +
+      '<p class="demo-mark fd-pcs__demo">' + h(D.label) + ' · aucune marque réelle</p>';
+    M.sheet({
+      title: D.ids(o).length + ' pièces', label: 'Pièces de la tenue de @' + u.handle, body: body,
+      onOpen: function (sh) {
+        sh.addEventListener('click', function (e) {
+          if (e.target.closest('[data-go]')) { M.sheet.close(); return; }
+          if (e.target.closest('[data-act="crit"]')) { e.stopPropagation(); openCrit(o); }
+        });
+      }
+    });
+  }
+
   function openDone(o, mm) {
     var body = '<div class="fd-done">' +
       '<div class="fd-done__fit">' + M.renderOutfit(mm, { mode: 'card' }) + '</div>' +
       '<div><p class="label label--acc">TA G' + mm.gen + ' · ' + h(mm.code) + '</p>' +
       '<p class="t-ed fd-done__ed">Tu as déjà muté cette tenue.</p>' +
-      '<p class="t-sm t-2">Une seule mutation par personne et par tenue parente (D-002).</p></div></div>';
+      '<p class="t-sm t-2">Une seule mutation par tenue. Tu peux la refaire.</p></div></div>';
     var foot = '<button class="btn btn--secondary" type="button" data-sheet-close data-go="lineage" data-params="' + P({ id: mm.id }) + '">' + M.icon('tree') + 'Arbre</button>' +
       '<button class="btn btn--primary" style="flex:1" type="button" data-sheet-close data-go="mutate" data-params="' + P({ id: o.id }) + '">Voir / refaire</button>';
     M.sheet({ title: 'Déjà muté', body: body, foot: foot });
   }
+
+  /** Partage du poster 9:16 réutilisable par les autres écrans (naissance d'une mutation, etc.). */
+  M.sharePoster = function (o) { if (o) openShare(o); };
 
   /* ------------------------------------------------------------------ écran */
   var ctx = null;   // { el, scroller, list, timers, offs }
@@ -455,10 +505,11 @@
         M.toast(on ? 'Enregistrée dans ton labo' : 'Retirée des enregistrements', on ? { icon: '✓', action: { label: 'Voir', run: function () { M.go('profile'); } } } : {});
         break;
       case 'share': if (o) { M.haptic(8); openShare(o); } break;
-      case 'crit': if (o) openCrit(o, function () { var c = M.$('.fd-crit', art); if (c) c.outerHTML = critRow(o); }); break;
+      case 'crit': if (o) openCrit(o); break;
+      case 'pieces': if (o) { M.haptic(8); openPieces(o); } break;
       case 'follow':
         var hd = t.getAttribute('data-handle'), f = M.toggle('follows', hd); M.haptic(10);
-        M.$$('.fd-follow[data-handle="' + hd + '"]', ctx.el).forEach(function (b) { b.setAttribute('aria-pressed', f); b.textContent = f ? 'SUIVI' : 'SUIVRE'; });
+        M.$$('.fd-follow[data-handle="' + hd + '"]', ctx.el).forEach(function (b) { b.setAttribute('aria-pressed', f); b.innerHTML = '<span>' + (f ? 'SUIVI' : 'SUIVRE') + '</span>'; });
         M.toast(f ? 'Tu suis @' + hd : 'Tu ne suis plus @' + hd);
         if (S.tab === 'following' && f) setTimeout(function () { if (ctx && S.tab === 'following') { S.idx.following = 0; fillList(); } }, 400);
         break;
@@ -477,17 +528,54 @@
     }
   }
 
-  /* double-tap = like (souris et tactile), sans gêner le scroll */
-  var lastTap = { t: 0, x: 0, y: 0 };
+  /* tap simple sur une pièce = étiquette « nom · prix → » vers sa fiche ; double-tap = like.
+     Le tap simple attend 260 ms pour laisser passer un éventuel second tap. */
+  var lastTap = { t: 0, x: 0, y: 0 }, tagTimer = null;
+  function pieceAt(art, x, y) {
+    // la photo est sous le voile et le bloc info : on cherche la pièce par géométrie (la plus haute dans la pile)
+    var best = null, bz = -1;
+    M.$$('.fit__stage [data-piece]', art).forEach(function (f) {
+      if (!f.classList.contains('pc') && f.closest('.pc')) return;
+      var r = f.getBoundingClientRect(), pad = r.width * 0.12;
+      if (x >= r.left + pad && x <= r.right - pad && y >= r.top + pad && y <= r.bottom - pad) {
+        var z = +(getComputedStyle(f).zIndex) || 0; if (z >= bz) { bz = z; best = f; }
+      }
+    });
+    return best;
+  }
+  function hideTag() { if (!ctx) return; M.$$('.fd-ptag', ctx.el).forEach(function (t) { t.remove(); }); M.$$('.pc.is-picked', ctx.el).forEach(function (f) { f.classList.remove('is-picked'); }); }
+  function showTag(art, fig, x, y) {
+    hideTag();
+    var id = fig.getAttribute('data-piece'), p = D.piece(id); if (!p) return;
+    var r = art.getBoundingClientRect(), k = M.scale || 1;
+    var lx = (x - r.left) / k, ly = (y - r.top) / k, W = r.width / k;
+    var inh = art.querySelector('.pc.is-inh') === fig;
+    var tag = M.el('<button class="fd-ptag' + (inh ? ' is-inh' : '') + '" type="button" data-go="piece" data-params="' + P({ id: id }) + '">' +
+      (inh ? '<b aria-hidden="true">' + M.fmt.circled(1) + '</b>' : '') + '<span>' + h(p.name) + '</span><i>' + h(M.fmt.price(p.price)) + '</i>' + M.icon('arrowR', { size: 16 }) + '</button>');
+    art.appendChild(tag);
+    var tw = tag.offsetWidth;
+    tag.style.left = M.clamp(lx - tw / 2, 12, W - tw - 84) + 'px';
+    tag.style.top = M.clamp(ly - 64, 150, r.height / k - 220) + 'px';
+    fig.classList.add('is-picked');
+    M.haptic(8);
+    clearTimeout(ctx.tagHide); ctx.tagHide = setTimeout(hideTag, 3600);
+  }
   function onPointerUp(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (e.target.closest('button, a, [data-go], [data-act]')) return;
     var art = e.target.closest('.fd-post'); if (!art || !ctx.scroller.contains(art)) return;
     var o = D.outfit(art.getAttribute('data-id')); if (!o) return;
-    var now = Date.now();
-    if (now - lastTap.t < 320 && Math.abs(e.clientX - lastTap.x) < 30 && Math.abs(e.clientY - lastTap.y) < 30) {
-      lastTap.t = 0; like(art, o, true, { x: e.clientX, y: e.clientY });
-    } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+    var now = Date.now(), x = e.clientX, y = e.clientY;
+    if (now - lastTap.t < 320 && Math.abs(x - lastTap.x) < 30 && Math.abs(y - lastTap.y) < 30) {
+      clearTimeout(tagTimer); hideTag();
+      lastTap.t = 0; like(art, o, true, { x: x, y: y });
+      return;
+    }
+    lastTap = { t: now, x: x, y: y };
+    clearTimeout(tagTimer);
+    var fig = pieceAt(art, x, y);
+    if (!fig) { hideTag(); return; }
+    tagTimer = setTimeout(function () { if (ctx) showTag(art, fig, x, y); }, 260);
   }
 
   /* molette : 1 cran = 1 post */
@@ -524,7 +612,7 @@
     if (!ctx) return;
     var hgt = ctx.scroller.clientHeight || 1;
     var i = Math.round(ctx.scroller.scrollTop / hgt);
-    if (i !== curIdx()) { S.idx[S.tab] = i; updCount(); M.haptic(4); }
+    if (i !== curIdx()) { S.idx[S.tab] = i; updCount(); M.haptic(4); hideTag(); }
     clearTimeout(scrollT);
     scrollT = setTimeout(function () { if (ctx && Math.abs(ctx.scroller.scrollTop - curIdx() * hgt) < 4) softFlash(); }, 120);
   }
@@ -577,7 +665,7 @@
     },
     unmount: function (el) {
       if (!ctx) return;
-      clearInterval(ctx.timer); clearTimeout(scrollT);
+      clearInterval(ctx.timer); clearTimeout(scrollT); clearTimeout(tagTimer); clearTimeout(ctx.tagHide);
       document.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', ctx.onResize);
       ctx.offs.forEach(function (f) { f(); });

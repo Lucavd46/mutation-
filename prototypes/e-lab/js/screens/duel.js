@@ -64,9 +64,7 @@
 
   function end() {
     var ag = S.picks.filter(function (p) { return p.agree; }).length, pct = Math.round(ag / N * 100);
-    var prof = pct >= 70 ? ['Dans le flow', 'Tu lis la communauté comme personne. Tes choix ressemblent au feed de demain.'] :
-      pct >= 40 ? ['Équilibré', 'Tu suis les classiques et tu oses quand il faut. Le profil le plus difficile à prévoir.'] :
-        ['Avant-garde', 'Tu vois ce que les autres ne voient pas encore. Les lignées rares ont besoin de toi.'];
+    var prof = profileOf(pct);
     var cells = S.picks.map(function (p, k) {
       var mine = p.side === 'a' ? p.crowdA : 1 - p.crowdA;
       return '<li class="' + (p.agree ? 'is-ag' : 'is-rare') + '" style="--i:' + k + '"><span class="du-cell__th">' + M.renderOutfit(M.data.outfit(p.side === 'a' ? p.a : p.b), { mode: 'thumb', highlightInherited: false }) + '</span><b class="t-num">' + Math.round(mine * 100) + '</b></li>';
@@ -79,12 +77,29 @@
       '<div class="du-end__prof"><span class="label label--box label--tx">Profil</span><b>' + prof[0] + '</b></div>' +
       '<p class="t-ed du-end__ed">' + prof[1] + '</p>' +
       '<ol class="du-cells" aria-label="Détail des 10 duels : pourcentage de la communauté qui a fait ton choix">' + cells + '</ol>' +
-      '<p class="label label--sm du-cells__k"><span><i class="du-key du-key--ag"></i>En phase</span><span><i class="du-key du-key--rare"></i>Goût rare</span><span>chiffre = % du même choix</span></p>' +
-      '<div class="du-xp"><span class="du-xp__n">+' + N + '\u202FXP</span><span class="t-sm t-2">1 XP par duel voté · plafond 60 XP / jour</span></div>' +
-      '<div class="du-end__cta"><button type="button" class="btn btn--primary btn--block btn--lg" data-act="again">' + M.icon('shuffle') + 'Nouvelle série</button>' +
-      '<button type="button" class="btn btn--secondary btn--block" data-go="arena" data-dir="back">Retour à l\u2019Arena</button></div>' +
+      '<p class="label du-cells__k"><span><i class="du-key du-key--ag"></i>En phase</span><span><i class="du-key du-key--rare"></i>Goût rare</span><span>% qui ont fait ton choix</span></p>' +
+      '<div class="du-xp"><span class="du-xp__n">+' + N + '\u202FXP</span><span class="t-sm t-2">1 XP par duel · 60 XP max par jour</span></div>' +
+      '<div class="du-end__cta"><button type="button" class="btn btn--primary btn--block btn--lg" data-act="share">' + M.icon('share') + 'Partager mon profil</button>' +
+      '<div class="du-end__row"><button type="button" class="btn btn--secondary" data-act="again">' + M.icon('shuffle') + 'Rejouer</button>' +
+      '<button type="button" class="btn btn--secondary" data-go="arena" data-dir="back">Arena</button></div></div>' +
       '<p class="t-sm t-2 du-end__note">Aucune bonne réponse : la majorité n\u2019a pas raison, elle est juste majoritaire. Ton accord ne change jamais le poids de tes votes.</p>' +
       '<p class="demo-mark">' + M.h(M.data.label) + '</p></div></div>';
+  }
+
+  function profileOf(pct) {
+    return pct >= 70 ? ['Dans le flow', 'Tu lis la communauté comme personne. Tes choix ressemblent au feed de demain.'] :
+      pct >= 40 ? ['Équilibré', 'Tu suis les classiques et tu oses quand il faut. Le profil le plus difficile à prévoir.'] :
+        ['Avant-garde', 'Tu vois ce que les autres ne voient pas encore. Les lignées rares ont besoin de toi.'];
+  }
+  function shareEnd() {
+    var ag = S.picks.filter(function (p) { return p.agree; }).length, pct = Math.round(ag / N * 100), prof = profileOf(pct);
+    AR.share({
+      label: 'Partager mon profil Swipe Duel', kicker: 'Swipe Duel · 10 duels',
+      big: String(pct), unit: '\u202F%', title: 'd\u2019accord avec la majorité · profil ' + prof[0],
+      sub: 'Et toi, tu penses comme la communauté ?',
+      outfits: S.picks.map(function (p) { return M.data.outfit(p.side === 'a' ? p.a : p.b); }),
+      link: 'mutation.app/duel/@' + AR.me()
+    });
   }
 
   /* ------------------------------------------------------------------ interactions */
@@ -133,7 +148,7 @@
     var ag = S.picks.filter(function (p) { return p.agree; }).length;
     var d = M.state.duel || { done: 0, agree: 0, history: [] };
     M.set('duel', { done: (d.done || 0) + N, agree: (d.agree || 0) + ag, history: (d.history || []).concat([{ at: Date.now(), agree: ag, n: N }]).slice(-20) });
-    M.addXp(N, 'Swipe Duel');
+    M.addXp(N);   /* « +10 XP » est affiché sur l'écran de fin : pas de toast par-dessus les boutons */
     M.haptic([12, 50, 12, 50, 24]);
     el.innerHTML = end();
     unscroll();
@@ -143,7 +158,7 @@
       var to = +big.getAttribute('data-to'), t0 = performance.now();
       (function step(t) { var k = M.clamp((t - t0) / 800, 0, 1); big.textContent = Math.round(to * (1 - Math.pow(1 - k, 3))); if (k < 1) raf = requestAnimationFrame(step); })(t0);
     }
-    var b = el.querySelector('[data-act="again"]'); if (b) b.focus({ preventScroll: true });
+    var b = el.querySelector('[data-act="share"]'); if (b) b.focus({ preventScroll: true });
   }
   var raf = 0;
 
@@ -190,6 +205,7 @@
           if (st && st._dragged) { st._dragged = false; return; }   // un swipe n'est pas un tap
           pick(el, t.getAttribute('data-pick')); return;
         }
+        if (e.target.closest('[data-act="share"]') && S && S.picks.length >= N) { M.haptic(8); shareEnd(); return; }
         if (e.target.closest('[data-act="again"]')) { S = newSession(); el.innerHTML = play(); bindDrag(el); M.haptic(10); }
       });
       function onKey(e) {

@@ -2,7 +2,7 @@
    js/screens/battle.js — BATTLE 1 vs 1 · propriétaire : agent ARENA
    Vues : défi en création (CH-xxxx, simulé) · vote anonyme (BT-0412) · vote enregistré
           · résultat + révélation animée (BT-0398, ou simulation de clôture).
-   Score Bradley-Terry (M.ar.bt), rating Glicko-2 (M.ar.glicko), tags en vocabulaire contrôlé.
+   Score affiché = part brute des votes ; points de saison calculés par M.ar.glicko (jamais nommé à l'écran).
    ========================================================================== */
 (function () {
   'use strict';
@@ -58,7 +58,7 @@
       return '<div class="bt-seed"><div class="bt-seed__tile bt-seed__tile--fit">' + M.renderOutfit(o, { mode: 'thumb' }) + '</div>' +
         '<div class="grow"><p class="label label--sm">Tenue racine commune · ' + M.h(o.code) + ' G0</p><p class="bt-seed__n">Mutez-la tous les deux</p><p class="t-sm t-2">par @' + M.h(o.author) + '</p></div></div>';
     }
-    return '<div class="bt-seed bt-seed--chaos"><p class="label label--sm">Seed CHAOS · 3 pièces imposées aux deux</p><div class="bt-chaos">' + s.pieces.map(function (id, i) {
+    return '<div class="bt-seed bt-seed--chaos"><p class="label label--sm">Chaos · 3 pièces imposées aux deux</p><div class="bt-chaos">' + s.pieces.map(function (id, i) {
       return '<figure><div class="piece-tile"><figure class="pc">' + M.pieceImg(id) + '</figure></div><figcaption class="label label--sm">' + M.fmt.circled(i + 1) + ' ' + M.h(M.data.piece(id).name) + '</figcaption></figure>';
     }).join('') + '</div></div>';
   }
@@ -88,30 +88,31 @@
     return M.topbar(label, { right: right });
   }
 
-  /* ------------------------------------------------------------------ vue : VOTE (anonyme) */
+  /* ------------------------------------------------------------------ vue : VOTE (anonyme) — tout tient au-dessus de la ligne de flottaison */
   function viewVote(m) {
     var voted = m.status === 'voted', mine = m.mine;
     var myTags = AR.get().myTags[m.id] || [];
     var h = topbar(m, 'Battle') + '<div class="bt-pad bt-pad--vote">' +
-      '<div class="bt-head"><p class="label">' + M.h(m.id) + ' · Vote anonyme · 1 tap</p><h2 class="bt-head__t">' + (voted ? 'Vote enregistré' : 'Laquelle ?') + '</h2></div>' +
+      '<div class="bt-head bt-head--row"><h2 class="bt-head__t">' + (voted ? 'Vote enregistré' : 'Laquelle ?') + '</h2>' +
+      (voted ? '<span class="bt-xp" aria-label="1 XP gagné">+1\u202FXP</span>' : '<span class="label label--sm">' + M.h(m.id) + ' · anonyme</span>') + '</div>' +
       seedStrip(m) +
-      '<div class="bt-duel' + (voted ? ' is-voted' : '') + '" role="group" aria-label="Les deux tenues, identités masquées">' +
+      (voted ? '' : '<p class="bt-ask">' + M.icon('arrowR', { size: 16 }) + 'Touche la tenue que tu préfères</p>') +
+      '<div class="bt-duel bt-duel--2' + (voted ? ' is-voted' : '') + '" role="group" aria-label="Les deux tenues, identités masquées">' +
       card('a', m.A, { voteable: !voted, pick: mine === 'a', id: ident('a', m.A.u, true) }) +
       '<span class="bt-vs" aria-hidden="true">VS</span>' +
       card('b', m.B, { voteable: !voted, pick: mine === 'b', id: ident('b', m.B.u, true) }) +
       '</div>';
     if (!voted) {
-      h += '<div class="bt-under"><p class="t-sm t-2">Touche la tenue que tu préfères. Les styles comptent, pas les noms.</p><button type="button" class="btn btn--tertiary" data-act="skip">Passer</button></div>';
+      h += '<div class="bt-under"><p class="t-sm t-2">Les styles comptent, pas les noms. Les identités sont révélées à la fin.</p><button type="button" class="btn btn--tertiary" data-act="skip">Passer</button></div>';
     } else {
-      h += '<section class="bt-crit" aria-labelledby="bt-crit-t"><header class="bt-crit__h"><h3 id="bt-crit-t" class="label label--tx">Critique en 3 tags</h3><span class="label label--sm">Facultatif · anonyme · <b data-n>' + myTags.length + '</b>/3</span></header>' +
-        '<p class="t-sm t-2">Qu\u2019est-ce qui a fait la différence pour la tenue ' + mine.toUpperCase() + ' ? Le styliste reçoit une synthèse anonyme.</p>' +
+      h += '<section class="bt-wait"><div class="row"><span class="label label--tx">Résultat dans</span><span class="grow"></span><b class="bt-wait__cd t-num" data-cd="s:' + m.endsSec + '">' + M.fmt.clock(AR.leftFrom(m.endsSec)) + '</b></div>' +
+        '<button type="button" class="btn btn--primary btn--block" data-act="simreveal">' + M.icon('eye') + 'Voir la révélation · simulation</button></section>' +
+        '<section class="bt-crit" aria-labelledby="bt-crit-t"><header class="bt-crit__h"><h3 id="bt-crit-t" class="label label--tx">Pourquoi la ' + mine.toUpperCase() + ' ?</h3><span class="label label--sm">Facultatif · <b data-n>' + myTags.length + '</b>/3</span></header>' +
+        '<p class="t-sm t-2">Choisis jusqu\u2019à 3 mots. Le styliste reçoit une synthèse anonyme.</p>' +
         '<div class="bt-tags" role="group" aria-label="Tags de critique, 3 au maximum">' + AR.TAGS.map(function (t) {
           var on = myTags.indexOf(t) >= 0;
           return '<button type="button" class="chip chip--acc" data-tag="' + M.h(t) + '" aria-pressed="' + on + '"' + (!on && myTags.length >= 3 ? ' aria-disabled="true"' : '') + '>' + M.h(t) + '</button>';
-        }).join('') + '</div></section>' +
-        '<section class="bt-wait"><div class="row"><span class="label">Révélation à la clôture</span><span class="grow"></span><b class="bt-wait__cd t-num" data-cd="s:' + m.endsSec + '">' + M.fmt.clock(AR.leftFrom(m.endsSec)) + '</b></div>' +
-        '<p class="t-sm t-2">Identités et résultat 1 h après la clôture, le temps du contrôle anti-fraude.</p>' +
-        '<button type="button" class="btn btn--primary btn--block" data-act="simreveal">' + M.icon('eye') + 'Voir la révélation · simulation</button></section>';
+        }).join('') + '</div></section>';
     }
     h += '<div class="bt-foot">' + AR.fair() + '<p class="demo-mark">' + M.h(M.data.label) + '</p></div></div>';
     return h;
@@ -131,8 +132,8 @@
       seedStrip(m) +
       '<ol class="bt-rules">' +
       '<li><span class="label">01</span>Même point de départ pour vous deux.</li>' +
-      '<li><span class="label">02</span>3 à 6 pièces principales, ≤ 4 secondaires.</li>' +
-      '<li><span class="label">03</span>Vote anonyme en paires par la communauté. Tu ne votes pas sur ta propre Battle.</li>' +
+      '<li><span class="label">02</span>3 à 6 pièces principales, 4 accessoires maximum.</li>' +
+      '<li><span class="label">03</span>La communauté vote sans voir vos noms. Tu ne votes pas sur ta propre Battle.</li>' +
       '<li><span class="label">04</span>Identités et résultat révélés à la fin. Sans réponse en 24 h, le défi expire sans pénalité.</li></ol>' +
       '<div class="bt-actions"><button type="button" class="btn btn--secondary btn--block" data-go="create" data-params=\'' + M.h(builderParams) + '\'>' + M.icon('create') + 'Composer ma tenue</button>' +
       '<button type="button" class="btn btn--primary btn--block" data-act="simend">' + M.icon('bolt') + 'Simuler la fin du défi</button>' +
@@ -140,39 +141,47 @@
       '<div class="bt-foot">' + AR.fair() + '<p class="demo-mark">' + M.h(M.data.label) + '</p></div></div>';
   }
 
-  /* ------------------------------------------------------------------ vue : RÉSULTAT (+ révélation) */
+  /* ------------------------------------------------------------------ vue : RÉSULTAT (+ révélation célébrée) */
+  function pctOf(r) { var tot = r.votes.a + r.votes.b || 1; var pa = Math.round(r.votes.a / tot * 100); return { a: pa, b: 100 - pa, tot: r.votes.a + r.votes.b }; }
+  function winnerName(W) { return W.u.me ? 'Tu l\u2019emportes' : '@' + W.u.handle; }
   function viewResult(m) {
     var r = m.result, calm = AR.calm();
-    var tot = r.votes.a + r.votes.b, pa = AR.bt(r.votes.a, r.votes.b), pb = 1 - pa;
-    var w = r.winner, W = w === 'a' ? m.A : m.B;
+    var p = pctOf(r), w = r.winner, W = w === 'a' ? m.A : m.B, L = w === 'a' ? m.B : m.A;
+    var name = winnerName(W), fs = Math.max(30, Math.min(60, Math.floor(340 / (Math.max(6, name.length) * 0.5))));
+    var mineLine = m.mine ? (m.mine === w ? 'Tu avais voté ' + m.mine.toUpperCase() + ' : comme la majorité.' : 'Tu avais voté ' + m.mine.toUpperCase() + ' : goût minoritaire assumé.') : '';
+    var meIn = m.A.u.me || m.B.u.me, iWon = W.u.me;
     function delta(side) {
       var x = r.rating[side], d = x.after - x.before;
       return '<span class="bt-dl ' + (d >= 0 ? 'is-up' : 'is-down') + '" data-count="' + d + '" data-sign="1">' + (d >= 0 ? '+' : '\u2212') + Math.abs(d) + '</span>';
     }
-    var h = topbar(m, 'Résultat') + '<div class="bt-pad bt-res">' +
-      '<div class="bt-head"><p class="label">' + M.h(m.id) + ' · Terminée' + (m.date ? ' · ' + M.fmt.date(m.date, 'short') : '') + '</p>' +
-      '<h2 class="bt-head__t bt-reveal-t">' + (W.u.me ? 'Tu l\u2019emportes' : '@' + M.h(W.u.handle)) + '</h2>' +
-      '<p class="bt-head__s">' + (W.u.me ? 'Victoire en Battle 1 vs 1' : 'remporte la Battle') + (r.upset && !calm ? ' <span class="label label--box label--acc">Upset</span>' : '') + '</p></div>' +
-      '<div class="bt-duel is-result">' +
+    var h = topbar(m, 'Résultat') + '<div class="bt-pad bt-res' + (iWon ? ' is-mine' : '') + '">' +
+      /* héros : le vainqueur d'abord, en vert, avec tampon et score au-dessus de la ligne de flottaison */
+      '<section class="bt-win" aria-labelledby="bt-win-t">' + M.regs() +
+      '<p class="label label--acc bt-win__k">' + M.icon('crown', { size: 14 }) + (iWon ? 'Victoire' : 'Résultat') + ' · ' + M.h(m.id) + (m.date ? ' · ' + M.fmt.date(m.date, 'short') : '') + '</p>' +
+      '<h2 id="bt-win-t" class="bt-win__t bt-reveal-t" style="font-size:' + fs + 'px">' + M.h(name) + '</h2>' +
+      '<p class="bt-win__s">' + (iWon ? 'Ta tenue a convaincu la communauté.' : (L.u.me ? 'remporte la Battle contre toi. Belle Battle.' : 'remporte la Battle 1 vs 1')) +
+      (r.upset && !calm ? ' <span class="label label--box label--acc" title="Le styliste le moins bien classé a gagné">Exploit</span>' : '') +
+      '<span class="bt-win__sw" aria-hidden="true"><span class="bt-burst"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="bt-win__stamp">Tenue ' + w.toUpperCase() + '</span></span></p>' +
+      '<div class="bt-score" aria-label="Score">' +
+      '<div class="bt-score__n"><b class="' + (w === 'a' ? 'is-w' : '') + '"><small>A</small><span data-count="' + p.a + '">' + p.a + '</span>\u202F%</b><b class="' + (w === 'b' ? 'is-w' : '') + '"><span data-count="' + p.b + '">' + p.b + '</span>\u202F%<small>B</small></b></div>' +
+      '<div class="bt-bar" role="img" aria-label="A ' + p.a + ' %, B ' + p.b + ' %"><i class="' + (w === 'a' ? 'is-w' : '') + '" style="--v:' + p.a + '%"></i><u class="' + (w === 'b' ? 'is-w' : '') + '"></u></div>' +
+      '<p class="t-sm bt-score__p">' + (w === 'a' ? p.a : p.b) + '\u202F% des votants ont préféré la tenue ' + w.toUpperCase() + ' · ' + M.fmt.int(p.tot) + ' votes' + (mineLine ? '<br><span class="t-2">' + mineLine + '</span>' : '') + '</p></div>' +
+      '<button type="button" class="btn btn--primary btn--block bt-win__share" data-act="share">' + M.icon('share') + 'Partager le résultat</button>' +
+      '</section>' +
+      '<div class="bt-duel bt-duel--2 is-result">' +
       card('a', m.A, { win: w === 'a', pick: m.mine === 'a', id: ident('a', m.A.u, false) }) +
       '<span class="bt-vs" aria-hidden="true">VS</span>' +
       card('b', m.B, { win: w === 'b', pick: m.mine === 'b', id: ident('b', m.B.u, false) }) +
-      '</div>' +
-      /* score Bradley-Terry */
-      '<section class="bt-score" aria-label="Score Bradley-Terry">' +
-      '<div class="bt-score__n"><b class="' + (w === 'a' ? 'is-w' : '') + '"><span data-count="' + Math.round(pa * 100) + '">' + Math.round(pa * 100) + '</span>\u202F%</b><span class="label">Score</span><b class="' + (w === 'b' ? 'is-w' : '') + '"><span data-count="' + Math.round(pb * 100) + '">' + Math.round(pb * 100) + '</span>\u202F%</b></div>' +
-      '<div class="bt-bar" role="img" aria-label="A ' + Math.round(pa * 100) + ' %, B ' + Math.round(pb * 100) + ' %"><i class="' + (w === 'a' ? 'is-w' : '') + '" style="--v:' + (pa * 100).toFixed(1) + '%"></i><u class="' + (w === 'b' ? 'is-w' : '') + '"></u></div>' +
-      '<p class="t-sm t-2">Bradley-Terry : chance qu\u2019un votant préfère la tenue, sur ' + M.fmt.int(tot) + ' votes pondérés' + (m.mine ? '. Ton vote : ' + m.mine.toUpperCase() + (m.mine === w ? ', comme la majorité.' : ', goût minoritaire assumé.') : '.') + '</p></section>';
+      '</div>';
     if (!calm) {
-      h += '<section class="bt-rating" aria-label="Variation de rating Glicko-2"><header class="row"><span class="label label--tx">Rating de saison</span><span class="grow"></span><span class="label label--sm">Glicko-2 · indicatif</span></header>' +
+      h += '<section class="bt-rating" aria-label="Points de saison"><header class="row"><span class="label label--tx">Points de saison</span><span class="grow"></span><span class="label label--sm">Saison 01</span></header>' +
         ['a', 'b'].map(function (s) {
           var e = s === 'a' ? m.A : m.B, x = r.rating[s], d1 = AR.division(x.before, 60), d2 = AR.division(x.after, 60);
-          return '<div class="bt-rt"><span class="bt-rt__s">' + s.toUpperCase() + '</span><span class="grow"><b>' + (e.u.me ? 'Toi' : '@' + M.h(e.u.handle)) + '</b><span class="label label--sm">' + M.h(d2.div.label) + (d2.i > d1.i ? ' · promotion' : '') + '</span></span>' +
-            '<span class="label t-num">' + M.fmt.int(x.before) + ' → ' + M.fmt.int(x.after) + '</span>' + delta(s) + '</div>';
+          return '<div class="bt-rt"><span class="bt-rt__s">' + s.toUpperCase() + '</span><span class="grow"><b>' + (e.u.me ? 'Toi' : '@' + M.h(e.u.handle)) + '</b><span class="label label--sm">Division ' + M.h(d2.div.label) + (d2.i > d1.i ? ' · promotion' : '') + '</span></span>' + delta(s) + '</div>';
         }).join('') +
         '<p class="t-sm t-2">Battre un styliste mieux classé rapporte plus ; une défaite serrée coûte peu.</p></section>';
     }
-    h += '<section class="bt-recv"><header class="row"><span class="label label--tx">Tags reçus</span><span class="grow"></span><span class="label label--sm">Critique anonyme</span></header><div class="bt-recv__g">' +
+    h += '<section class="bt-recv"><header class="row"><span class="label label--tx">Ce qui a fait la différence</span><span class="grow"></span><span class="label label--sm">Anonyme</span></header><div class="bt-recv__g">' +
       ['a', 'b'].map(function (s) {
         var e = s === 'a' ? m.A : m.B;
         return '<div><p class="label label--sm">' + s.toUpperCase() + ' · ' + (e.u.me ? 'toi' : '@' + M.h(e.u.handle)) + '</p><ul class="bt-recv__l">' + AR.tagsFor(m.id + s, r.votes[s]).map(function (t) {
@@ -182,16 +191,28 @@
     var canChal = AR.OPPONENTS.indexOf(W.u.handle) >= 0 ? W.u.handle : (m.local ? m.B.u.handle : AR.OPPONENTS[0]);
     var mutParams = W.o && M.data.outfit(W.o.id) ? JSON.stringify({ id: W.o.id }) : null;
     h += '<div class="bt-actions">' +
-      '<button type="button" class="btn btn--primary btn--block" data-act="rechallenge" data-opp="' + M.h(canChal) + '">' + M.icon('bolt') + (m.local ? 'Revanche contre @' + M.h(canChal) : 'Défier un styliste') + '</button>' +
+      '<button type="button" class="btn btn--secondary btn--block" data-act="rechallenge" data-opp="' + M.h(canChal) + '">' + M.icon('bolt') + (m.local ? 'Revanche contre @' + M.h(canChal) : 'Défier un styliste') + '</button>' +
       (mutParams ? '<button type="button" class="btn btn--secondary btn--block" data-go="mutate" data-params=\'' + M.h(mutParams) + '\'>' + M.icon('mutate') + 'Muter la tenue gagnante</button>' : '') +
       '<button type="button" class="btn btn--tertiary" data-act="replay">' + M.icon('undo') + 'Rejouer la révélation</button></div>' +
       '<div class="bt-foot">' + AR.fair() + '<p class="demo-mark">' + M.h(M.data.label) + '</p></div></div>';
     return h;
   }
 
+  function shareResult(m) {
+    var r = m.result, p = pctOf(r), w = r.winner, W = w === 'a' ? m.A : m.B;
+    AR.share({
+      label: 'Partager le résultat de la Battle',
+      kicker: (W.u.me ? 'Victoire' : 'Vainqueur') + ' · Battle 1 vs 1',
+      big: String(w === 'a' ? p.a : p.b), unit: '\u202F%',
+      title: W.u.me ? 'J\u2019ai gagné ma Battle' : '@' + W.u.handle + ' remporte la Battle',
+      sub: M.fmt.int(p.tot) + ' votes anonymes · ' + m.id,
+      outfit: W.o, link: 'mutation.app/b/' + m.id
+    });
+  }
+
   function procOverlay(m) {
     var tot = m.result.votes.a + m.result.votes.b;
-    var lines = ['Clôture du vote', 'Contrôle anti-fraude ··· OK', 'Votes pondérés ' + M.fmt.int(tot) + ' → ' + M.fmt.int(Math.round(tot * 0.93)), 'Bradley-Terry ··· ' + (10 + M.hash(m.id) % 6) + ' itérations', 'Glicko-2 ··· période S01'];
+    var lines = ['Clôture du vote', 'Contrôle anti-fraude ··· OK', M.fmt.int(tot) + ' votes vérifiés', 'Calcul du score ··· OK', 'Points de saison ··· OK'];
     return '<div class="bt-proc" role="status" aria-live="polite"><div class="bt-proc__in">' + M.regs() +
       '<p class="label label--red"><i class="live-dot" aria-hidden="true"></i> Dépouillement · ' + M.h(m.id) + '</p>' +
       '<ol class="bt-proc__l">' + lines.map(function (l, i) { return '<li style="--i:' + i + '">' + M.h(l) + '</li>'; }).join('') + '</ol>' +
@@ -225,6 +246,17 @@
     raf = requestAnimationFrame(step);
   }
 
+  /** Mise en scène de la victoire : flash, nom qui claque, tampon VAINQUEUR, éclats, barre qui se remplit, compteurs. */
+  function celebrate(el, strong) {
+    var root = el.querySelector('.bt-res'); if (!root) return;
+    if (M.reducedMotion()) { root.classList.add('is-static'); return; }
+    if (strong) { M.flash(); M.haptic(24); }
+    root.classList.remove('is-reveal'); void root.offsetWidth;
+    root.classList.add('is-reveal');
+    later(function () { countUp(root); }, 300);
+    if (strong) later(function () { M.haptic(root.classList.contains('is-mine') ? [14, 40, 14, 40, 28] : 14); }, 900);
+  }
+
   /** Joue la révélation (overlay de dépouillement → identités → scores → tampon). */
   function playReveal(el, m) {
     clearAnims();
@@ -237,13 +269,10 @@
     function finish() {
       if (!ov.parentNode) return;
       clearAnims();
-      M.flash(); M.haptic(24);
       ov.classList.add('is-out');
       later(function () { ov.remove(); }, 260);
       root.classList.remove('is-revealing');
-      root.classList.add('is-reveal');
-      later(function () { countUp(root); }, 380);
-      later(function () { M.haptic(14); }, 1300);
+      celebrate(el, true);
     }
     ov.querySelector('[data-act="skipanim"]').addEventListener('click', finish);
     later(finish, 2100);
@@ -293,6 +322,7 @@
       var m0 = model(id);
       if (m0 && m0.status === 'creating') startOpp(el);
       if (params && params.reveal && m0 && m0.status === 'done') playReveal(el, m0);
+      else if (m0 && m0.status === 'done') celebrate(el, false);
 
       el.addEventListener('click', function (e) {
         var t;
@@ -300,7 +330,7 @@
           var side = t.getAttribute('data-vote');
           var v = Object.assign({}, M.state.votes || {}); v[id] = side; M.set('votes', v);
           M.haptic(16); M.flash();
-          M.addXp(1, 'Vote compté');
+          M.addXp(1);   /* gain affiché dans l'en-tête (« +1 XP ») : pas de toast sur les cartes */
           draw(el, id);
           var crit = el.querySelector('.bt-crit'); if (crit) { crit.classList.add('is-in'); }
           var f = el.querySelector('.bt-tags .chip'); if (f) f.focus({ preventScroll: true });
@@ -332,7 +362,9 @@
         } else if (e.target.closest('[data-act="replay"]')) {
           var mm = model(id);
           if (M.reducedMotion()) { M.toast('Animations réduites : révélation affichée directement'); return; }
-          draw(el, id); playReveal(el, mm);
+          draw(el, id); var rr = el.querySelector('.bt-res'); if (rr) rr.classList.remove('is-reveal'); playReveal(el, mm);
+        } else if (e.target.closest('[data-act="share"]')) {
+          var ms = model(id); if (ms && ms.result) { M.haptic(8); shareResult(ms); }
         } else if ((t = e.target.closest('[data-act="rechallenge"]'))) {
           AR.challengeSheet({ opp: t.getAttribute('data-opp') });
         }

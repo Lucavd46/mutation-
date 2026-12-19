@@ -112,7 +112,34 @@
   };
   M.has = function (mapKey, id) { return !!(M.state[mapKey] && M.state[mapKey][id]); };
   /** Ajoute de l'XP (toast optionnel). */
-  M.addXp = function (n, reason) { M.set('xp', (M.state.xp || 0) + n); if (reason) M.toast('+' + n + ' XP · ' + reason, { tone: 'acc' }); };
+  M.addXp = function (n, reason) { M.set('xp', (M.state.xp || 0) + n); if (reason) M.toast('+' + n + ' XP · ' + reason, { tone: 'acc', ms: 1600 }); };
+  /**
+   * Identité de l'utilisateur courant : le pseudo choisi à l'onboarding (M.state.prefs.me.handle) signe ses tenues partout.
+   * M.me() → { handle:'lucas.test', initials:'LU', name, city, me:true, … } (repli : 'toi').
+   */
+  M.me = function () {
+    var base = (M.data && M.data.me) || { handle: 'toi', initials: 'TO' };
+    var pm = (M.state.prefs && M.state.prefs.me) || {};
+    var handle = String(pm.handle || base.handle || 'toi').replace(/^@/, '');
+    var seg = handle.split(/[^a-zA-Z0-9]+/).filter(Boolean);   // lucas.test → LT ; nadia → NA
+    var ini = (seg.length > 1 ? seg[0].charAt(0) + seg[1].charAt(0) : (seg[0] || 'to').slice(0, 2)).toUpperCase();
+    return Object.assign({}, base, { handle: handle, initials: ini, city: pm.city || base.city || '', me: true, key: 'toi' });
+  };
+  /** true si ce pseudo / cette clé d'auteur désigne l'utilisateur courant ('toi' ou son pseudo). */
+  M.isMe = function (handle) { return handle === 'toi' || (!!handle && handle === M.me().handle); };
+  /** Utilisateur d'un auteur de tenue, l'auteur 'toi' résolu vers M.me(). */
+  M.userOf = function (handle) {
+    if (M.isMe(handle)) return M.me();
+    return (M.data && M.data.user(handle)) || { handle: handle, initials: String(handle || '?').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() };
+  };
+
+  /* Daily Drop : une seule horloge pour tout le prototype. Le Drop du jour ferme à minuit (heure locale). */
+  var DROP_END = (function () { var d = new Date(); d.setHours(24, 0, 0, 0); return d.getTime(); })();
+  /** Secondes restantes avant la fermeture du Daily Drop (même valeur sur tous les écrans). */
+  M.dropRemaining = function () { return Math.max(0, Math.round((DROP_END - Date.now()) / 1000)); };
+  /** Date ISO (AAAA-MM-JJ) du Drop du jour = aujourd'hui. */
+  M.dropDate = function () { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+
   /** Remet le prototype à zéro (utile pour les tests). */
   M.reset = function () { try { localStorage.removeItem(KEY); } catch (e) { } M.state = clone(DEFAULTS); emit('*', null); };
 
@@ -203,6 +230,8 @@
     host.appendChild(el);
     current = { name: name, params: params || {}, el: el, def: def };
     phone.classList.toggle('no-tabbar', def.tabbar === false);
+    phone.className = phone.className.replace(/\broute-\S+/g, '').trim() + ' route-' + name;
+    phone.classList.remove('is-scrolled');
     updateTabbar(def.nav);
     document.title = (def.title ? def.title + ' · ' : '') + 'MUTATION — Prototype AFTERHOURS LAB';
     M.$$('.lg-links a').forEach(function (a) { a.setAttribute('aria-current', a.getAttribute('href') === '#' + name ? 'true' : 'false'); });
@@ -220,6 +249,14 @@
     try { def.mount && def.mount(el, params || {}); } catch (e) { console.error('[mount ' + name + ']', e); }
     if (anim) setTimeout(function () { el.classList.remove('enter-push', 'enter-back', 'enter-tab', 'enter-up'); }, 340);
     emit('route', name);
+  }
+
+  function onAnyScroll(e) {
+    if (!current || !phone) return;
+    var t = e.target;
+    if (!t || t.nodeType !== 1 || !phone.contains(t)) return;
+    if (t !== current.el && !t.hasAttribute('data-sb-scroll')) return;
+    phone.classList.toggle('is-scrolled', t.scrollTop > 4);
   }
 
   function updateTabbar(nav) {
@@ -263,7 +300,7 @@
     if (o.action) t.querySelector('.toast__act').addEventListener('click', function () { try { o.action.run(); } finally { kill(); } });
     while (layer.children.length >= 2) layer.firstElementChild.remove();
     layer.appendChild(t);
-    var timer = setTimeout(kill, o.ms || 2400);
+    var timer = setTimeout(kill, o.ms || (o.tone === 'acc' && !o.action ? 1800 : 2400));
     function kill() { clearTimeout(timer); t.classList.add('is-out'); setTimeout(function () { t.remove(); }, 220); }
     return kill;
   };
@@ -387,7 +424,8 @@
   M.inhTag = function (n, gen, solid) { return '<span class="inh-tag' + (solid ? ' inh-tag--solid' : '') + '"><b aria-hidden="true">' + (n || 1) + '</b>HÉRITÉE' + (gen != null ? ' · G' + gen : '') + '</span>'; };
   /** Avatar carré : M.avatar(user, 'sm'|'lg'|'') */
   M.avatar = function (u, size) {
-    if (typeof u === 'string') u = (M.data && M.data.user(u)) || { handle: u, initials: u.slice(0, 2) };
+    if (typeof u === 'string') u = M.userOf(u);
+    else if (u && (u.me || u.handle === 'toi')) u = Object.assign({}, u, { initials: M.me().initials });
     return '<span class="avatar' + (size ? ' avatar--' + size : '') + (u.official ? ' avatar--acc' : '') + '" aria-hidden="true">' + M.h(u.initials || (u.handle || '?').slice(0, 2)) + '</span>';
   };
   /** Squelette de chargement simple. */
@@ -534,6 +572,8 @@
     setInterval(clock, 15000);
     window.addEventListener('resize', fit);
     window.addEventListener('hashchange', onHash);
+    // barre d'état opaque dès qu'un écran défilant quitte le haut : le contenu ne passe plus sous l'heure
+    document.addEventListener('scroll', onAnyScroll, true);
     document.addEventListener('click', onClick);
     var first = routeFromHash() || defaultRoute();
     M.stack = [];

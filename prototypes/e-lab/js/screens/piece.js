@@ -14,13 +14,22 @@
     D.allOutfits().forEach(function (o) { if (o.inherited === pid) { n++; var i = D.inheritance(o); if (i) best = Math.max(best, i.survived); } });
     return { inherited: n, longest: best };
   }
+  function catLabel(id) { if (M.exCatLabel) return M.exCatLabel(id); var c = D.category(id); return c ? c.label : id; }
+  /* crédit photo fourni par js/photos.js (M.photoCredit(id)) : chaîne, ou objet {author, source, license} */
+  function credit(id) {
+    if (typeof M.photoCredit !== 'function') return '';
+    var c; try { c = M.photoCredit(id); } catch (e) { c = null; }
+    if (!c) return '';
+    if (typeof c === 'object') c = [c.author || c.by, c.source || c.site, c.license].filter(Boolean).join(' · ');
+    return c ? '<p class="pp-credit"><span class="label">Photo</span> ' + M.h(String(c).replace(/^photo\s*:?\s*/i, '')) + '</p>' : '';
+  }
   function no(p) { return 'N°' + String(D.pieces.indexOf(p) + 1).padStart(2, '0'); }
   function P(o) { return M.h(JSON.stringify(o)); }
 
   function render(params) {
     var p = D.piece(params && params.id) || D.piece('cargo_beige');
     var st = stats(p.id), pass = D.passport(p.id);
-    var cat = D.category(p.cat);
+    var cat = { label: catLabel(p.cat) };
     var saved = M.has('savedPieces', p.id);
     var unis = p.universes.map(function (u) { return D.universe(u); }).filter(Boolean);
     var worn = pass.entries.filter(function (e) { return e.outfit.mode !== 'battle'; }).slice().reverse();
@@ -33,7 +42,7 @@
         '<div class="fit__hot"></div><div class="fit__vig"></div><div class="fit__grain"></div>' + M.regs('photo') +
       '</div>' +
       M.topbar('', { clear: true, right: '<button class="ibtn pp-save" type="button" data-psave aria-pressed="' + saved + '" aria-label="' + (saved ? 'Retirer du dressing' : 'Ajouter au dressing') + '">' + M.icon('save', { fill: saved }) + '</button>' }) +
-      '<p class="label label--sm pp-hero__k">Spécimen ' + no(p) + ' · éch. 1:6</p>' +
+      '<p class="label pp-hero__k">Spécimen ' + no(p) + '</p>' +
       (p.isNew ? '<span class="pp-hero__new">Nouveau</span>' : '') +
       (st.inherited ? '<span class="pp-hero__inh">' + M.inhTag(1, null, false).replace('HÉRITÉE', 'HÉRITÉE ×' + st.inherited) + '</span>' : '') +
     '</div>';
@@ -44,7 +53,7 @@
       '<p class="pp-head__price"><span class="t-num">' + M.fmt.price(p.price) + '</span><span class="label label--sm">Prix indicatif · démo</span></p>' +
     '</header>' +
     '<div class="pp-acts">' +
-      '<button class="btn btn--primary pp-acts__main" type="button" data-compose>' + M.icon('plus', { size: 18 }) + 'Ajouter au Fit Builder</button>' +
+      '<button class="btn btn--primary pp-acts__main" type="button" data-compose>' + M.icon('plus', { size: 18 }) + 'Composer avec</button>' +
       '<button class="btn btn--secondary pp-acts__save" type="button" data-psave aria-pressed="' + saved + '">' + M.icon('save', { size: 18, fill: saved }) + '<span>' + (saved ? 'Dans le dressing' : 'Dressing') + '</span></button>' +
     '</div>' +
     '<button class="pp-pass" type="button" data-go="passport" data-params=\'' + P({ id: p.id }) + '\'>' +
@@ -97,7 +106,7 @@
         return '<button class="pp-sim__it" type="button" data-go="piece" data-params=\'' + P({ id: q.id }) + '\' aria-label="' + M.h(q.name) + '"><span class="pp-sim__img"><span class="pc">' + M.pieceImg(q.id, { decorative: true }) + '</span></span><span class="pp-sim__nm">' + M.h(q.name) + '</span></button>';
       }).join('') + '</div></section>';
 
-    return '<div class="pp" data-pp="' + M.h(p.id) + '">' + hero + '<div class="pp-body">' + head + spec + trans + '</div>' + outfits + '<div class="pp-body">' + match +
+    return '<div class="pp" data-pp="' + M.h(p.id) + '">' + hero + credit(p.id) + '<div class="pp-body">' + head + spec + trans + '</div>' + outfits + '<div class="pp-body">' + match +
       '<p class="demo-mark pp-dm">' + M.h(D.label) + ' · prix indicatif non contractuel</p></div></div>';
   }
   function row(k, v) { return '<div class="pp-spec__r"><dt>' + M.h(k) + '</dt><dd>' + v + '</dd></div>'; }

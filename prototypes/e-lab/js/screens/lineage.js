@@ -176,6 +176,7 @@
   }
   function zoomIcon(kind) {
     var p = kind === 'in' ? '<path d="M12 5v14M5 12h14"/>' : kind === 'out' ? '<path d="M5 12h14"/>' :
+      kind === 'map' ? '<rect x="3.5" y="3.5" width="17" height="17"/><rect x="12" y="6.5" width="5.5" height="5.5"/>' :
       '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="10" y="10" width="4" height="4"/>';
     return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="square" aria-hidden="true">' + p + '</svg>';
   }
@@ -239,9 +240,9 @@
     var body = M.el('<div class="ln-pstwrap">' +
       '<div class="tabs tabs--mono ln-pst__tabs" role="tablist"><button class="tabs__t" role="tab" type="button" data-v="piece" aria-selected="true">Pièce</button><button class="tabs__t" role="tab" type="button" data-v="lineage" aria-selected="false">Lignée</button></div>' +
       '<div class="ln-pst__stage">' + poster() + '</div>' +
-      '<p class="label label--sm ln-pst__note">APERÇU 9:16 · 1080 × 1920 · EXPORT DÉSACTIVÉ DANS LE PROTOTYPE</p></div>');
+      '<p class="label label--sm ln-pst__note">Aperçu 9:16 · simulation, rien ne quitte ce prototype</p></div>');
     var foot = M.el('<div class="ln-pst__acts"><button class="btn btn--primary btn--block" type="button" data-act="copy">' + M.icon('copy') + 'Copier le lien</button></div>');
-    M.sheet({ title: 'Poster Survivor', label: 'Aperçu du poster SURVIVOR', body: body, foot: foot, onOpen: function (sh) {
+    M.sheet({ title: 'Poster de survie', label: 'Aperçu du poster de survie', body: body, foot: foot, onOpen: function (sh) {
       sh.classList.add('ln-sheet-poster');
       body.addEventListener('click', function (e) {
         var t = e.target.closest('[data-v]'); if (!t) return;
@@ -252,7 +253,7 @@
       foot.querySelector('[data-act="copy"]').addEventListener('click', function (e) {
         var b = e.currentTarget; M.haptic(12);
         b.innerHTML = M.icon('check') + 'Lien copié';
-        M.toast('Lien copié (simulé) · ' + link, { tone: 'acc' });
+        M.toast('Lien copié · simulation', { tone: 'acc' });
       });
     } });
   }
@@ -367,9 +368,9 @@
       return '<div class="ln" data-view="tree">' +
         '<header class="ln-top">' +
           '<button class="ibtn" type="button" data-back aria-label="Retour">' + M.icon('back') + '</button>' +
-          '<div class="grow ln-top__t"><p class="label label--sm">Fashion DNA · ' + (m.roots.length > 1 ? m.roots.length + ' racines' : 'Lignée') + '</p><h1>' + h(m.code) + '</h1></div>' +
+          '<div class="grow ln-top__t"><p class="label label--sm">' + (m.roots.length > 1 ? 'Lignée · ' + m.roots.length + ' racines' : 'Lignée') + '</p><h1>' + h(m.code) + '</h1></div>' +
           '<p class="ln-top__ed t-ed">' + h(title) + '</p>' +
-          '<button class="ibtn" type="button" data-act="poster" aria-label="Poster Survivor">' + playIcon('poster') + '</button>' +
+          '<button class="ln-top__rp" type="button" data-act="replay" aria-label="Rejouer la lignée, génération par génération">' + playIcon('play') + '<span>Rejouer</span></button>' +
         '</header>' +
         '<section class="ln-plate" aria-label="Statistiques de la lignée">' +
           '<div class="ln-plate__nums">' +
@@ -389,21 +390,22 @@
             '<div class="ln-world"></div>' +
           '</div>' +
           '<div class="ln-crumb" hidden></div>' +
-          '<button type="button" class="ln-mini" aria-label="Mini-carte : toucher pour y déplacer la vue"></button>' +
+          '<button type="button" class="ln-mini" aria-label="Mini-carte : toucher pour y déplacer la vue" hidden></button>' +
           '<div class="ln-zoom" role="group" aria-label="Zoom">' +
             '<button type="button" data-zoom="in" aria-label="Zoomer">' + zoomIcon('in') + '</button>' +
             '<button type="button" data-zoom="out" aria-label="Dézoomer">' + zoomIcon('out') + '</button>' +
-            '<button type="button" data-zoom="fit" aria-label="Recentrer l’arbre">' + zoomIcon('fit') + '</button>' +
+            '<button type="button" data-zoom="fit" aria-label="Voir tout l’arbre">' + zoomIcon('fit') + '</button>' +
+            '<button type="button" data-zoom="map" aria-label="Afficher la mini-carte" aria-pressed="false">' + zoomIcon('map') + '</button>' +
           '</div>' +
-          '<p class="ln-scale label label--sm" aria-hidden="true">ÉCH. 1:1</p>' +
+          '<p class="ln-legend"><span><i class="ln-legend__k" aria-hidden="true"></i>Contour vert : porte la pièce suivie</span><span>Touche une tenue pour l\u2019ouvrir</span></p>' +
           '<div class="ln-list" hidden></div>' +
           '<div class="ln-panel" hidden></div>' +
         '</div>' +
         '<nav class="ln-bar" aria-label="Actions de la lignée">' +
-          '<button type="button" data-act="replay">' + playIcon('replay') + '<span>Replay</span></button>' +
+          '<button type="button" data-act="replay">' + playIcon('replay') + '<span>Rejouer</span></button>' +
           '<button type="button" data-act="compare">' + playIcon('compare') + '<span>Comparer</span></button>' +
           '<button type="button" data-act="stats">' + playIcon('stats') + '<span>Transmission</span></button>' +
-          '<button type="button" data-act="poster">' + playIcon('poster') + '<span>Survivor</span></button>' +
+          '<button type="button" data-act="poster">' + playIcon('poster') + '<span>Poster</span></button>' +
         '</nav>' +
         '<p class="demo-mark ln-demo">' + h(D.label) + '</p>' +
         '<div class="ln-rp" hidden></div>' +
@@ -414,7 +416,7 @@
       var r = resolve(params || {}), m = model(r.code);
       var du = durable(m);
       var track = params && params.track && D.piece(params.track) ? params.track
-        : (r.explicit && r.entry && r.entry.inherited) ? r.entry.inherited : (du ? du.piece : (r.entry && r.entry.inherited) || null);
+        : (r.entry && r.entry.inherited) ? r.entry.inherited : (du ? du.piece : null);   /* on suit d'abord la pièce héritée de la tenue ouverte : son chemin vert est dans le cadrage de départ */
       var st = S = { el: el, m: m, s: 1, tx: 0, ty: 0, sel: null, focus: null, track: track, expanded: {}, view: 'tree',
         entry: r.entry ? r.entry.id : null, L: null, timers: [], drawn: false, offs: [] };
       var vp = M.$('.ln-vp', el), world = M.$('.ln-world', el), gens = M.$('.ln-gens', el), mini = M.$('.ln-mini', el);
@@ -424,6 +426,7 @@
       function renderTrack() {
         var ts = D.transmissionStats(m.code).filter(function (s) { return s.transmitted > 0; }).slice(0, 6);
         if (track && !ts.some(function (s) { return s.piece === track; })) ts.unshift({ piece: track, longest: 1 });
+        ts.sort(function (x, y) { return (y.piece === track) - (x.piece === track); });   /* la pièce suivie d'abord : visible sans défiler */
         M.$('.ln-track__chips', el).innerHTML = ts.length ? ts.map(function (s) {
           return '<button type="button" class="chip chip--acc" data-track="' + h(s.piece) + '" aria-pressed="' + (s.piece === st.track) + '">' + h(shortName(s.piece)) + '<span class="chip__n">' + (s.longest || 1) + ' G</span></button>';
         }).join('') : '<span class="label label--sm">Aucune transmission</span>';
@@ -503,7 +506,6 @@
         });
         vp.classList.toggle('lod-1', st.s < 0.62);
         vp.classList.toggle('lod-3', st.s > 1.45);
-        var sc = M.$('.ln-scale', el); if (sc) sc.textContent = 'ÉCH. 1:' + dec1(st.s);
         var r = M.$('.ln-mini__vp', mini);
         if (r) { r.setAttribute('x', (-st.tx / st.s).toFixed(0)); r.setAttribute('y', (-st.ty / st.s).toFixed(0)); r.setAttribute('width', (vw() / st.s).toFixed(0)); r.setAttribute('height', (vh() / st.s).toFixed(0)); }
       }
@@ -528,6 +530,24 @@
         var bi = bottomInset || 0, padX = 28, padY = 36;
         var ns = M.clamp(Math.min((vw() - padX * 2) / (x1 - x0), (vh() - bi - padY * 2) / (y1 - y0), 1.25), 0.3, 2.6);
         var go = function () { st.s = ns; st.tx = (vw() - (x1 - x0) * ns) / 2 - x0 * ns; st.ty = (vh() - bi - (y1 - y0) * ns) / 2 - y0 * ns + 6; };
+        if (anim) animate(go); else { go(); apply(); }
+      }
+      /** Cadrage de départ : la tenue ouverte (« ICI »), son parent et ses enfants, à une échelle lisible (vignettes ≈ 70 px). */
+      function frameEntry(anim) {
+        var L = st.L, id = (st.entry && L.pos[st.entry]) ? st.entry : (m.root && m.root.id);
+        var o = m.by[id]; if (!o || !L.pos[id]) { fitTo(null, anim); return; }
+        var ids = [id]; if (o.parent && L.pos[o.parent]) ids.push(o.parent);
+        L.edges.forEach(function (e) { if (e.from === id) ids.push(e.to); });
+        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        ids.forEach(function (k) { var p = L.pos[k]; x0 = Math.min(x0, X(p.x)); y0 = Math.min(y0, Y(p.g) - 26); x1 = Math.max(x1, X(p.x) + NW); y1 = Math.max(y1, Y(p.g) + NW + CAP + 18); });
+        L.clusters.forEach(function (c) { if (c.parent === id) { x1 = Math.max(x1, X(c.x) + NW); x0 = Math.min(x0, X(c.x)); } });
+        var fit = Math.min((vw() - 56) / (x1 - x0), (vh() - 40) / (y1 - y0));
+        var ns = M.clamp(fit, 0.92, 1.1), p0 = L.pos[id];
+        var go = function () {
+          st.s = ns;
+          st.tx = (x1 - x0) * ns <= vw() - 40 ? (vw() - (x1 - x0) * ns) / 2 - x0 * ns : vw() / 2 - (X(p0.x) + NW / 2) * ns;
+          st.ty = (y1 - y0) * ns <= vh() - 24 ? (vh() - (y1 - y0) * ns) / 2 - y0 * ns : vh() * 0.42 - (Y(p0.g) + NW / 2) * ns;
+        };
         if (anim) animate(go); else { go(); apply(); }
       }
       function centerOn(id, ns, topH) {
@@ -657,7 +677,7 @@
         var segs = line.map(function (o, i) { return '<b data-i="' + i + '"></b>'; }).join('');
         ov.innerHTML =
           '<div class="ln-rp__top"><button class="ibtn" type="button" data-rp="close" aria-label="Fermer le replay">' + M.icon('close') + '</button>' +
-            '<p class="label label--tx grow">Replay · ' + h(m.code) + ' · G' + line[0].gen + ' → G' + t.gen + '</p>' +
+            '<p class="label label--tx grow">Rejouer · ' + h(m.code) + ' · G' + line[0].gen + ' → G' + t.gen + '</p>' +
             '<button class="ln-rp__spd" type="button" data-rp="speed" aria-label="Vitesse">×1</button></div>' +
           '<div class="progress progress--seg ln-rp__seg" aria-hidden="true">' + segs + '</div>' +
           '<div class="ln-rp__hud"><div class="ln-rp__g"><span class="ln-rp__gn">G0</span></div>' +
@@ -732,7 +752,7 @@
           var e = M.$('.ln-rp__end', ov);
           var gensN = surv ? line.length - oi : 0;
           e.innerHTML = '<p class="label label--acc">Fin du replay</p><p class="ln-rp__endt">' + (surv ? h(shortName(surv)) + ' · ' + gensN + ' gén.' : line.length + ' générations') + '</p>' +
-            '<div class="ln-rp__endb"><button type="button" class="btn btn--primary" data-rp="poster">' + playIcon('poster') + 'Poster Survivor</button><button type="button" class="btn btn--secondary" data-rp="again">Rejouer</button></div>';
+            '<div class="ln-rp__endb"><button type="button" class="btn btn--primary" data-rp="poster">' + M.icon('share') + 'Partager</button><button type="button" class="btn btn--secondary" data-rp="again">Rejouer</button></div>';
           e.hidden = false;
         }
         function close() {
@@ -773,7 +793,7 @@
         if ((t = e.target.closest('[data-cluster]'))) { st.expanded[t.getAttribute('data-cluster')] = true; M.haptic(10); renderTree('none'); M.toast('Branches dépliées'); return; }
         if ((t = e.target.closest('[data-hidden]'))) {
           var hn = +t.getAttribute('data-n'), ho = m.by[t.getAttribute('data-hidden')];
-          M.toast(hn + ' descendant' + (hn > 1 ? 's' : '') + ' de @' + ho.author + ' regroupé' + (hn > 1 ? 's' : '') + ' · chargés à la demande (fenêtre k = 3)');
+          M.toast(hn + ' autre' + (hn > 1 ? 's' : '') + ' descendant' + (hn > 1 ? 's' : '') + ' de @' + ho.author + ' · pas affiché' + (hn > 1 ? 's' : '') + ' dans cette démo');
           return;
         }
         if ((t = e.target.closest('[data-track]'))) {
@@ -786,6 +806,7 @@
         if ((t = e.target.closest('.ln-seg [data-view]'))) { setView(t.getAttribute('data-view')); return; }
         if ((t = e.target.closest('[data-zoom]'))) {
           var z = t.getAttribute('data-zoom'); M.haptic(8);
+          if (z === 'map') { var on = mini.hidden; mini.hidden = !on; t.setAttribute('aria-pressed', on ? 'true' : 'false'); t.setAttribute('aria-label', on ? 'Masquer la mini-carte' : 'Afficher la mini-carte'); if (on) apply(); return; }
           if (z === 'fit') { st.focus ? fitTo(Object.keys(branchSet(st.focus)), true) : fitTo(null, true); }
           else zoomAt(vw() / 2, vh() / 2, st.s * (z === 'in' ? 1.35 : 1 / 1.35), true);
           return;
@@ -882,11 +903,12 @@
       /* ---------- premier rendu ---------- */
       renderTrack();
       renderTree(M.reducedMotion() ? 'none' : 'all');
-      fitTo(null, false);
+      frameEntry(false);
       var t0 = setTimeout(function () { world.classList.remove('is-drawing'); }, 1800); st.timers.push(t0);
       if (params && params.view === 'list') setView('list');
+      if (params && params.replay) { var tr = setTimeout(function () { if (S === st) openReplay(); }, M.reducedMotion() ? 0 : 420); st.timers.push(tr); }
       // API de test (prototype)
-      el.__ln = { st: st, openPanel: openPanel, setFocus: setFocus, fitTo: fitTo, zoomAt: zoomAt };
+      el.__ln = { st: st, openPanel: openPanel, setFocus: setFocus, fitTo: fitTo, zoomAt: zoomAt, frameEntry: frameEntry };
     },
 
     unmount: function (el) {
@@ -922,14 +944,13 @@
       '<rect width="' + MW + '" height="' + MH + '" fill="url(#lnDots)"/>';
     [35, 40, 45, 50, 55].forEach(function (lat) {
       var y = ly(lat).toFixed(1);
-      s += '<path d="M0 ' + y + 'H' + MW + '" class="ln-map__grat"/><text x="3" y="' + (y - 3) + '" class="ln-map__deg">' + lat + '°N</text>';
+      s += '<path d="M0 ' + y + 'H' + MW + '" class="ln-map__grat"/>';
     });
-    [-10, 0, 10, 20, 130, 140, -70].forEach(function (lon) { var x = lx(lon).toFixed(1); s += '<path d="M' + x + ' 0V' + MH + '" class="ln-map__grat"/><text x="' + (+x + 2) + '" y="' + (MH - 4) + '" class="ln-map__deg">' + Math.abs(lon) + '°' + (lon < 0 ? 'O' : 'E') + '</text>'; });
+    [-10, 0, 10, 20, 130, 140, -70].forEach(function (lon) { var x = lx(lon).toFixed(1); s += '<path d="M' + x + ' 0V' + MH + '" class="ln-map__grat"/>'; });
     // ruptures d'échelle
     [[lx(-60), lx(-12), 'ATLANTIQUE'], [lx(20), lx(125), 'ASIE']].forEach(function (b) {
       s += '<rect x="' + b[0].toFixed(1) + '" y="0" width="' + (b[1] - b[0]).toFixed(1) + '" height="' + MH + '" fill="url(#lnHatch)" class="ln-map__brk"/>' +
-        '<path d="M' + b[0].toFixed(1) + ' 0V' + MH + 'M' + b[1].toFixed(1) + ' 0V' + MH + '" class="ln-map__brkl"/>' +
-        '<text class="ln-map__brkt" transform="translate(' + ((b[0] + b[1]) / 2 + 3).toFixed(1) + ' ' + (MH / 2) + ') rotate(-90)" text-anchor="middle">≈ ' + b[2] + ' · ÉCH. RÉDUITE</text>';
+        '<path d="M' + b[0].toFixed(1) + ' 0V' + MH + 'M' + b[1].toFixed(1) + ' 0V' + MH + '" class="ln-map__brkl"/>';
     });
     // villes connues (fantômes)
     Object.keys(CITY).forEach(function (c) { var k = CITY[c]; s += '<rect x="' + (lx(k[1]) - 1.5).toFixed(1) + '" y="' + (ly(k[0]) - 1.5).toFixed(1) + '" width="3" height="3" class="ln-map__ghost"/>'; });
@@ -988,20 +1009,24 @@
           '<span class="ln-chr__dt">' + (prev ? '+' + days(prev.outfit.date, o.date) + ' j' : 'J0') + '</span></li>';
       }).join('');
       return '<div class="ln-pp">' +
-        M.topbar('Passeport', { right: '<button class="ibtn" type="button" data-act="poster" aria-label="Poster Survivor">' + playIcon('poster') + '</button>' }) +
+        M.topbar('Passeport', { right: '<button class="ibtn" type="button" data-act="poster" aria-label="Partager le poster de survie">' + M.icon('share') + '</button>' }) +
         '<section class="ln-pp__hero">' +
           '<div class="ln-pp__id"><span class="label label--sm">Pièce N° ' + h(serial) + '</span><h1 class="ln-pp__name">' + h(p.name) + '</h1>' +
             '<p class="label">' + h((D.category(p.cat) || {}).label || p.cat) + ' · ' + h(p.universes.map(function (u) { return (D.universe(u) || {}).code; }).join(' / ')) + '</p></div>' +
           '<div class="ln-pp__visual">' + M.regs() + '<div class="ln-pp__img">' + M.pieceImg(pid, { eager: true }) + '</div>' +
-            '<span class="ln-pp__photo label label--sm">PHOTO 01 · FLASH</span></div>' +
+            '</div>' +
           '<div class="ln-pp__count"><span class="label label--acc">Compteur de survie</span>' +
             '<p class="ln-pp__big"><b>' + gens + '</b><span>génération' + (gens > 1 ? 's' : '') + '<br>consécutive' + (gens > 1 ? 's' : '') + '</span></p>' +
             '<div class="progress progress--seg ln-pp__fossil" aria-label="' + gens + ' sur 10 générations avant le statut Fossile">' + segs + '</div>' +
             '<p class="label label--sm">' + (gens >= fossil ? 'STATUT FOSSILE ATTEINT' : 'FOSSILE À 10 GÉN. · ENCORE ' + (fossil - gens)) + '</p></div>' +
         '</section>' +
+        (pass.lineages[0] && chain.length > 1 ? '<button type="button" class="ln-pp__rp" data-go="lineage" data-params="' + P({ code: pass.lineages[0], track: pid, replay: true }) + '">' +
+          '<span class="ln-pp__rpic" aria-hidden="true">' + playIcon('play') + '</span>' +
+          '<span class="grow"><b>Rejouer son voyage</b><i>' + chain.length + ' générations · ' + h(uniq(chain.map(function (c) { return cityCode(c.city); })).join(' → ')) + '</i></span>' +
+          M.icon('arrowR', { size: 18 }) + '</button>' : '') +
         '<section class="ln-pp__sec"><div class="ln-pp__h"><h2>Carte de migration</h2><span class="label label--sm">' + cities.length + ' villes · ' + countries.length + ' pays</span></div>' +
           '<div class="ln-pp__map">' + (stops.length ? mapSVG(stops) : M.empty({ k: 'AUCUN TRAJET', t: 'Pas encore partie', p: 'Cette pièce n’a pas quitté sa ville.' })) + M.regs() + '</div>' +
-          '<div class="ln-pp__mapf"><p class="label label--sm">Projection schématique · échelle non conforme</p><button type="button" class="btn btn--tertiary btn--sm" data-act="replay-map">' + playIcon('replay') + 'Rejouer le trajet</button></div>' +
+          '<div class="ln-pp__mapf"><p class="label label--sm">Projection schématique · échelle non conforme</p><button type="button" class="btn btn--tertiary ln-pp__mapbtn" data-act="replay-map">' + playIcon('replay') + 'Rejouer la carte</button></div>' +
           '<p class="ln-pp__route">' + stops.map(function (x, i) { return '<span' + (x.inh ? ' class="is-inh"' : '') + '>' + h(cityCode(x.city)) + '</span>'; }).join('<i aria-hidden="true">→</i>') + '</p>' +
         '</section>' +
         '<section class="ln-pp__sec"><div class="ln-pp__h"><h2>Tampons</h2><span class="label label--sm">' + pass.entries.length + ' passages</span></div><ul class="ln-stamps">' + stamps + '</ul></section>' +
@@ -1018,7 +1043,7 @@
           authors.map(function (a) { var u = D.user(a); return '<button type="button" class="ln-pp__u" data-go="user" data-params="' + P({ handle: a }) + '">' + M.avatar(u || a) + '<b>@' + h(a) + '</b><i>' + h(u ? u.city : '') + '</i></button>'; }).join('') + '</div></section>' +
         '<section class="ln-pp__acts">' +
           (pass.lineages[0] ? '<button type="button" class="btn btn--secondary btn--block" data-go="lineage" data-params="' + P({ code: pass.lineages[0], track: pid }) + '">' + M.icon('tree') + 'Voir la lignée ' + h(pass.lineages[0]) + '</button>' : '') +
-          '<div class="grid2"><button type="button" class="btn btn--secondary" data-go="piece" data-params="' + P({ id: pid }) + '">Fiche pièce</button><button type="button" class="btn btn--secondary" data-act="poster">' + playIcon('poster') + 'Survivor</button></div>' +
+          '<div class="grid2"><button type="button" class="btn btn--secondary" data-go="piece" data-params="' + P({ id: pid }) + '">Fiche pièce</button><button type="button" class="btn btn--secondary" data-act="poster">' + M.icon('share') + 'Poster</button></div>' +
         '</section>' +
         '<p class="demo-mark ln-pp__demo">' + h(D.label) + '</p></div>';
     },

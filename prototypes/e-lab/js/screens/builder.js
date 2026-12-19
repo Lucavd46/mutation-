@@ -4,7 +4,8 @@
    calques, verrou, annuler/rétablir (50 pas), ranger, tirage cohérent, catalogue (18 catégories),
    brouillons (M.state.drafts), comparaison A/B, publication G0 (ou Gn en mode mutation).
    Params : {parent, keep} mode mutation · {draft} ouvrir un brouillon · {add} ajouter une pièce.
-   D-014 : aucun mode silhouette simulé (bouton « bientôt » désactivé).
+   Mode focus : pas de tabbar, bouton Quitter en haut à gauche. Deux barres : une barre principale (Ajouter, Ranger,
+   Tirage, Comparer, Sol + Publier) et un panneau contextuel pour la pièce sélectionnée (au-dessus de la planche).
    ========================================================================== */
 (function () {
   'use strict';
@@ -53,7 +54,7 @@
       s.floor = par.floor || 'asphalt';
       var k = keep && D.ids(par).indexOf(keep) >= 0 && D.isMain(keep) ? keep : (par.inherited || D.ids(par).filter(D.isMain)[0]);
       s.keep = k;
-      s.items.push(mk(M.layoutOutfit([k])[0], { inh: true, z: 2 }));
+      s.items.push(mk(M.layoutOutfit([k])[0], { inh: true, z: 1 }));
       s.sel = null;
     }
     return s;
@@ -82,14 +83,14 @@
   /** Premier manque, par ordre de priorité (UX §5.5) → {label, fam} ou null si valide. */
   function firstMissing(items) {
     var c = counts(items);
-    if (c.haut + c.couche < 1) return { label: 'Il manque un haut', fam: 'haut' };
-    if (c.bas < 1) return { label: 'Il manque un bas', fam: 'bas' };
-    if (c.chaussures < 1) return { label: 'Il manque des chaussures', fam: 'chaussures' };
-    if (c.main < 3) return { label: 'Encore ' + (3 - c.main) + ' pièce', fam: null };
-    if (c.main > 6) return { label: '6 principales max', fam: null, err: true };
-    if (c.sec > 4) return { label: '4 accessoires max', fam: null, err: true };
+    if (c.haut + c.couche < 1) return { label: 'Il manque un haut', short: 'Un haut', fam: 'haut' };
+    if (c.bas < 1) return { label: 'Il manque un bas', short: 'Un bas', fam: 'bas' };
+    if (c.chaussures < 1) return { label: 'Il manque des chaussures', short: 'Chaussures', fam: 'chaussures' };
+    if (c.main < 3) return { label: 'Encore ' + (3 - c.main) + ' pièce', short: (3 - c.main) + ' pièce' + (3 - c.main > 1 ? 's' : ''), fam: null };
+    if (c.main > 6) return { label: '6 principales max', short: '6 max', fam: null, err: true };
+    if (c.sec > 4) return { label: '4 accessoires max', short: '4 acc. max', fam: null, err: true };
     var v = D.validate(asOutfit(items));
-    if (!v.ok) return { label: v.errors[0], fam: null, err: true };
+    if (!v.ok) return { label: v.errors[0], short: 'À corriger', fam: null, err: true };
     return null;
   }
   function dominantUniverse(items) {
@@ -302,20 +303,16 @@
 
   function shell() {
     var par = parentOutfit();
-    var gen = par ? par.gen + 1 : 0;
     var title = par ? 'Mutation' : 'Fit Builder';
-    var spec = par
-      ? 'G' + gen + ' · DE @' + par.author + ' · ' + par.code
-      : 'SPÉCIMEN NOUVEAU · G0';
     return '' +
       '<header class="fb-top">' +
-        '<div class="fb-top__t"><p class="label label--sm fb-top__k">' + M.h(spec) + '</p><h1 class="fb-top__h">' + M.h(title) + '</h1></div>' +
-        (par ? '<button class="ibtn fb-ghostbtn" type="button" data-act="ghost" aria-pressed="' + (S.ghost ? 'true' : 'false') + '" aria-label="Superposer le parent">' + ic('eye', 22) + '<span>PARENT</span></button>' : '') +
+        '<button class="ibtn fb-quit" type="button" data-act="quit" aria-label="Quitter le Fit Builder (ta planche est gardée)">' + M.icon('close', { size: 22 }) + '</button>' +
+        '<div class="fb-top__t"><p class="label fb-top__k" data-spec></p><h1 class="fb-top__h">' + M.h(title) + '</h1></div>' +
+        (par ? '<button class="ibtn fb-ghostbtn" type="button" data-act="ghost" aria-pressed="' + (S.ghost ? 'true' : 'false') + '" aria-label="Superposer la tenue parente">' + ic('eye', 20) + '<span>Parent</span></button>' : '') +
         '<button class="ibtn" type="button" data-act="undo" aria-label="Annuler (Ctrl+Z)">' + M.icon('undo', { size: 22 }) + '</button>' +
         '<button class="ibtn" type="button" data-act="redo" aria-label="Rétablir (Ctrl+Maj+Z)">' + M.icon('redo', { size: 22 }) + '</button>' +
         '<button class="ibtn" type="button" data-act="drafts" aria-label="Brouillons">' + ic('drafts', 22) + '</button>' +
       '</header>' +
-      '<div class="fb-strip" data-strip></div>' +
       '<div class="fb-canvas" data-canvas>' +
         '<div class="fit fb-fit" data-fit>' +
           '<div class="fit__stage fb-stage" data-stage></div>' +
@@ -327,11 +324,10 @@
           '<div class="fb-guide fb-guide--v" data-guide-v></div><div class="fb-guide fb-guide--h" data-guide-h></div>' +
           '<div class="fb-bin" data-bin aria-hidden="true">' + M.icon('trash', { size: 18 }) + '<span>Glisser ici pour retirer</span></div>' +
         '</div>' +
+        '<div class="fb-under" data-under></div>' +
       '</div>' +
-      '<div class="fb-read" data-read aria-live="polite"></div>' +
-      '<div class="fb-tools" data-tools role="toolbar" aria-label="Outils"></div>' +
-      '<div class="fb-slots" data-slots></div>' +
-      '<footer class="fb-foot" data-foot></footer>';
+      '<div class="fb-slots" data-slots role="group" aria-label="Cases de la tenue"></div>' +
+      '<footer class="fb-bar" data-foot><div class="fb-tools" data-tools role="toolbar" aria-label="Outils de la planche"></div><div class="fb-pubwrap" data-pub></div></footer>';
   }
 
   function stageEl() { return root && root.querySelector('[data-stage]'); }
@@ -433,25 +429,13 @@
     var sel = S.sel && byUid(S.sel);
     root.querySelectorAll('.fb-pc').forEach(function (f) { f.classList.toggle('is-sel', !!sel && f.getAttribute('data-uid') === sel.uid); });
     drawOverlay();
-    // bande d'étiquettes
     var c = counts();
+    var par = parentOutfit();
     var fl = FLOORS.filter(function (f) { return f[0] === S.floor; })[0];
-    root.querySelector('[data-strip]').innerHTML =
-      '<span class="label label--sm">PLANCHE ' + (S.draftId ? 'B-' + S.draftId.slice(-4).toUpperCase() : 'EN COURS') + '</span>' +
-      '<span class="fb-strip__rule" aria-hidden="true"></span>' +
-      '<span class="label label--sm">SOL ' + M.h(fl[1].toUpperCase()) + ' · ÉCH. 1:8 · ' + S.items.length + ' PCS</span>';
-    // lecture de la sélection / dernière action
-    var rd = root.querySelector('[data-read]');
-    if (sel) {
-      var p = D.piece(sel.p);
-      rd.innerHTML = '<span class="fb-read__n">' + M.h(p.name) + '</span>' +
-        '<span class="label label--sm t-num" data-readout>' + readout(sel) + '</span>' +
-        '<button class="fb-read__x" type="button" data-act="deselect" aria-label="Désélectionner">' + M.icon('close', { size: 16 }) + '</button>';
-    } else {
-      rd.innerHTML = '<span class="label label--sm fb-read__msg">' + (S.msg ? '<b>' + (S.msg.indexOf('Annulé') === 0 ? '↶' : S.msg.indexOf('Rétabli') === 0 ? '↷' : '■') + '</b> ' + M.h(S.msg) : (S.items.length ? 'Touche une pièce pour l’ajuster · glisser, pincer, pivoter' : 'Glisser · pincer · pivoter à deux doigts')) + '</span>' +
-        '<span class="label label--sm fb-read__h">' + S.past.length + '/' + MAX_HIST + '</span>';
-    }
-    drawTools(sel);
+    var spec = root.querySelector('[data-spec]');
+    if (spec) spec.textContent = (par ? 'G' + (par.gen + 1) + ' · de @' + par.author : 'G0 · ' + c.main + '/6 pièces · ' + fl[1]);
+    drawUnder(sel);
+    drawTools();
     drawSlots(c);
     drawFoot(c);
     var u = root.querySelector('[data-act="undo"]'), r = root.querySelector('[data-act="redo"]');
@@ -459,9 +443,42 @@
     if (r) r.disabled = !S.future.length;
   }
   function readout(it) {
-    return 'X ' + pad(it.x) + ' · Y ' + pad(it.y) + ' · ' + Math.round(it.r) + '° · ' + Math.round(it.w / famDefault(it.p) * 100) + ' %';
+    return Math.round(it.r) + '° · taille ' + Math.round(it.w / famDefault(it.p) * 100) + ' %';
   }
   function pad(v) { var n = Math.round(v); return (n < 0 ? '−' : '') + String(Math.abs(n)).padStart(2, '0'); }
+
+  /* Sous la planche : panneau contextuel de la pièce sélectionnée, sinon la dernière action / l'aide. */
+  function drawUnder(sel) {
+    var u = root.querySelector('[data-under]'); if (!u) return;
+    if (!sel) {
+      var msg = S.msg ? (S.msg.indexOf('Annulé') === 0 ? '↶ ' : S.msg.indexOf('Rétabli') === 0 ? '↷ ' : '') + S.msg : '';
+      u.className = 'fb-under';
+      u.innerHTML = S.items.length
+        ? '<p class="fb-under__hint">Touche une pièce pour la régler.<span>Glisser pour déplacer · pincer pour la taille · deux doigts pour pivoter.</span></p>' + (msg ? '<p class="fb-under__msg label" aria-live="polite">' + M.h(msg) + '</p>' : '')
+        : '';
+      return;
+    }
+    var p = D.piece(sel.p), L = sel.locked;
+    u.className = 'fb-under fb-ctx' + (sel.inh ? ' is-inh' : '');
+    u.innerHTML =
+      '<div class="fb-ctx__head">' +
+        '<span class="fb-ctx__t"><b>' + M.h(p.name) + '</b><span class="label t-num" data-readout>' + (sel.inh ? '① Héritée · ' : '') + (L ? 'Verrouillée · ' : '') + readout(sel) + '</span></span>' +
+        (sel.inh
+          ? '<button class="fb-ctx__a" type="button" data-act="changeKeep" aria-label="Changer de pièce gardée">' + M.icon('swap', { size: 18 }) + 'Changer</button>'
+          : '<button class="fb-ctx__a" type="button" data-act="replace">' + M.icon('swap', { size: 18 }) + 'Remplacer</button>' +
+            '<button class="fb-ctx__a fb-ctx__a--danger" type="button" data-act="remove" aria-label="Retirer ' + M.h(p.name) + '">' + M.icon('trash', { size: 18 }) + '</button>') +
+        '<button class="fb-ctx__x" type="button" data-act="deselect" aria-label="Fermer les réglages de la pièce">' + M.icon('close', { size: 18 }) + '</button>' +
+      '</div>' +
+      '<div class="fb-ctx__row" role="toolbar" aria-label="Régler ' + M.h(p.name) + '">' +
+        tool('rotL', 'rotL', '−5°', { dis: L, aria: 'Pivoter de −5 degrés' }) +
+        tool('rotR', 'rotR', '+5°', { dis: L, aria: 'Pivoter de +5 degrés' }) +
+        tool('sizeDn', 'sizeDn', 'Réduire', { dis: L, aria: 'Réduire de 5 %' }) +
+        tool('sizeUp', 'sizeUp', 'Agrandir', { dis: L, aria: 'Agrandir de 5 %' }) +
+        tool('front', 'front', 'Devant', { aria: 'Passer devant (plan ' + plane(sel) + ')' }) +
+        tool('back', 'back', 'Derrière', { aria: 'Passer derrière (plan ' + plane(sel) + ')' }) +
+        tool('lock', L ? 'unlock' : 'lock', L ? 'Libérer' : 'Verrou', { pressed: L ? 'true' : 'false', cls: L ? 'is-on' : '', aria: L ? 'Déverrouiller la pièce' : 'Verrouiller la pièce' }) +
+      '</div>';
+  }
 
   function drawOverlay() {
     var ov = root.querySelector('[data-ovl]'); if (!ov) return;
@@ -479,7 +496,7 @@
     if (f) { f.style.left = it.x + '%'; f.style.top = it.y + '%'; f.style.width = it.w + '%'; f.style.setProperty('--r', it.r + 'deg'); }
     var s = root.querySelector('[data-sel]');
     if (s) { s.classList.toggle('is-flip', it.y < 9); s.style.left = it.x + '%'; s.style.top = it.y + '%'; s.style.width = it.w + '%'; s.style.setProperty('--r', it.r + 'deg'); }
-    var ro = root.querySelector('[data-readout]'); if (ro) ro.textContent = readout(it);
+    var ro = root.querySelector('[data-readout]'); if (ro) ro.textContent = (it.inh ? '① Héritée · ' : '') + (it.locked ? 'Verrouillée · ' : '') + readout(it);
     if (it.inh) { var tg = root.querySelector('[data-inhtag]'); if (tg) tg.setAttribute('style', inhPos(it)); }
   }
 
@@ -487,65 +504,39 @@
     o = o || {};
     return '<button class="fb-tool' + (o.cls ? ' ' + o.cls : '') + '" type="button" data-act="' + a + '"' + (o.dis ? ' disabled' : '') + (o.pressed != null ? ' aria-pressed="' + o.pressed + '"' : '') + ' aria-label="' + M.h(o.aria || label) + '">' + ic(icon, 20) + '<span>' + M.h(label) + '</span></button>';
   }
-  function drawTools(sel) {
-    var t = root.querySelector('[data-tools]'), h = '';
-    if (sel) {
-      var L = sel.locked;
-      h += tool('rotL', 'rotL', '−5°', { dis: L, aria: 'Pivoter de −5 degrés' }) +
-        tool('rotR', 'rotR', '+5°', { dis: L, aria: 'Pivoter de +5 degrés' }) +
-        tool('sizeDn', 'sizeDn', '−5 %', { dis: L, aria: 'Réduire de 5 %' }) +
-        tool('sizeUp', 'sizeUp', '+5 %', { dis: L, aria: 'Agrandir de 5 %' }) +
-        tool('front', 'front', 'Devant', { aria: 'Passer devant (plan ' + plane(sel) + ')' }) +
-        tool('back', 'back', 'Derr.', { aria: 'Passer derrière (plan ' + plane(sel) + ')' }) +
-        tool('lock', L ? 'unlock' : 'lock', L ? 'Libérer' : 'Verrou', { pressed: L ? 'true' : 'false', cls: L ? 'is-on' : '', aria: L ? 'Déverrouiller la pièce' : 'Verrouiller la pièce' });
-      if (sel.inh) {
-        h += tool('changeKeep', 'swap', 'Changer', { aria: 'Changer de pièce gardée' }) +
-          '<span class="fb-tool fb-tool--inh" role="note">' + M.inhTag(1) + '<span>Gardée</span></span>';
-      } else {
-        h += tool('replace', 'swap', 'Rempl.', { aria: 'Remplacer la pièce' }) + tool('remove', 'trash', 'Retirer', { cls: 'fb-tool--danger', aria: 'Retirer la pièce' });
-      }
-      t.className = 'fb-tools is-sel';
-    } else {
-      var n = S.items.length;
-      h += tool('catalog', 'plus', 'Ajouter', { cls: 'fb-tool--add', aria: 'Ajouter une pièce depuis le catalogue' }) +
-        tool('tidy', 'grid', 'Ranger', { dis: !n }) +
-        tool('random', 'shuffle', 'Tirage', { aria: 'Tirage aléatoire cohérent (pièces verrouillées conservées)' }) +
-        tool('compare', 'compare', 'Comparer', { aria: 'Comparer deux tenues côte à côte' }) +
-        tool('floor', 'floor', 'Sol', { aria: 'Changer le sol' }) +
-        '<button class="fb-tool fb-tool--soon" type="button" disabled aria-disabled="true" aria-label="Silhouette, bientôt — hors MVP, pas de faux essayage">' + ic('silhouette', 20) + '<span>Silh.<i>bientôt</i></span></button>';
-      t.className = 'fb-tools';
-    }
-    t.innerHTML = h;
+  /* Barre principale : toujours la même (la pièce sélectionnée a son propre panneau). */
+  function drawTools() {
+    var t = root.querySelector('[data-tools]'), n = S.items.length;
+    t.innerHTML = tool('catalog', 'plus', 'Ajouter', { cls: 'fb-tool--add', aria: 'Ajouter une pièce depuis le catalogue' }) +
+      tool('tidy', 'grid', 'Ranger', { dis: !n, aria: 'Ranger la planche' }) +
+      tool('random', 'shuffle', 'Tirage', { aria: 'Tirage au sort cohérent (les pièces verrouillées restent)' }) +
+      tool('compare', 'compare', 'Comparer', { aria: 'Comparer deux tenues côte à côte' }) +
+      tool('floor', 'floor', 'Sol', { aria: 'Changer le sol (' + FLOORS.filter(function (f) { return f[0] === S.floor; })[0][1] + ')' });
   }
   function drawSlots(c) {
     var s = root.querySelector('[data-slots]');
     var par = parentOutfit();
     var keepFam = par && S.keep ? D.piece(S.keep).family : null;
     function cell(fam, label, n, ok, req, inh) {
-      return '<button class="fb-slot' + (ok ? ' is-ok' : '') + (req && !ok ? ' is-req' : '') + '" type="button" data-act="catalog" data-fam="' + fam + '" aria-label="' + M.h(label + (ok ? ', rempli' : req ? ', requis' : ', optionnel')) + '">' +
-        '<span class="fb-slot__s" aria-hidden="true">' + (inh ? M.icon('lock', { size: 12, stroke: 2.2 }) : ok ? M.icon('check', { size: 12, stroke: 2.6 }) : '') + '</span>' +
+      return '<button class="fb-slot' + (ok ? ' is-ok' : '') + (req && !ok ? ' is-req' : '') + '" type="button" data-act="catalog" data-fam="' + fam + '" aria-label="' + M.h(label + (ok ? ', rempli' : req ? ', requis' : ', facultatif') + (inh ? ', pièce héritée' : '')) + '">' +
+        '<span class="fb-slot__s" aria-hidden="true">' + (inh ? M.icon('lock', { size: 12, stroke: 2.2 }) : ok ? M.icon('check', { size: 12, stroke: 2.6 }) : M.icon('plus', { size: 12, stroke: 2.2 })) + '</span>' +
         '<span class="fb-slot__l">' + M.h(label) + '</span>' + (n !== '' ? '<span class="fb-slot__n t-num">' + n + '</span>' : '') + '</button>';
     }
     s.innerHTML =
-      cell('haut', 'Haut / couche', '', c.haut + c.couche > 0, true, keepFam === 'haut' || keepFam === 'couche') +
+      cell('haut', 'Haut', '', c.haut + c.couche > 0, true, keepFam === 'haut' || keepFam === 'couche') +
       cell('bas', 'Bas', '', c.bas > 0, true, keepFam === 'bas') +
       cell('chaussures', 'Chaussures', '', c.chaussures > 0, true, keepFam === 'chaussures') +
-      cell('secondaire', 'Acc.', c.sec + '/4', c.sec > 0, false, false);
+      cell('secondaire', 'Accessoires', c.sec + '/4', c.sec > 0, false, false);
   }
   function drawFoot(c) {
-    var f = root.querySelector('[data-foot]');
+    var f = root.querySelector('[data-pub]');
     var miss = firstMissing();
     var par = parentOutfit();
     var gen = par ? par.gen + 1 : 0;
-    f.innerHTML =
-      '<div class="fb-count" aria-label="' + c.main + ' pièces principales sur 6, ' + c.sec + ' accessoires sur 4">' +
-        '<span class="fb-count__n t-num' + (c.main >= 3 && c.main <= 6 ? ' is-ok' : '') + '">' + c.main + '<small>/6</small></span>' +
-        '<span class="fb-count__l"><span class="label label--sm">Principales</span><span class="label label--sm">' + c.sec + '/4 acc.</span>' +
-        '<span class="fb-count__bar" aria-hidden="true">' + [1, 2, 3, 4, 5, 6].map(function (i) { return '<b class="' + (i <= c.main ? 'is-on' : '') + (i <= 3 ? ' is-min' : '') + '"></b>'; }).join('') + '</span></span>' +
-      '</div>' +
-      (miss
-        ? '<button class="btn fb-pub fb-pub--miss' + (miss.err ? ' is-err' : '') + '" type="button" data-act="miss"' + (miss.fam ? ' data-fam="' + miss.fam + '"' : '') + '>' + M.h(miss.label) + '</button>'
-        : '<button class="btn btn--primary fb-pub" type="button" data-act="publish">Publier · G' + gen + M.icon('arrowR', { size: 18 }) + '</button>');
+    f.innerHTML = miss
+      ? '<button class="btn fb-pub fb-pub--miss' + (miss.err ? ' is-err' : '') + '" type="button" data-act="miss"' + (miss.fam ? ' data-fam="' + miss.fam + '"' : '') + ' aria-label="' + M.h(miss.label + (miss.fam ? ' — ouvrir le catalogue' : '')) + '">' +
+          '<span class="fb-pub__k">' + (miss.err ? 'Limite' : 'Il manque') + '</span><span class="fb-pub__v">' + (miss.fam ? M.icon('plus', { size: 14, stroke: 2.4 }) : '') + M.h(miss.short || miss.label) + '</span></button>'
+      : '<button class="btn btn--primary fb-pub" type="button" data-act="publish">Publier G' + gen + M.icon('arrowR', { size: 18 }) + '</button>';
   }
 
   /* ------------------------------------------------------------------ dimension de la scène (4:5, centrée) */
@@ -553,7 +544,8 @@
     if (!root) return;
     var cv = root.querySelector('[data-canvas]'), fit = root.querySelector('[data-fit]');
     if (!cv || !fit) return;
-    var W = cv.clientWidth - 16, H = cv.clientHeight - 4;
+    /* la planche se cale en haut ; on garde ~112 px dessous pour le panneau de la pièce sélectionnée */
+    var W = cv.clientWidth - 16, H = cv.clientHeight - 8 - 116;
     var w = Math.max(120, Math.min(W, H * 0.8));
     fit.style.width = Math.round(w) + 'px';
     fit.style.height = Math.round(w * 1.25) + 'px';
@@ -713,6 +705,7 @@
     var b = e.target.closest('[data-act]'); if (!b || !root.contains(b) || b.disabled) return;
     var a = b.getAttribute('data-act'), it = S.sel && byUid(S.sel);
     switch (a) {
+      case 'quit': quit(); break;
       case 'undo': undo(); break;
       case 'redo': redo(); break;
       case 'drafts': openDrafts(); break;
@@ -741,6 +734,13 @@
       case 'remove': if (it) removeItem(it.uid); break;
       case 'changeKeep': if (S.parent) M.go('mutate', { id: S.parent }); break;
     }
+  }
+
+  /* Quitter le mode focus : retour à l'écran précédent (la planche reste en mémoire). */
+  function quit() {
+    M.haptic(8);
+    if (S.items.length && !S.draftId) M.toast('Planche gardée · tu la retrouves dans CREATE', { ms: 1800 });
+    M.back();
   }
 
   /* ------------------------------------------------------------------ catalogue (tiroir, 18 catégories, recherche) */
@@ -979,18 +979,28 @@
   function birth(o) {
     var body = '<div class="fb-birth">' +
       '<p class="label label--acc">' + M.h(o.code) + ' · ' + (o.parent ? 'nouvelle génération' : 'nouvelle lignée') + '</p>' +
-      '<p class="fb-birth__g">G' + o.gen + '</p><p class="fb-birth__t">' + (o.parent ? 'est née.' : 'est née.') + '</p>' +
+      '<p class="fb-birth__g">G' + (o.gen === 0 ? '<span class="fb-zero">0</span>' : o.gen) + '</p><p class="fb-birth__t">est née.</p>' +
       '<div class="fb-birth__card">' + M.renderOutfit(o, { mode: 'card' }) + '</div>' +
       '<p class="t-ed fb-birth__cap">« ' + M.h(o.caption) + ' »</p>' +
       '<p class="label label--sm">Enregistrée dans ton labo · ' + M.h(D.label) + '</p></div>';
-    var foot = '<button class="btn btn--primary" type="button" data-go="lineage" data-params=\'' + M.h(JSON.stringify({ id: o.id })) + '\' style="flex:1">' + M.icon('tree', { size: 18 }) + 'Voir l’arbre</button>' +
-      '<button class="btn btn--secondary" type="button" data-go="feed" style="flex:1">Feed</button>';
-    M.sheet({ title: 'Publié', label: 'Tenue publiée', body: body, foot: foot });
+    var foot = '<button class="btn btn--primary" type="button" data-fb-share style="flex:1.2">' + M.icon('share', { size: 18 }) + 'Partager</button>' +
+      '<button class="btn btn--secondary" type="button" data-go="lineage" data-params=\'' + M.h(JSON.stringify({ id: o.id })) + '\' style="flex:1">' + M.icon('tree', { size: 18 }) + 'Voir l’arbre</button>';
+    M.sheet({ title: 'Publié', label: 'Tenue publiée', body: body, foot: foot, onOpen: function (sh) {
+      var b = sh.querySelector('[data-fb-share]');
+      if (b) b.addEventListener('click', function () {
+        M.sheet.close();
+        setTimeout(function () {
+          if (!M._fcShare) return;
+          M._fcShare({ title: 'Partager', label: 'Partager ma tenue', outfit: o, kicker: (o.parent ? 'Mutation · ' : 'Nouvelle lignée · ') + o.code, big: 'G' + o.gen,
+            sub: o.caption || (o.parent ? 'J’ai gardé une pièce et changé le reste.' : 'À vous de la muter.'), link: 'mutation.app/t/' + o.code.toLowerCase() + '-' + String(o.id).slice(-4) });
+        }, 360);
+      });
+    } });
   }
 
   /* ------------------------------------------------------------------ écran */
   M.screen('create', {
-    title: 'Fit Builder', nav: 'create', tabbar: true, scroll: false,
+    title: 'Fit Builder', nav: 'create', tabbar: false, scroll: false,
     render: render,
     mount: function (el) {
       root = el.querySelector('[data-fb]');

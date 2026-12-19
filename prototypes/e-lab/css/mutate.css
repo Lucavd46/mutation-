@@ -16,7 +16,7 @@
 
 /* ---------- titres ---------- */
 .mu-h{font:400 46px/.9 var(--f-display);text-transform:uppercase;letter-spacing:-.005em;margin-top:18px}
-.mu-h--sm{font-size:30px;margin-top:8px}
+.mu-h--sm{font-size:28px;margin-top:16px;line-height:.95}
 .mu-ed{font:italic 400 18px/1.25 var(--f-ed);color:var(--tx);margin-top:10px;max-width:30ch}
 .mu-demo{margin-top:22px}
 
@@ -56,33 +56,34 @@
 .mu-ph__hot{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 60% at 45% 40%,rgba(255,252,240,.14),rgba(255,252,240,0) 70%),radial-gradient(ellipse 90% 80% at 50% 45%,rgba(8,8,8,0) 50%,rgba(8,8,8,.55) 100%)}
 
 /* ---------- étape 2 : planche (photo + colonne) ---------- */
-.mu-board{display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:stretch}
-.mu-stage{position:relative;height:300px;overflow:hidden;box-shadow:0 0 0 1px var(--line-2)}
-.mu-stage .fit--flatlay.fit--full .fit__stage{inset:5% 6% 5% 6%}
-.mu-stage .pc .inh-tag{font-size:8px;padding:2px 4px 2px 2px}
-.mu-stage .pc .inh-tag b{width:12px;height:12px;font-size:9px}
+.mu-board{position:relative;margin:0 calc(-1 * var(--gutter))}
+/* scène pleine largeur au format 4:5 : la tenue en cours se voit enfin */
+.mu-stage{position:relative;width:100%;aspect-ratio:4/5;max-height:480px;overflow:hidden}
+.mu-stage .fit--flatlay.fit--full .fit__stage{inset:14% 10% 4% 10%}
+.mu-stage__lab{position:absolute;left:var(--gutter);top:14px;z-index:6;display:flex;align-items:center;gap:10px;pointer-events:none;text-shadow:0 1px 3px rgba(8,8,8,.8)}
+.mu-stage__g{font:400 44px/.85 var(--f-display);color:var(--acc)}
 .mu-stage .pc-ph span,.mu-prev .pc-ph span,.mu-bstage .pc-ph span,.mu-ph .pc-ph span{display:none}
 .mu-stage .pc.mu-drop-in{animation:mu-dropin 300ms var(--ease) both}
 @keyframes mu-dropin{0%{opacity:0;transform:rotate(var(--r,0deg)) scale(1.18) translateY(-8px)}100%{opacity:1;transform:rotate(var(--r,0deg))}}
 .mu-ghost{position:absolute;aspect-ratio:1;transform:rotate(var(--r,0deg));z-index:0;display:grid;place-items:center;
   border:1.5px dashed rgba(245,245,240,.45);background:rgba(8,8,8,.32);color:rgba(245,245,240,.78);text-align:center;
-  font:600 9px/1.3 var(--f-mono);letter-spacing:.1em}
+  font:600 var(--t-mono)/1.3 var(--f-mono);letter-spacing:.1em}
 .mu-ghost span{transform:rotate(calc(-1 * var(--r,0deg)))}
 .mu-ghost.is-miss{border-color:var(--tx);color:var(--tx);animation:mu-breathe 1.6s var(--ease) infinite}
 @keyframes mu-breathe{50%{background:rgba(245,245,240,.08)}}
-.mu-board__side{display:flex;flex-direction:column;gap:10px;min-width:0}
-.mu-lock{display:flex;gap:8px;align-items:flex-start;padding:8px;outline:1.5px dashed var(--acc);outline-offset:-1px;color:var(--acc)}
+.mu-lockrow{display:flex;gap:8px;align-items:stretch;margin-top:12px}
+.mu-lock{flex:1;min-width:0;display:flex;gap:10px;align-items:center;min-height:52px;padding:8px 10px;outline:1.5px dashed var(--acc);outline-offset:-1.5px;color:var(--acc)}
 .mu-lock svg{flex:none;margin-top:1px}
 .mu-lock > span{display:flex;flex-direction:column;gap:4px;min-width:0}
-.mu-lock b{font:600 13px/1.15 var(--f-ui);color:var(--tx)}
+.mu-lock b{font:600 15px/1.15 var(--f-ui);color:var(--tx)}
 .mu-lock .label{color:var(--acc)}
-.mu-change{align-self:flex-start;min-height:36px;font-size:12px}
-.mu-rules{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-top:auto}
-.mu-rules li{display:flex;align-items:center;gap:8px;min-height:24px;border-bottom:1px solid var(--line);font:500 var(--t-mono-sm)/1 var(--f-mono);letter-spacing:.08em;color:var(--tx-2)}
+.mu-change{min-height:52px;padding:0 14px;font-size:13px}
+.mu-rules{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.mu-rules li{display:flex;align-items:center;gap:7px;min-height:22px;font:500 var(--t-mono)/1 var(--f-mono);letter-spacing:.06em;color:var(--tx-2)}
 .mu-rules li i{width:12px;height:12px;flex:none;border:1px solid var(--tx-2)}
 .mu-rules li svg{flex:none;width:12px;height:12px;color:var(--on-acc);background:var(--acc)}
 .mu-rules li.is-ok{color:var(--tx)}
-.mu-note{margin:22px 0 6px;color:var(--tx-2)}
+.mu-note{margin:18px 0 6px;color:var(--tx-2);line-height:1.5}
 
 /* cases */
 .mu-slot{padding:14px 0 6px;border-top:1px solid var(--line);scroll-margin:80px}
@@ -115,7 +116,7 @@
 @keyframes mu-ready{30%{transform:scale(1.04)}100%{transform:none}}
 
 /* ---------- étape 3 : aperçu ---------- */
-.mu-prev{position:relative;max-width:300px;margin:0 auto;box-shadow:0 0 0 1px var(--line-2),6px 6px 0 #000}
+.mu-prev{position:relative;max-width:340px;margin:0 auto;box-shadow:0 0 0 1px var(--line-2),6px 6px 0 #000}
 .mu-prev__lab{position:absolute;left:12px;top:12px;z-index:5;display:flex;flex-direction:column;gap:4px;text-shadow:0 1px 2px rgba(8,8,8,.8)}
 .mu-prev__g{font:400 52px/.85 var(--f-display);color:var(--acc)}
 .mu-prev .fit--card .fit__stage{inset:20% 4% 2% 10%}
@@ -152,7 +153,7 @@
 /* ---------- étape 4 : naissance ---------- */
 .mu-birth{position:absolute;inset:0;background:var(--bg);overflow:hidden}
 .mu-bstage{position:absolute;inset:0}
-.mu-bstage .fit--flatlay.fit--full .fit__stage{inset:calc(var(--sb) + 262px) 13% 252px 13%}
+.mu-bstage .fit--flatlay.fit--full .fit__stage{inset:calc(var(--sb) + 256px) 12% 292px 12%}
 .mu-bstage .fit .regs{inset:calc(var(--sb) + 8px) 10px 10px 10px}
 .mu-bstage .pc{transition:left 520ms var(--ease),top 520ms var(--ease),width 520ms var(--ease),transform 520ms var(--ease)}
 /* anciennes pièces : deux moitiés qui se séparent */
@@ -189,7 +190,7 @@
 .mu-birth[data-phase="3"] .mu-bg span,.mu-birth[data-phase="4"] .mu-bg span{transform:none}
 .mu-birth[data-phase="3"] .mu-bed,.mu-birth[data-phase="4"] .mu-bed{opacity:1;transform:none}
 /* bas : trait de lignée + CTA */
-.mu-bfoot{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:56px var(--gutter) 20px;display:flex;flex-direction:column;gap:12px;
+.mu-bfoot{position:absolute;left:0;right:0;bottom:0;z-index:9;padding:56px var(--gutter) 10px;display:flex;flex-direction:column;gap:10px;
   background:linear-gradient(to top,rgba(8,8,8,.96) 55%,rgba(8,8,8,0))}
 .mu-btrace{position:relative}
 .mu-trace{width:100%;height:64px;display:block;overflow:visible}
@@ -200,10 +201,13 @@
 .mu-birth[data-phase="3"] .mu-trace__n.is-new,.mu-birth[data-phase="4"] .mu-trace__n.is-new{animation:mu-node 260ms var(--ease) both 360ms}
 @keyframes mu-node{0%{transform:scale(0)}70%{transform:scale(1.4)}100%{transform:scale(1)}}
 .mu-trace__lb{display:flex;justify-content:space-between;margin-top:6px}
-.mu-bstat,.mu-bcta,.mu-bfoot .demo-mark,.mu-trace__lb{opacity:0;transform:translateY(10px);transition:opacity var(--d-2) var(--ease),transform var(--d-2) var(--ease)}
-.mu-birth[data-phase="4"] .mu-bstat,.mu-birth[data-phase="4"] .mu-bcta,.mu-birth[data-phase="4"] .mu-bfoot .demo-mark,.mu-birth[data-phase="3"] .mu-trace__lb,.mu-birth[data-phase="4"] .mu-trace__lb{opacity:1;transform:none}
-.mu-bcta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mu-bstat,.mu-bcta,.mu-trace__lb{opacity:0;transform:translateY(10px);transition:opacity var(--d-2) var(--ease),transform var(--d-2) var(--ease)}
+.mu-birth[data-phase="4"] .mu-bstat,.mu-birth[data-phase="4"] .mu-bcta,.mu-birth[data-phase="3"] .mu-trace__lb,.mu-birth[data-phase="4"] .mu-trace__lb{opacity:1;transform:none}
+.mu-bcta{display:grid;grid-template-columns:1.25fr 1fr;gap:8px}
 .mu-bcta .btn{padding:0 10px;min-height:56px}
+.mu-bend{display:flex;align-items:center;justify-content:space-between;margin-top:-4px}
+.mu-bfoot .mu-bend{opacity:0;transform:translateY(10px);transition:opacity var(--d-2) var(--ease),transform var(--d-2) var(--ease)}
+.mu-birth[data-phase="4"] .mu-bend{opacity:1;transform:none}
 
 @media (prefers-reduced-motion: reduce){
   .mu-bnew{opacity:1;transform:rotate(var(--r,0deg))}

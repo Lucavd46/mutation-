@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- RÉFÉRENCE DE STYLE — Runners argent et gris (runner_silver). Chaussure de running rétro générique vue de profil
+       (pointe à gauche), aucune marque ni logo. Mesh gris texturé (feTurbulence), overlays argent métallisé
+       (dégradés à reflets spéculaires nets), semelle épaisse avec fenêtre à bulle, lacets, ombre portée douce. -->
+  <defs>
+    <linearGradient id="rs-mesh" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a7aaae"/>
+      <stop offset="1" stop-color="#7f8287"/>
+    </linearGradient>
+    <linearGradient id="rs-silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f5f6"/>
+      <stop offset=".28" stop-color="#c3c7cc"/>
+      <stop offset=".5" stop-color="#8d9298"/>
+      <stop offset=".62" stop-color="#d9dce0"/>
+      <stop offset="1" stop-color="#9aa0a6"/>
+    </linearGradient>
+    <linearGradient id="rs-silver2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9ebee"/>
+      <stop offset=".45" stop-color="#9ca1a7"/>
+      <stop offset=".55" stop-color="#e3e6e9"/>
+      <stop offset="1" stop-color="#8c9197"/>
+    </linearGradient>
+    <linearGradient id="rs-mid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3f2ee"/>
+      <stop offset=".7" stop-color="#dcdbd6"/>
+      <stop offset="1" stop-color="#bdbcb7"/>
+    </linearGradient>
+    <linearGradient id="rs-bubble" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8eef3" stop-opacity=".9"/>
+      <stop offset=".5" stop-color="#9fb0bd" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#5d6a74" stop-opacity=".9"/>
+    </linearGradient>
+    <radialGradient id="rs-flash" cx=".35" cy=".3" r=".7">
+      <stop offset="0" stop-color="#fff" stop-opacity=".25"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="rs-holes" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="3.5" cy="3.5" r="1.5" fill="#4d5156" opacity=".55"/>
+    </pattern>
+    <filter id="rs-meshtex" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="5" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>
+      <feBlend in="SourceGraphic" in2="gm" mode="multiply" result="mul"/>
+      <feComposite in="SourceGraphic" in2="mul" operator="arithmetic" k2=".6" k3=".5" k4="-.04" result="mix"/>
+      <feComposite in="mix" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="rs-soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="rs-shadow" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="12"/></filter>
+    <clipPath id="rs-upper">
+      <path d="M76 368C72 340 92 322 128 312 170 300 206 284 236 262L262 244 338 210C356 202 372 200 384 208L404 226C418 236 436 234 452 222L478 206C496 198 512 204 520 222 532 252 534 296 528 352Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- ombre portée douce -->
+  <ellipse cx="304" cy="448" rx="245" ry="20" fill="#000" opacity=".38" filter="url(#rs-shadow)"/>
+
+  <!-- tige : mesh -->
+  <g filter="url(#rs-meshtex)">
+    <path d="M76 368C72 340 92 322 128 312 170 300 206 284 236 262L262 244 338 210C356 202 372 200 384 208L404 226C418 236 436 234 452 222L478 206C496 198 512 204 520 222 532 252 534 296 528 352Z" fill="url(#rs-mesh)"/>
+  </g>
+  <g clip-path="url(#rs-upper)">
+    <rect x="60" y="190" width="480" height="180" fill="url(#rs-holes)" opacity=".5"/>
+    <!-- overlay de pointe (mudguard) argent -->
+    <path d="M70 372C70 344 90 326 128 316 156 309 176 302 196 294 202 318 204 344 200 372Z" fill="url(#rs-silver)"/>
+    <!-- overlay d'œillets (eyestay) argent -->
+    <path d="M226 270L338 214C352 208 366 206 378 212L392 226 384 236 252 300C240 296 230 286 226 270Z" fill="url(#rs-silver2)"/>
+    <!-- vague latérale argent -->
+    <path d="M190 372C230 330 300 302 372 290 420 282 470 284 528 296L530 330C476 318 420 318 372 326 300 338 250 352 226 372Z" fill="url(#rs-silver)"/>
+    <!-- contrefort de talon argent -->
+    <path d="M462 372C456 322 464 270 488 226 500 214 514 212 522 226 534 262 536 312 530 372Z" fill="url(#rs-silver2)"/>
+    <!-- reflets spéculaires nets (flash) -->
+    <path d="M206 360C250 330 310 312 380 302" stroke="#fff" stroke-width="3" fill="none" opacity=".85"/>
+    <path d="M96 340C110 328 132 322 160 316" stroke="#fff" stroke-width="2.5" fill="none" opacity=".8"/>
+    <path d="M486 240C478 270 476 300 478 340" stroke="#fff" stroke-width="3" fill="none" opacity=".7"/>
+    <path d="M240 272L330 228" stroke="#fff" stroke-width="2" fill="none" opacity=".75"/>
+    <rect width="600" height="600" fill="url(#rs-flash)"/>
+    <path d="M80 370H530" stroke="#222" stroke-width="10" opacity=".35" filter="url(#rs-soft)"/>
+  </g>
+
+  <!-- col rembourré + languette -->
+  <path d="M382 214C378 200 380 186 390 178 398 172 410 172 416 178 420 190 418 204 412 216 404 226 392 226 382 214Z" fill="#94989d"/>
+  <path d="M390 180C398 174 408 174 414 179" stroke="#d4d7da" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M386 206C384 196 386 188 392 184" stroke="#fff" stroke-width="1.5" fill="none" opacity=".45"/>
+  <path d="M404 226C418 236 436 234 452 222L478 206C468 216 444 236 420 238 410 238 404 232 404 226Z" fill="#4e5257"/>
+  <!-- tirette de talon -->
+  <path d="M508 210C510 200 516 194 524 196 528 204 526 214 520 222Z" fill="#5e6267"/><path d="M512 206C514 200 518 198 522 199" stroke="#c9cdd1" stroke-width="1.5" fill="none"/>
+
+  <!-- œillets + lacets -->
+  <g fill="#3b3e42">
+    <circle cx="258" cy="276" r="3.6"/><circle cx="282" cy="264" r="3.6"/><circle cx="306" cy="252" r="3.6"/><circle cx="330" cy="240" r="3.6"/><circle cx="354" cy="228" r="3.6"/><circle cx="376" cy="218" r="3.6"/>
+  </g>
+  <g stroke="#cfd2d6" stroke-width="5.5" stroke-linecap="round" fill="none">
+    <path d="M250 270L276 252"/><path d="M274 258L300 240"/><path d="M298 246L324 228"/><path d="M322 234L348 216"/><path d="M346 222L370 206"/>
+  </g>
+  <g stroke="#8a8e93" stroke-width="1.2" stroke-linecap="round" fill="none" opacity=".9">
+    <path d="M251 273L277 255"/><path d="M275 261L301 243"/><path d="M299 249L325 231"/><path d="M323 237L349 219"/><path d="M347 225L371 209"/>
+  </g>
+  <path d="M370 206C382 196 392 200 388 212 384 224 370 232 360 244" stroke="#cfd2d6" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M376 204C392 210 394 226 384 242" stroke="#b7bbc0" stroke-width="4" fill="none" stroke-linecap="round"/>
+
+  <!-- coutures (pointillés) -->
+  <g fill="none" stroke="#3c4044" stroke-width="1.2" stroke-dasharray="3.5 3" opacity=".75">
+    <path d="M200 368C204 342 202 318 196 296"/>
+    <path d="M232 268L336 218C350 212 364 210 376 216"/>
+    <path d="M200 364C240 332 304 310 372 300 420 292 468 294 526 304"/>
+    <path d="M468 366C462 320 470 272 490 234"/>
+    <path d="M104 332C122 324 146 318 170 312"/>
+  </g>
+
+  <!-- semelle intermédiaire épaisse + fenêtre à bulle -->
+  <path d="M74 350C86 364 108 372 140 372H532C540 384 540 404 530 418 420 426 190 426 104 418 82 410 66 382 74 350Z" fill="url(#rs-mid)"/>
+  <path d="M74 350C86 364 108 372 140 372H532" stroke="#9b9a95" stroke-width="2" fill="none"/>
+  <path d="M96 404C190 410 420 410 530 402" stroke="#b5b4ae" stroke-width="1.5" fill="none"/>
+  <path d="M410 382H504C512 382 516 388 516 396V402C516 408 512 410 504 410H410C402 410 398 406 398 400V392C398 386 402 382 410 382Z" fill="url(#rs-bubble)"/>
+  <path d="M440 384V408M470 384V408" stroke="#5d6a74" stroke-width="1.4" opacity=".7"/>
+  <path d="M406 387H508" stroke="#fff" stroke-width="2" opacity=".85"/>
+  <path d="M112 380C200 384 380 384 520 380" stroke="#fff" stroke-width="2.5" fill="none" opacity=".7"/>
+  <!-- semelle extérieure crantée -->
+  <path d="M102 417C190 426 420 426 530 418 532 426 528 432 520 434 410 438 190 438 108 430 96 428 92 420 102 417Z" fill="#3a3c3f"/>
+  <g stroke="#1f2022" stroke-width="2" opacity=".8">
+    <path d="M120 424V434M140 425V435M170 425V436M200 426V436M230 426V436M260 426V437M290 426V437M320 426V437M350 426V437M380 426V437M410 425V436M440 424V435M470 423V434M500 421V433"/>
+  </g>
+</svg>

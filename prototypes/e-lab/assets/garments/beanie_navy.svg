@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- Bonnet marine (beanie_navy). Laine mate côtelée avec revers. Illustration maison générique, aucune marque ni logo. Fond transparent. -->
+  <defs>
+    <linearGradient id="bn-round" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset=".22" stop-color="#000" stop-opacity=".08"/>
+      <stop offset=".42" stop-color="#fff" stop-opacity=".12"/><stop offset=".7" stop-color="#000" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".6"/>
+    </linearGradient>
+    <linearGradient id="bn-vert" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3e4a70"/><stop offset="1" stop-color="#232c4a"/>
+    </linearGradient>
+    <pattern id="bn-rib" width="12" height="600" patternUnits="userSpaceOnUse">
+      <rect width="12" height="600" fill="#232c4a"/>
+      <rect x="0" width="5" height="600" fill="#151b33"/>
+      <rect x="7" width="2.2" height="600" fill="#3e4a70" opacity=".7"/>
+    </pattern>
+    <pattern id="bn-ribc" width="13" height="600" patternUnits="userSpaceOnUse">
+      <rect width="13" height="600" fill="#232c4a"/>
+      <rect x="0" width="5.5" height="600" fill="#151b33"/>
+      <rect x="7.5" width="2.4" height="600" fill="#3e4a70" opacity=".75"/>
+    </pattern>
+    <filter id="bn-fab" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.6 .5" numOctaves="3" seed="21" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>
+      <feBlend in="SourceGraphic" in2="gm" mode="multiply" result="mul"/>
+      <feComposite in="SourceGraphic" in2="mul" operator="arithmetic" k2=".7" k3=".45" k4="-.04" result="mix"/>
+      <feComposite in="mix" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="bn-fold" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="bn-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="bn-shadow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+    <clipPath id="bn-cd"><path d="M150 360C142 236 214 140 300 140 386 140 458 236 450 360Z"/></clipPath>
+    <clipPath id="bn-cc"><path d="M136 340C220 326 380 326 464 340L470 452C380 466 220 466 130 452Z"/></clipPath>
+  </defs>
+  <ellipse cx="300" cy="482" rx="200" ry="20" fill="#000" opacity=".42" filter="url(#bn-shadow)"/>
+  <g filter="url(#bn-fab)">
+    <path d="M150 360C142 236 214 140 300 140 386 140 458 236 450 360Z" fill="url(#bn-vert)"/>
+  </g>
+  <g clip-path="url(#bn-cd)">
+    <g fill="none" stroke="#151b33" stroke-width="5" opacity=".75">
+      <path d="M276.0 140Q162.0 230 142.5 362"/>
+      <path d="M277.6 140Q171.2 230 153.0 362"/>
+      <path d="M279.2 140Q180.4 230 163.5 362"/>
+      <path d="M280.8 140Q189.6 230 174.0 362"/>
+      <path d="M282.4 140Q198.8 230 184.5 362"/>
+      <path d="M284.0 140Q208.0 230 195.0 362"/>
+      <path d="M285.6 140Q217.2 230 205.5 362"/>
+      <path d="M287.2 140Q226.4 230 216.0 362"/>
+      <path d="M288.8 140Q235.6 230 226.5 362"/>
+      <path d="M290.4 140Q244.8 230 237.0 362"/>
+      <path d="M292.0 140Q254.0 230 247.5 362"/>
+      <path d="M293.6 140Q263.2 230 258.0 362"/>
+      <path d="M295.2 140Q272.4 230 268.5 362"/>
+      <path d="M296.8 140Q281.6 230 279.0 362"/>
+      <path d="M298.4 140Q290.8 230 289.5 362"/>
+      <path d="M300.0 140Q300.0 230 300.0 362"/>
+      <path d="M301.6 140Q309.2 230 310.5 362"/>
+      <path d="M303.2 140Q318.4 230 321.0 362"/>
+      <path d="M304.8 140Q327.6 230 331.5 362"/>
+      <path d="M306.4 140Q336.8 230 342.0 362"/>
+      <path d="M308.0 140Q346.0 230 352.5 362"/>
+      <path d="M309.6 140Q355.2 230 363.0 362"/>
+      <path d="M311.2 140Q364.4 230 373.5 362"/>
+      <path d="M312.8 140Q373.6 230 384.0 362"/>
+      <path d="M314.4 140Q382.8 230 394.5 362"/>
+      <path d="M316.0 140Q392.0 230 405.0 362"/>
+      <path d="M317.6 140Q401.2 230 415.5 362"/>
+      <path d="M319.2 140Q410.4 230 426.0 362"/>
+      <path d="M320.8 140Q419.6 230 436.5 362"/>
+      <path d="M322.4 140Q428.8 230 447.0 362"/>
+      <path d="M324.0 140Q438.0 230 457.5 362"/>
+    </g>
+    <g fill="none" stroke="#3e4a70" stroke-width="1.6" opacity=".45" transform="translate(4 0)">
+      <path d="M276.0 140Q162.0 230 142.5 362"/>
+      <path d="M277.6 140Q171.2 230 153.0 362"/>
+      <path d="M279.2 140Q180.4 230 163.5 362"/>
+      <path d="M280.8 140Q189.6 230 174.0 362"/>
+      <path d="M282.4 140Q198.8 230 184.5 362"/>
+      <path d="M284.0 140Q208.0 230 195.0 362"/>
+      <path d="M285.6 140Q217.2 230 205.5 362"/>
+      <path d="M287.2 140Q226.4 230 216.0 362"/>
+      <path d="M288.8 140Q235.6 230 226.5 362"/>
+      <path d="M290.4 140Q244.8 230 237.0 362"/>
+      <path d="M292.0 140Q254.0 230 247.5 362"/>
+      <path d="M293.6 140Q263.2 230 258.0 362"/>
+      <path d="M295.2 140Q272.4 230 268.5 362"/>
+      <path d="M296.8 140Q281.6 230 279.0 362"/>
+      <path d="M298.4 140Q290.8 230 289.5 362"/>
+      <path d="M300.0 140Q300.0 230 300.0 362"/>
+      <path d="M301.6 140Q309.2 230 310.5 362"/>
+      <path d="M303.2 140Q318.4 230 321.0 362"/>
+      <path d="M304.8 140Q327.6 230 331.5 362"/>
+      <path d="M306.4 140Q336.8 230 342.0 362"/>
+      <path d="M308.0 140Q346.0 230 352.5 362"/>
+      <path d="M309.6 140Q355.2 230 363.0 362"/>
+      <path d="M311.2 140Q364.4 230 373.5 362"/>
+      <path d="M312.8 140Q373.6 230 384.0 362"/>
+      <path d="M314.4 140Q382.8 230 394.5 362"/>
+      <path d="M316.0 140Q392.0 230 405.0 362"/>
+      <path d="M317.6 140Q401.2 230 415.5 362"/>
+      <path d="M319.2 140Q410.4 230 426.0 362"/>
+      <path d="M320.8 140Q419.6 230 436.5 362"/>
+      <path d="M322.4 140Q428.8 230 447.0 362"/>
+      <path d="M324.0 140Q438.0 230 457.5 362"/>
+    </g>
+    <rect width="600" height="600" fill="url(#bn-round)"/>
+    <ellipse cx="300" cy="150" rx="70" ry="26" fill="#000" opacity=".25" filter="url(#bn-fold)"/>
+    <ellipse cx="250" cy="230" rx="50" ry="70" fill="#fff" opacity=".1" filter="url(#bn-fold)"/>
+    <path d="M150 350C230 336 370 336 450 350" stroke="#000" stroke-width="22" fill="none" opacity=".5" filter="url(#bn-fold)"/>
+  </g>
+  <!-- fronce du sommet -->
+  <path d="M284 146C292 140 308 140 316 146" stroke="#151b33" stroke-width="4" fill="none" opacity=".8"/>
+  <!-- revers -->
+  <g filter="url(#bn-fab)"><path d="M136 340C220 326 380 326 464 340L470 452C380 466 220 466 130 452Z" fill="url(#bn-ribc)"/></g>
+  <g clip-path="url(#bn-cc)">
+    <rect width="600" height="600" fill="url(#bn-round)"/>
+    <path d="M136 342C220 328 380 328 464 342" stroke="#3e4a70" stroke-width="8" fill="none" opacity=".5" filter="url(#bn-soft)"/>
+    <path d="M130 452C220 466 380 466 470 452" stroke="#000" stroke-width="14" fill="none" opacity=".45" filter="url(#bn-fold)"/>
+    <ellipse cx="260" cy="380" rx="90" ry="20" fill="#fff" opacity=".1" filter="url(#bn-fold)"/>
+  </g>
+  <path d="M136 340C220 326 380 326 464 340" stroke="#151b33" stroke-width="1.6" fill="none" opacity=".9"/>
+  <!-- bords légèrement irréguliers de la maille -->
+  <path d="M132 452C220 466 380 466 468 452" stroke="#151b33" stroke-width="2" fill="none" stroke-dasharray="3 2" opacity=".8"/>
+
+</svg>

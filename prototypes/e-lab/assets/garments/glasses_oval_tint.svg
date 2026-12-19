@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- Lunettes ovales teintées rose fumé (glasses_oval_tint). Cerclage et branches fines argent, verres translucides avec reflet. Illustration maison générique, aucune marque ni logo. Fond transparent. -->
+  <defs>
+    <radialGradient id="go-lens" cx=".4" cy=".35" r=".75">
+      <stop offset="0" stop-color="#f6cfd9" stop-opacity=".55"/><stop offset=".6" stop-color="#d98aa3" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#8e3e5c" stop-opacity=".85"/>
+    </radialGradient>
+    <linearGradient id="go-metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f7f8f9"/><stop offset=".35" stop-color="#b3b8bd"/><stop offset=".55" stop-color="#6d7278"/>
+      <stop offset=".75" stop-color="#d7dadd"/><stop offset="1" stop-color="#8f949a"/>
+    </linearGradient>
+    <linearGradient id="go-tint-shadow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c25b7d" stop-opacity="0"/><stop offset=".5" stop-color="#c25b7d" stop-opacity=".35"/><stop offset="1" stop-color="#c25b7d" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="go-fold" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="go-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="go-shadow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+  </defs>
+  <ellipse cx="300" cy="392" rx="230" ry="16" fill="#000" opacity=".38" filter="url(#go-shadow)"/>
+  <!-- ombre colorée projetée par les verres -->
+  <ellipse cx="196" cy="380" rx="80" ry="14" fill="url(#go-tint-shadow)" filter="url(#go-soft)"/>
+  <ellipse cx="404" cy="380" rx="80" ry="14" fill="url(#go-tint-shadow)" filter="url(#go-soft)"/>
+  <!-- branches repliées vues en perspective derrière -->
+  <path d="M106 282C112 300 150 330 250 336" stroke="#8f949a" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M494 282C488 300 450 330 350 336" stroke="#7b8086" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M250 336C262 336 268 332 270 326" stroke="#c9a3b0" stroke-width="7" fill="none" stroke-linecap="round" opacity=".9"/>
+  <path d="M350 336C338 336 332 332 330 326" stroke="#c9a3b0" stroke-width="7" fill="none" stroke-linecap="round" opacity=".9"/>
+  <!-- verres -->
+  <ellipse cx="196" cy="276" rx="92" ry="66" fill="url(#go-lens)"/>
+  <ellipse cx="404" cy="276" rx="92" ry="66" fill="url(#go-lens)"/>
+  <!-- reflets du flash -->
+  <path d="M136 240C150 222 172 212 196 210" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" opacity=".7"/>
+  <path d="M344 240C358 222 380 212 404 210" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" opacity=".7"/>
+  <path d="M230 320L262 286" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>
+  <path d="M438 320L470 286" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>
+  <ellipse cx="170" cy="300" rx="40" ry="18" fill="#fff" opacity=".08" filter="url(#go-soft)"/>
+  <!-- cerclage fin métal -->
+  <ellipse cx="196" cy="276" rx="92" ry="66" fill="none" stroke="url(#go-metal)" stroke-width="4.5"/>
+  <ellipse cx="404" cy="276" rx="92" ry="66" fill="none" stroke="url(#go-metal)" stroke-width="4.5"/>
+  <!-- pont double -->
+  <path d="M284 258C292 246 308 246 316 258" stroke="url(#go-metal)" stroke-width="5" fill="none"/>
+  <path d="M282 236C294 226 306 226 318 236" stroke="url(#go-metal)" stroke-width="3.5" fill="none"/>
+  <!-- plaquettes -->
+  <ellipse cx="270" cy="300" rx="7" ry="13" fill="#e9d6dc" opacity=".75" stroke="#b7bcc1" stroke-width="1.5"/>
+  <ellipse cx="330" cy="300" rx="7" ry="13" fill="#e9d6dc" opacity=".75" stroke="#b7bcc1" stroke-width="1.5"/>
+  <!-- charnières -->
+  <rect x="98" y="262" width="14" height="22" rx="3" fill="url(#go-metal)"/>
+  <rect x="488" y="262" width="14" height="22" rx="3" fill="url(#go-metal)"/>
+  <circle cx="105" cy="273" r="2" fill="#555a60"/><circle cx="495" cy="273" r="2" fill="#555a60"/>
+
+</svg>

@@ -54,3 +54,13 @@ Toute modification d'un contrat partagé (API, modèle de données, design token
 **D-023 · Détourage** : on-device d'abord (ML Kit Subject Segmentation sur Android — bêta sans SLA —, Vision sur iOS), repli serveur rembg + BiRefNet (licence MIT) dans un conteneur isolé. BRIA RMBG-2.0 (licence non commerciale) interdit, avec test CI. — 05, 10 · ACCEPTÉ.
 
 **D-024 · Contrastes** : B utilise un texte #111111 sur l'orange #FF4F00 (5,73:1) ; C doit corriger le rose et le jaune en texte (UX §9). Corrections appliquées à la direction retenue uniquement. — 03, 04 · ACCEPTÉ.
+
+## Retour de luca — 18/12/2026 soir
+
+**D-025 · Direction artistique : E « AFTERHOURS LAB » = 70 % A Afterhours + 30 % B Specimen** (choix de luca, son message du 18/12 22:16 remplace sa réponse « A ET C » de 22:12). Spécification : prototypes/e-lab/SPEC.md. Le prototype D (A×C) est archivé. — 03, 04 · ACCEPTÉ.
+
+**D-026 · Bêta élargie.** Ajouts demandés par luca : BATTLE 1 vs 1, SWIPE DUEL (comparaison instantanée de deux tenues), Passeport de pièce, statistiques de transmission, mini-jeu Devine l'ancêtre. Ordre de priorité inchangé : la boucle publier → muter → ADN est livrée et stable AVANT ces ajouts. Remplace D-004 pour BATTLE (rating Glicko-2 et vote Bradley-Terry conservés). — 01, 02, 08 · ACCEPTÉ.
+
+**D-027 · Pas de publication externe pour le moment.** Pas de test manuel sur Instagram/TikTok ; on construit d'abord une version jouable testée en privé. Clôt D-012. — 12 · ACCEPTÉ.
+
+**D-028 · Avant la vague 3 : prototype haute fidélité E** (onboarding, feed, Fit Builder, mutation, arbre, Battle, profil, découverte des vêtements), relu par un agent critique UX/UI indépendant, puis validé par luca. — 04 · EN COURS.

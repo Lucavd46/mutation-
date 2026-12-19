@@ -1,0 +1,87 @@
+/* ==========================================================================
+   MUTATION — AFTERHOURS LAB · design tokens (SPEC.md fait foi)
+   70 % Afterhours (nuit, flash, vert électrique) · 30 % Specimen (labo, mono, filets)
+   Ne modifier qu'avec l'accord de FRONT-CORE (contrat partagé).
+   ========================================================================== */
+:root{
+  /* — Couleurs : fond & surfaces (A) — */
+  --bg:#080808;          /* fond app */
+  --s1:#121212;          /* surface 1 (cartes, feuilles) */
+  --s2:#202020;          /* surface 2 (survol, champs) */
+  --s3:#2A2A28;          /* surface 3 (pressé) */
+  --line:#2C2C2A;        /* filet 1 px, croix de repérage sur noir */
+  --line-2:#3A3A37;      /* filet appuyé */
+  --tx:#F5F5F0;          /* texte principal ≈ 18:1 */
+  --tx-2:#8E8E87;        /* texte secondaire ≈ 6:1 */
+  --tx-3:#5C5C57;        /* texte désactivé / décor (jamais pour une info) */
+
+  /* — Accents — */
+  --acc:#C3FF00;         /* accent unique : MUTATE, héritée, génération active, succès */
+  --on-acc:#080808;      /* texte sur accent ≈ 16:1 */
+  --acc-dim:rgba(195,255,0,.14);
+  --cobalt:#4C6BFF;      /* lignée / branches / sélection dans l'arbre. JAMAIS une action. ≥14 px */
+  --cobalt-dim:rgba(76,107,255,.18);
+  --red:#FF3D2E;         /* Arena/Battle (live, chrono) + erreurs uniquement */
+  --red-dim:rgba(255,61,46,.16);
+  --warn:#FFB020;
+
+  /* — Photo au flash — */
+  --photo-cross:rgba(245,245,240,.4);   /* croix de repérage sur photo */
+  --scrim-top:linear-gradient(to bottom,rgba(8,8,8,.72),rgba(8,8,8,0));
+  --scrim-bottom:linear-gradient(to top,rgba(8,8,8,.86),rgba(8,8,8,0));
+
+  /* — Typographies (Google Fonts, rien d'autre) — */
+  --f-display:'Anton', Impact, 'Arial Narrow', sans-serif;      /* titres, G-numéros */
+  --f-ui:'Inter Tight', system-ui, -apple-system, sans-serif;     /* UI */
+  --f-mono:'IBM Plex Mono', ui-monospace, Menlo, monospace;       /* étiquettes techniques */
+  --f-ed:'Newsreader', Georgia, serif;                            /* légendes italiques, parcimonie */
+
+  /* — Échelle typographique (px) — */
+  --t-hero:88px;   /* Anton, onboarding */
+  --t-d1:56px;     /* Anton, G-numéros géants */
+  --t-d2:40px;     /* Anton, titres d'écran */
+  --t-d3:28px;     /* Anton, sous-titres */
+  --t-h1:22px;     /* Inter Tight 700 */
+  --t-h2:18px;     /* Inter Tight 600 */
+  --t-body:15px;   /* Inter Tight 400 */
+  --t-sm:13px;
+  --t-mono:11px;   /* étiquettes mono (uppercase, +.08em) */
+  --t-mono-sm:10px;
+
+  /* — Espacements : grille 4 pt — */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px;
+  --sp-6:24px; --sp-8:32px; --sp-10:40px; --sp-12:48px; --sp-16:64px;
+  --gutter:16px;          /* marge latérale des écrans */
+
+  /* — Géométrie — */
+  --radius:0;             /* angles vifs partout, aucune carte arrondie */
+  --hair:1px;             /* filet */
+  --tap:44px;             /* cible tactile minimale */
+  --mutate:64px;          /* bouton MUTATE du rail */
+
+  /* — Coquille téléphone — */
+  --phone-w:412px; --phone-h:915px;   /* Galaxy A56 */
+  --sb:32px;              /* barre d'état */
+  --nav:68px;             /* barre de nav basse */
+
+  /* — Motion (nette) — */
+  --ease:cubic-bezier(.3,0,0,1);
+  --ease-in:cubic-bezier(.4,0,1,1);
+  --d-1:120ms;            /* micro (toggle, pression) */
+  --d-2:200ms;            /* standard (onglets, chips, toast) */
+  --d-3:320ms;            /* écran, feuille */
+  --d-draw:400ms;         /* traits de lignée qui se dessinent */
+
+  /* — Z-index — */
+  --z-screen:1;
+  --z-screen-top:2;       /* écran entrant */
+  --z-floating:10;        /* rails, en-têtes flottants dans un écran */
+  --z-nav:40;
+  --z-status:50;
+  --z-sheet:60;
+  --z-toast:70;
+  --z-flash:80;
+}
+@media (prefers-reduced-motion: reduce){
+  :root{ --d-1:0ms; --d-2:0ms; --d-3:0ms; --d-draw:0ms; }
+}

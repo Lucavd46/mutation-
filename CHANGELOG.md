@@ -4,6 +4,26 @@
 ### Ajouté
 - Outillage Claude Code : skills Superpowers 7.1.0 et Graphify dans `.claude/skills/`, skills `playwright-e2e`, `context7-docs`, `codex-review`, agents `independent-reviewer` et `ui-quality-reviewer`, `.mcp.json` (Playwright, Context7), hook SessionStart et scripts `scripts/claude/` (installation, diagnostic). Voir `docs/TOOLING.md`.
 
+## [0.3.0-prototype] — 2026-12-19 (soir)
+### Modifié
+- Vêtements posés à leur taille réelle en cm et composés en flat lay (haut, bas sous l'ourlet, paire de chaussures, accessoires) ; la tenue remplit la scène (unités de conteneur).
+- Composition « portrait » (chaussures sous l'ourlet) pour les cartes hautes de Battle et Swipe Duel.
+- Grain du fond divisé par 4,5, sol plus sombre et plus uni.
+- 37 icônes redessinées (versions pleines pour l'onglet actif) ; textes secondaires agrandis (mono 12/11, petit 14).
+- Battle en plein écran : entrée animée, VS, compte à rebours, vote par glissé vers le haut, appui long, tap ou bouton, tendance en direct, révélation en volet, série de victoires, revanche, Battle en direct simulée ; Swipe Duel sur la même mise en scène.
+### Ajouté
+- 11 photos réelles de plus (46/51), crédits et licences dans assets/photos/CREDITS.md.
+### Corrigé
+- Baskets coupées dans l'aperçu de mutation et ailleurs.
+
+## [0.2.0-prototype] — 2026-12-19
+### Ajouté
+- Prototype haute fidélité multi-écrans AFTERHOURS LAB (70 % Afterhours, 30 % Specimen) : onboarding, feed, mutation, Fit Builder, Explore, fiche pièce, arbre généalogique, passeport de pièce, Devine l'ancêtre, Arena, Battle 1 vs 1, Swipe Duel, profil.
+- 35 photos réelles de vêtements détourées (Clothing dataset, CC0 1.0), crédits dans assets/photos/CREDITS.md.
+- Critique UX indépendante (docs/UX_CRITIQUE.md) et corrections des défauts bloquants.
+### Archivé
+- Prototype D (fusion A×C), remplacé par la demande A+B.
+
 ## [0.1.0-conception] — 2026-12-18
 ### Ajouté
 - Documents de conception : PRODUCT, GAME_DESIGN, BRANDING, BUSINESS, UX_UI, ARCHITECTURE, DATABASE, RECOMMENDATION, CONCEPT (synthèse).

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- Lunettes masque enveloppantes (glasses_shield). Verre unique miroir irisé bleu-violet, monture noire fine. Illustration maison générique, aucune marque ni logo. Fond transparent. -->
+  <defs>
+    <linearGradient id="gs-iri" x1="0" y1="0" x2="1" y2=".6">
+      <stop offset="0" stop-color="#2a3d9e"/><stop offset=".22" stop-color="#4f7fe0"/><stop offset=".4" stop-color="#7a4fd0"/>
+      <stop offset=".55" stop-color="#c25ab8"/><stop offset=".7" stop-color="#5a3aa8"/><stop offset=".86" stop-color="#2fa0c8"/><stop offset="1" stop-color="#1d2a6e"/>
+    </linearGradient>
+    <linearGradient id="gs-mirror" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".32" stop-color="#fff" stop-opacity=".08"/>
+      <stop offset=".5" stop-color="#000" stop-opacity=".25"/><stop offset=".62" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity=".4"/>
+    </linearGradient>
+    <linearGradient id="gs-frame" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a4a50"/><stop offset=".4" stop-color="#1b1b1e"/><stop offset="1" stop-color="#0a0a0b"/>
+    </linearGradient>
+    <filter id="gs-fold" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="gs-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="gs-shadow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+    <clipPath id="gs-clip"><path d="M70 250C70 214 120 196 300 196 480 196 530 214 530 250 530 300 504 352 440 362 392 370 356 350 336 322 324 306 314 300 300 300 286 300 276 306 264 322 244 350 208 370 160 362 96 352 70 300 70 250Z"/></clipPath>
+  </defs>
+  <ellipse cx="300" cy="400" rx="240" ry="16" fill="#000" opacity=".42" filter="url(#gs-shadow)"/>
+  <!-- branches (perspective, derrière) -->
+  <path d="M78 226C64 250 70 300 120 330" stroke="#121214" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <path d="M522 226C536 250 530 300 480 330" stroke="#0d0d0f" stroke-width="9" fill="none" stroke-linecap="round"/>
+  <!-- verre unique enveloppant -->
+  <path d="M70 250C70 214 120 196 300 196 480 196 530 214 530 250 530 300 504 352 440 362 392 370 356 350 336 322 324 306 314 300 300 300 286 300 276 306 264 322 244 350 208 370 160 362 96 352 70 300 70 250Z" fill="url(#gs-iri)"/>
+  <g clip-path="url(#gs-clip)">
+    <rect width="600" height="600" fill="url(#gs-mirror)"/>
+    <!-- reflet de la ville / du flash dans le miroir -->
+    <path d="M60 280C160 262 440 262 540 280" stroke="#fff" stroke-width="3" fill="none" opacity=".55"/>
+    <path d="M60 292C160 276 440 276 540 292" stroke="#0a0a14" stroke-width="10" fill="none" opacity=".35" filter="url(#gs-soft)"/>
+    <path d="M110 214L170 344" stroke="#fff" stroke-width="22" opacity=".18" filter="url(#gs-soft)"/>
+    <path d="M150 210L196 320" stroke="#fff" stroke-width="6" opacity=".35"/>
+    <ellipse cx="430" cy="232" rx="60" ry="14" fill="#fff" opacity=".35" filter="url(#gs-soft)"/>
+    <path d="M60 350C150 330 450 330 540 350" stroke="#000" stroke-width="26" fill="none" opacity=".35" filter="url(#gs-fold)"/>
+  </g>
+  <path d="M70 250C70 214 120 196 300 196 480 196 530 214 530 250 530 300 504 352 440 362 392 370 356 350 336 322 324 306 314 300 300 300 286 300 276 306 264 322 244 350 208 370 160 362 96 352 70 300 70 250Z" fill="none" stroke="#000" stroke-width="2" opacity=".6"/>
+  <!-- barre supérieure noire fine -->
+  <path d="M66 236C70 206 124 190 300 190 476 190 530 206 534 236 520 214 470 204 300 204 130 204 80 214 66 236Z" fill="url(#gs-frame)"/>
+  <path d="M120 198C180 194 420 194 480 198" stroke="#8a8a92" stroke-width="1.5" fill="none" opacity=".7"/>
+  <!-- pont / plaquette nasale -->
+  <path d="M276 304C286 296 314 296 324 304L330 330C318 318 282 318 270 330Z" fill="#141416" opacity=".9"/>
+  <!-- vis latérales -->
+  <circle cx="82" cy="228" r="3" fill="#77777e"/><circle cx="518" cy="228" r="3" fill="#77777e"/>
+
+</svg>

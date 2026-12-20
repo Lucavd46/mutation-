@@ -1,0 +1,1851 @@
+{
+ "label": "Données de démonstration — fictives (D-005, is_demo)",
+ "categories": [
+  {
+   "id": "tshirt",
+   "label": "T-shirts",
+   "family": "haut"
+  },
+  {
+   "id": "maillot",
+   "label": "Maillots",
+   "family": "haut"
+  },
+  {
+   "id": "hoodie",
+   "label": "Hoodies",
+   "family": "haut"
+  },
+  {
+   "id": "pull",
+   "label": "Pulls",
+   "family": "haut"
+  },
+  {
+   "id": "veste",
+   "label": "Vestes",
+   "family": "couche"
+  },
+  {
+   "id": "manteau",
+   "label": "Manteaux",
+   "family": "couche"
+  },
+  {
+   "id": "jean",
+   "label": "Jeans",
+   "family": "bas"
+  },
+  {
+   "id": "baggy",
+   "label": "Baggys",
+   "family": "bas"
+  },
+  {
+   "id": "cargo",
+   "label": "Cargos",
+   "family": "bas"
+  },
+  {
+   "id": "jogging",
+   "label": "Joggings",
+   "family": "bas"
+  },
+  {
+   "id": "short",
+   "label": "Shorts",
+   "family": "bas"
+  },
+  {
+   "id": "chaussures",
+   "label": "Sneakers & chaussures",
+   "family": "chaussures"
+  },
+  {
+   "id": "casquette",
+   "label": "Casquettes",
+   "family": "secondaire"
+  },
+  {
+   "id": "bonnet",
+   "label": "Bonnets",
+   "family": "secondaire"
+  },
+  {
+   "id": "lunettes",
+   "label": "Lunettes",
+   "family": "secondaire"
+  },
+  {
+   "id": "sac",
+   "label": "Sacs",
+   "family": "secondaire"
+  },
+  {
+   "id": "bijoux",
+   "label": "Bijoux",
+   "family": "secondaire"
+  },
+  {
+   "id": "accessoire",
+   "label": "Accessoires",
+   "family": "secondaire"
+  }
+ ],
+ "universes": [
+  {
+   "id": "streetwear",
+   "label": "Streetwear",
+   "code": "STR"
+  },
+  {
+   "id": "y2k",
+   "label": "Y2K",
+   "code": "Y2K"
+  },
+  {
+   "id": "archive",
+   "label": "Archive",
+   "code": "ARC"
+  },
+  {
+   "id": "opium",
+   "label": "Opium",
+   "code": "OPM"
+  },
+  {
+   "id": "skate",
+   "label": "Skate",
+   "code": "SKT"
+  },
+  {
+   "id": "workwear",
+   "label": "Workwear",
+   "code": "WRK"
+  },
+  {
+   "id": "gorpcore",
+   "label": "Gorpcore",
+   "code": "GRP"
+  },
+  {
+   "id": "minimal",
+   "label": "Minimaliste",
+   "code": "MIN"
+  },
+  {
+   "id": "techwear",
+   "label": "Techwear",
+   "code": "TCH"
+  },
+  {
+   "id": "luxe",
+   "label": "Luxury streetwear",
+   "code": "LUX"
+  },
+  {
+   "id": "oldschool",
+   "label": "Old school",
+   "code": "OLD"
+  },
+  {
+   "id": "football",
+   "label": "Football culture",
+   "code": "FTB"
+  },
+  {
+   "id": "japan",
+   "label": "Japanese streetwear",
+   "code": "JPN"
+  }
+ ],
+ "pieces": [
+  {
+   "slug": "tee_white_heavy",
+   "name": "T-shirt heavyweight blanc",
+   "cat": "tshirt",
+   "colors": [
+    "blanc"
+   ],
+   "hex": "#EDEBE4",
+   "universes": [
+    "minimal",
+    "streetwear"
+   ],
+   "fit": "boxy",
+   "season": "toutes",
+   "popularity": 88,
+   "file": "tee_white_heavy.webp"
+  },
+  {
+   "slug": "tee_print_white",
+   "name": "T-shirt imprimé graphique blanc",
+   "cat": "tshirt",
+   "colors": [
+    "blanc",
+    "noir"
+   ],
+   "hex": "#F0EEE8",
+   "universes": [
+    "skate",
+    "streetwear"
+   ],
+   "fit": "regular",
+   "season": "été",
+   "popularity": 74,
+   "file": "tee_print_white.webp"
+  },
+  {
+   "slug": "tee_stripe",
+   "name": "T-shirt rayé marine et écru",
+   "cat": "tshirt",
+   "colors": [
+    "marine",
+    "écru"
+   ],
+   "hex": "#2B3550",
+   "universes": [
+    "oldschool",
+    "minimal"
+   ],
+   "fit": "regular",
+   "season": "été",
+   "popularity": 52,
+   "file": "tee_stripe.webp"
+  },
+  {
+   "slug": "tee_babytee_silver",
+   "name": "Baby tee argenté",
+   "cat": "tshirt",
+   "colors": [
+    "argent"
+   ],
+   "hex": "#C9CCD1",
+   "universes": [
+    "y2k"
+   ],
+   "fit": "ajustée",
+   "season": "été",
+   "popularity": 69,
+   "file": "tee_babytee_silver.webp"
+  },
+  {
+   "slug": "jersey_green_vintage",
+   "name": "Maillot de foot vintage vert",
+   "cat": "maillot",
+   "colors": [
+    "vert",
+    "blanc"
+   ],
+   "hex": "#1F7A45",
+   "universes": [
+    "football",
+    "archive"
+   ],
+   "fit": "ample",
+   "season": "toutes",
+   "popularity": 93,
+   "file": "jersey_green_vintage.webp"
+  },
+  {
+   "slug": "jersey_stripe_blue",
+   "name": "Maillot rayé bleu ciel et blanc",
+   "cat": "maillot",
+   "colors": [
+    "bleu ciel",
+    "blanc"
+   ],
+   "hex": "#8EC3E8",
+   "universes": [
+    "football",
+    "streetwear"
+   ],
+   "fit": "ample",
+   "season": "été",
+   "popularity": 61,
+   "file": "jersey_stripe_blue.webp"
+  },
+  {
+   "slug": "jersey_red_retro",
+   "name": "Maillot rétro rouge à manches longues",
+   "cat": "maillot",
+   "colors": [
+    "rouge",
+    "blanc"
+   ],
+   "hex": "#B3241E",
+   "universes": [
+    "football",
+    "oldschool"
+   ],
+   "fit": "regular",
+   "season": "automne",
+   "popularity": 57,
+   "file": "jersey_red_retro.webp"
+  },
+  {
+   "slug": "hoodie_grey",
+   "name": "Hoodie heavyweight gris délavé",
+   "cat": "hoodie",
+   "colors": [
+    "gris chiné"
+   ],
+   "hex": "#8D8E8C",
+   "universes": [
+    "streetwear",
+    "archive"
+   ],
+   "fit": "oversize",
+   "season": "automne",
+   "popularity": 96,
+   "file": "hoodie_grey.webp"
+  },
+  {
+   "slug": "hoodie_black_zip",
+   "name": "Hoodie zippé noir",
+   "cat": "hoodie",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#1C1C1C",
+   "universes": [
+    "opium",
+    "streetwear"
+   ],
+   "fit": "ajustée",
+   "season": "automne",
+   "popularity": 72,
+   "file": "hoodie_black_zip.webp"
+  },
+  {
+   "slug": "knit_mohair_cream",
+   "name": "Pull mohair écru",
+   "cat": "pull",
+   "colors": [
+    "écru"
+   ],
+   "hex": "#E6DCC6",
+   "universes": [
+    "minimal",
+    "luxe"
+   ],
+   "fit": "oversize",
+   "season": "hiver",
+   "popularity": 58,
+   "file": "knit_mohair_cream.webp"
+  },
+  {
+   "slug": "knit_jacquard_brown",
+   "name": "Pull jacquard marron",
+   "cat": "pull",
+   "colors": [
+    "marron",
+    "écru"
+   ],
+   "hex": "#6B4A33",
+   "universes": [
+    "archive",
+    "workwear"
+   ],
+   "fit": "regular",
+   "season": "hiver",
+   "popularity": 49,
+   "file": "knit_jacquard_brown.webp"
+  },
+  {
+   "slug": "jacket_workwear_blue",
+   "name": "Veste de travail bleue",
+   "cat": "veste",
+   "colors": [
+    "bleu bugatti"
+   ],
+   "hex": "#2F55A4",
+   "universes": [
+    "workwear",
+    "archive"
+   ],
+   "fit": "boxy",
+   "season": "mi-saison",
+   "popularity": 84,
+   "file": "jacket_workwear_blue.webp"
+  },
+  {
+   "slug": "bomber_orange",
+   "name": "Bombers orange",
+   "cat": "veste",
+   "colors": [
+    "orange",
+    "noir"
+   ],
+   "hex": "#F26A1B",
+   "universes": [
+    "streetwear",
+    "oldschool"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 91,
+   "file": "bomber_orange.webp"
+  },
+  {
+   "slug": "windbreaker_black",
+   "name": "Coupe-vent technique noir",
+   "cat": "veste",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#151617",
+   "universes": [
+    "gorpcore",
+    "techwear"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 77,
+   "file": "windbreaker_black.webp"
+  },
+  {
+   "slug": "jacket_denim_light",
+   "name": "Veste en jean délavée",
+   "cat": "veste",
+   "colors": [
+    "bleu clair"
+   ],
+   "hex": "#8FA9C7",
+   "universes": [
+    "oldschool",
+    "skate"
+   ],
+   "fit": "boxy",
+   "season": "mi-saison",
+   "popularity": 63,
+   "file": "jacket_denim_light.webp"
+  },
+  {
+   "slug": "jacket_varsity",
+   "name": "Veste varsity noire et écru",
+   "cat": "veste",
+   "colors": [
+    "noir",
+    "écru"
+   ],
+   "hex": "#202020",
+   "universes": [
+    "oldschool",
+    "streetwear"
+   ],
+   "fit": "regular",
+   "season": "automne",
+   "popularity": 70,
+   "file": "jacket_varsity.webp"
+  },
+  {
+   "slug": "puffer_black",
+   "name": "Doudoune courte noire",
+   "cat": "manteau",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#121314",
+   "universes": [
+    "streetwear",
+    "gorpcore"
+   ],
+   "fit": "oversize",
+   "season": "hiver",
+   "popularity": 86,
+   "file": "puffer_black.webp"
+  },
+  {
+   "slug": "coat_wool_grey",
+   "name": "Manteau long en laine gris",
+   "cat": "manteau",
+   "colors": [
+    "gris anthracite"
+   ],
+   "hex": "#4B4C4F",
+   "universes": [
+    "opium",
+    "minimal",
+    "luxe"
+   ],
+   "fit": "longue",
+   "season": "hiver",
+   "popularity": 54,
+   "file": "coat_wool_grey.webp"
+  },
+  {
+   "slug": "parka_khaki",
+   "name": "Parka militaire kaki",
+   "cat": "manteau",
+   "colors": [
+    "kaki"
+   ],
+   "hex": "#5E6440",
+   "universes": [
+    "workwear",
+    "gorpcore"
+   ],
+   "fit": "ample",
+   "season": "hiver",
+   "popularity": 46,
+   "file": "parka_khaki.webp"
+  },
+  {
+   "slug": "jeans_lowrise_light",
+   "name": "Jean taille basse délavé",
+   "cat": "jean",
+   "colors": [
+    "bleu clair"
+   ],
+   "hex": "#9DB7D5",
+   "universes": [
+    "y2k"
+   ],
+   "fit": "évasée",
+   "season": "toutes",
+   "popularity": 71,
+   "file": "jeans_lowrise_light.webp"
+  },
+  {
+   "slug": "jeans_baggy_raw",
+   "name": "Jean baggy brut",
+   "cat": "jean",
+   "colors": [
+    "indigo brut"
+   ],
+   "hex": "#1E2A44",
+   "universes": [
+    "skate",
+    "streetwear",
+    "japan"
+   ],
+   "fit": "baggy",
+   "season": "toutes",
+   "popularity": 89,
+   "file": "jeans_baggy_raw.webp"
+  },
+  {
+   "slug": "jeans_straight_black",
+   "name": "Jean droit noir délavé",
+   "cat": "jean",
+   "colors": [
+    "noir délavé"
+   ],
+   "hex": "#2E2F31",
+   "universes": [
+    "minimal",
+    "opium"
+   ],
+   "fit": "droite",
+   "season": "toutes",
+   "popularity": 62,
+   "file": "jeans_straight_black.webp"
+  },
+  {
+   "slug": "jeans_carpenter",
+   "name": "Jean carpenter écru",
+   "cat": "jean",
+   "colors": [
+    "écru"
+   ],
+   "hex": "#DCCFB4",
+   "universes": [
+    "workwear"
+   ],
+   "fit": "ample",
+   "season": "été",
+   "popularity": 55,
+   "file": "jeans_carpenter.webp"
+  },
+  {
+   "slug": "baggy_black",
+   "name": "Baggy noir",
+   "cat": "baggy",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#161616",
+   "universes": [
+    "streetwear",
+    "skate"
+   ],
+   "fit": "baggy",
+   "season": "toutes",
+   "popularity": 87,
+   "file": "baggy_black.webp"
+  },
+  {
+   "slug": "baggy_cream",
+   "name": "Baggy crème plissé",
+   "cat": "baggy",
+   "colors": [
+    "crème"
+   ],
+   "hex": "#E4DCC8",
+   "universes": [
+    "luxe",
+    "minimal"
+   ],
+   "fit": "baggy",
+   "season": "été",
+   "popularity": 48,
+   "file": "baggy_cream.webp"
+  },
+  {
+   "slug": "cargo_beige",
+   "name": "Cargo beige",
+   "cat": "cargo",
+   "colors": [
+    "beige"
+   ],
+   "hex": "#C2AE8B",
+   "universes": [
+    "workwear",
+    "archive",
+    "streetwear"
+   ],
+   "fit": "ample",
+   "season": "toutes",
+   "popularity": 94,
+   "file": "cargo_beige.webp"
+  },
+  {
+   "slug": "cargo_tech_grey",
+   "name": "Pantalon cargo technique gris",
+   "cat": "cargo",
+   "colors": [
+    "gris"
+   ],
+   "hex": "#5D6066",
+   "universes": [
+    "techwear",
+    "gorpcore"
+   ],
+   "fit": "fuselée",
+   "season": "mi-saison",
+   "popularity": 68,
+   "file": "cargo_tech_grey.webp"
+  },
+  {
+   "slug": "cargo_olive",
+   "name": "Cargo olive",
+   "cat": "cargo",
+   "colors": [
+    "olive"
+   ],
+   "hex": "#5B6338",
+   "universes": [
+    "workwear",
+    "gorpcore"
+   ],
+   "fit": "ample",
+   "season": "toutes",
+   "popularity": 59,
+   "file": "cargo_olive.webp"
+  },
+  {
+   "slug": "jogger_grey",
+   "name": "Jogging molleton gris",
+   "cat": "jogging",
+   "colors": [
+    "gris chiné"
+   ],
+   "hex": "#9A9B99",
+   "universes": [
+    "streetwear",
+    "minimal"
+   ],
+   "fit": "regular",
+   "season": "toutes",
+   "popularity": 75,
+   "file": "jogger_grey.webp"
+  },
+  {
+   "slug": "trackpant_black",
+   "name": "Pantalon de survêtement noir à bandes",
+   "cat": "jogging",
+   "colors": [
+    "noir",
+    "blanc"
+   ],
+   "hex": "#141414",
+   "universes": [
+    "oldschool",
+    "football"
+   ],
+   "fit": "droite",
+   "season": "toutes",
+   "popularity": 81,
+   "file": "trackpant_black.webp"
+  },
+  {
+   "slug": "short_mesh_black",
+   "name": "Short de basket mesh noir",
+   "cat": "short",
+   "colors": [
+    "noir",
+    "blanc"
+   ],
+   "hex": "#18181A",
+   "universes": [
+    "streetwear",
+    "football"
+   ],
+   "fit": "ample",
+   "season": "été",
+   "popularity": 64,
+   "file": "short_mesh_black.webp"
+  },
+  {
+   "slug": "short_cargo_khaki",
+   "name": "Short cargo kaki",
+   "cat": "short",
+   "colors": [
+    "kaki"
+   ],
+   "hex": "#7B7553",
+   "universes": [
+    "gorpcore",
+    "workwear"
+   ],
+   "fit": "ample",
+   "season": "été",
+   "popularity": 44,
+   "file": "short_cargo_khaki.webp"
+  },
+  {
+   "slug": "runner_silver",
+   "name": "Runners argent et gris",
+   "cat": "chaussures",
+   "colors": [
+    "argent",
+    "gris"
+   ],
+   "hex": "#B9BDC2",
+   "universes": [
+    "y2k",
+    "gorpcore",
+    "streetwear"
+   ],
+   "fit": "running",
+   "season": "toutes",
+   "popularity": 95,
+   "file": "runner_silver.webp"
+  },
+  {
+   "slug": "hightop_white_grey",
+   "name": "Baskets montantes blanc et gris",
+   "cat": "chaussures",
+   "colors": [
+    "blanc",
+    "gris"
+   ],
+   "hex": "#E6E6E2",
+   "universes": [
+    "oldschool",
+    "streetwear"
+   ],
+   "fit": "montante",
+   "season": "toutes",
+   "popularity": 83,
+   "file": "hightop_white_grey.png"
+  },
+  {
+   "slug": "lowtop_white",
+   "name": "Baskets basses blanches",
+   "cat": "chaussures",
+   "colors": [
+    "blanc"
+   ],
+   "hex": "#F1F0EB",
+   "universes": [
+    "minimal",
+    "streetwear"
+   ],
+   "fit": "basse",
+   "season": "toutes",
+   "popularity": 90,
+   "file": "lowtop_white.webp"
+  },
+  {
+   "slug": "derby_brown",
+   "name": "Derbies en cuir marron",
+   "cat": "chaussures",
+   "colors": [
+    "marron"
+   ],
+   "hex": "#5A3A22",
+   "universes": [
+    "archive",
+    "japan",
+    "workwear"
+   ],
+   "fit": "derby",
+   "season": "automne",
+   "popularity": 58,
+   "file": "derby_brown.webp"
+  },
+  {
+   "slug": "platform_white",
+   "name": "Baskets plateformes blanches",
+   "cat": "chaussures",
+   "colors": [
+    "blanc"
+   ],
+   "hex": "#F3F2EE",
+   "universes": [
+    "y2k"
+   ],
+   "fit": "plateforme",
+   "season": "toutes",
+   "popularity": 66,
+   "file": "platform_white.png"
+  },
+  {
+   "slug": "skate_black",
+   "name": "Skate shoes noires",
+   "cat": "chaussures",
+   "colors": [
+    "noir",
+    "blanc"
+   ],
+   "hex": "#1A1A1A",
+   "universes": [
+    "skate"
+   ],
+   "fit": "basse",
+   "season": "toutes",
+   "popularity": 79,
+   "file": "skate_black.webp"
+  },
+  {
+   "slug": "trail_khaki",
+   "name": "Trail shoes kaki",
+   "cat": "chaussures",
+   "colors": [
+    "kaki",
+    "noir"
+   ],
+   "hex": "#6E6B4E",
+   "universes": [
+    "gorpcore",
+    "techwear"
+   ],
+   "fit": "trail",
+   "season": "mi-saison",
+   "popularity": 80,
+   "file": "trail_khaki.webp"
+  },
+  {
+   "slug": "chunky_grey",
+   "name": "Baskets chunky grises",
+   "cat": "chaussures",
+   "colors": [
+    "gris",
+    "blanc"
+   ],
+   "hex": "#A6A7A6",
+   "universes": [
+    "streetwear",
+    "luxe"
+   ],
+   "fit": "chunky",
+   "season": "toutes",
+   "popularity": 73,
+   "file": "chunky_grey.webp"
+  },
+  {
+   "slug": "boot_black",
+   "name": "Boots en cuir noir",
+   "cat": "chaussures",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#111111",
+   "universes": [
+    "workwear",
+    "opium"
+   ],
+   "fit": "boots",
+   "season": "hiver",
+   "popularity": 65,
+   "file": "boot_black.webp"
+  },
+  {
+   "slug": "cap_5panel_black",
+   "name": "Casquette 5-panel noire",
+   "cat": "casquette",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#141414",
+   "universes": [
+    "streetwear",
+    "skate"
+   ],
+   "fit": "réglable",
+   "season": "toutes",
+   "popularity": 76,
+   "file": "cap_5panel_black.webp"
+  },
+  {
+   "slug": "cap_red",
+   "name": "Casquette rouge délavée",
+   "cat": "casquette",
+   "colors": [
+    "rouge"
+   ],
+   "hex": "#A8322B",
+   "universes": [
+    "oldschool"
+   ],
+   "fit": "réglable",
+   "season": "été",
+   "popularity": 51,
+   "file": "cap_red.webp"
+  },
+  {
+   "slug": "beanie_red",
+   "name": "Bonnet rouge",
+   "cat": "bonnet",
+   "colors": [
+    "rouge"
+   ],
+   "hex": "#C42B23",
+   "universes": [
+    "skate",
+    "workwear"
+   ],
+   "fit": "court",
+   "season": "hiver",
+   "popularity": 67,
+   "file": "beanie_red.webp"
+  },
+  {
+   "slug": "beanie_navy",
+   "name": "Bonnet marine",
+   "cat": "bonnet",
+   "colors": [
+    "marine"
+   ],
+   "hex": "#1F2742",
+   "universes": [
+    "workwear",
+    "minimal"
+   ],
+   "fit": "court",
+   "season": "hiver",
+   "popularity": 45,
+   "file": "beanie_navy.webp"
+  },
+  {
+   "slug": "glasses_oval_tint",
+   "name": "Lunettes ovales teintées",
+   "cat": "lunettes",
+   "colors": [
+    "argent",
+    "rose"
+   ],
+   "hex": "#D9A9B8",
+   "universes": [
+    "y2k"
+   ],
+   "fit": "petite",
+   "season": "été",
+   "popularity": 60,
+   "file": "glasses_oval_tint.webp"
+  },
+  {
+   "slug": "glasses_shield",
+   "name": "Lunettes masque miroir",
+   "cat": "lunettes",
+   "colors": [
+    "noir",
+    "irisé"
+   ],
+   "hex": "#2B2B30",
+   "universes": [
+    "gorpcore",
+    "y2k"
+   ],
+   "fit": "masque",
+   "season": "été",
+   "popularity": 47,
+   "file": "glasses_shield.webp"
+  },
+  {
+   "slug": "bag_crossbody",
+   "name": "Sac bandoulière technique",
+   "cat": "sac",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#1B1B1D",
+   "universes": [
+    "gorpcore",
+    "techwear"
+   ],
+   "fit": "petit",
+   "season": "toutes",
+   "popularity": 70,
+   "file": "bag_crossbody.png"
+  },
+  {
+   "slug": "backpack_black",
+   "name": "Sac à dos roll-top noir",
+   "cat": "sac",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#161618",
+   "universes": [
+    "techwear",
+    "workwear"
+   ],
+   "fit": "moyen",
+   "season": "toutes",
+   "popularity": 50,
+   "file": "backpack_black.webp"
+  },
+  {
+   "slug": "chain_silver",
+   "name": "Chaîne argent",
+   "cat": "bijoux",
+   "colors": [
+    "argent"
+   ],
+   "hex": "#C8CACC",
+   "universes": [
+    "opium",
+    "streetwear"
+   ],
+   "fit": "moyenne",
+   "season": "toutes",
+   "popularity": 62,
+   "file": "chain_silver.png"
+  },
+  {
+   "slug": "scarf_football",
+   "name": "Écharpe de supporter",
+   "cat": "accessoire",
+   "colors": [
+    "vert",
+    "blanc"
+   ],
+   "hex": "#1F7A45",
+   "universes": [
+    "football"
+   ],
+   "fit": "longue",
+   "season": "hiver",
+   "popularity": 43,
+   "file": "scarf_football.png"
+  }
+ ],
+ "users": [
+  {
+   "handle": "nadia.wav",
+   "name": "Nadia",
+   "country": "FR",
+   "level": 14,
+   "bio": "Friperie le samedi, flash le dimanche."
+  },
+  {
+   "handle": "kofi.fit",
+   "name": "Kofi",
+   "country": "BE",
+   "level": 19,
+   "bio": "Racine de MT-7K2Q. Je porte du bleu de travail depuis 2019."
+  },
+  {
+   "handle": "lea.archv",
+   "name": "Léa",
+   "country": "FR",
+   "level": 12,
+   "bio": "Maillots, archives, et rien d’autre."
+  },
+  {
+   "handle": "tomo.kyoto",
+   "name": "Tomo",
+   "country": "JP",
+   "level": 16,
+   "bio": "Derbies et silhouettes larges."
+  },
+  {
+   "handle": "ines.k",
+   "name": "Inès",
+   "country": "FR",
+   "level": 7,
+   "bio": "Y2K jusqu’au bout des ongles."
+  },
+  {
+   "handle": "yanis.skt",
+   "name": "Yanis",
+   "country": "FR",
+   "level": 11,
+   "bio": "Je casse mes skate shoes en 3 semaines."
+  },
+  {
+   "handle": "mika.tech",
+   "name": "Mika",
+   "country": "DE",
+   "level": 13,
+   "bio": "Imperméable avant d’être beau. Puis beau."
+  },
+  {
+   "handle": "sam.grail",
+   "name": "Sam",
+   "country": "GB",
+   "level": 17,
+   "bio": "Chasse aux pièces de 1998."
+  },
+  {
+   "handle": "zoe.opium",
+   "name": "Zoé",
+   "country": "FR",
+   "level": 15,
+   "bio": "Noir sur noir, toujours."
+  },
+  {
+   "handle": "amara.ftbl",
+   "name": "Amara",
+   "country": "PT",
+   "level": 10,
+   "bio": "Les maillots se portent en semaine."
+  },
+  {
+   "handle": "ravi.layers",
+   "name": "Ravi",
+   "country": "CA",
+   "level": 9,
+   "bio": "Trois couches minimum, il fait −20."
+  },
+  {
+   "handle": "juno.y2k",
+   "name": "Juno",
+   "country": "IT",
+   "level": 8,
+   "bio": "Argent, rose, plateformes."
+  },
+  {
+   "handle": "theo.wrk",
+   "name": "Théo",
+   "country": "FR",
+   "level": 6,
+   "bio": "Toile, cuir, rien de superflu."
+  },
+  {
+   "handle": "kenji.arc",
+   "name": "Kenji",
+   "country": "JP",
+   "level": 20,
+   "bio": "Racine de MT-2B9F. 7 générations, toujours le même jean."
+  },
+  {
+   "handle": "luz.min",
+   "name": "Luz",
+   "country": "ES",
+   "level": 9,
+   "bio": "Moins de pièces, plus de silhouette."
+  },
+  {
+   "handle": "oscar.drp",
+   "name": "Oscar",
+   "country": "CH",
+   "level": 5,
+   "bio": "Je joue tous les Daily Drops."
+  },
+  {
+   "handle": "daily.drop",
+   "name": "Daily Drop",
+   "country": "—",
+   "level": 0,
+   "bio": "Compte officiel. Une pièce imposée à tous, 24 h."
+  },
+  {
+   "handle": "toi",
+   "name": "Toi",
+   "country": "FR",
+   "level": 1,
+   "bio": "Nouveau labo. Premières mutations en cours."
+  }
+ ],
+ "outfits": [
+  {
+   "id": "o_7k2q_g0",
+   "code": "MT-7K2Q",
+   "gen": 0,
+   "parent": null,
+   "author": "kofi.fit",
+   "country": "BE",
+   "date": "2026-09-14",
+   "style": "workwear",
+   "items": [
+    "jacket_workwear_blue",
+    "baggy_black",
+    "hightop_white_grey"
+   ],
+   "caption": "Le bleu de travail, c’est un uniforme de nuit aussi.",
+   "likes": 6100,
+   "saves": 980,
+   "inherited": null
+  },
+  {
+   "id": "o_7k2q_g1",
+   "code": "MT-7K2Q",
+   "gen": 1,
+   "parent": "o_7k2q_g0",
+   "author": "lea.archv",
+   "country": "FR",
+   "date": "2026-09-22",
+   "style": "football",
+   "items": [
+    "jersey_green_vintage",
+    "baggy_black",
+    "lowtop_white"
+   ],
+   "caption": "J’ai gardé le baggy, le reste vient du stade.",
+   "likes": 3900,
+   "saves": 610,
+   "inherited": "baggy_black"
+  },
+  {
+   "id": "o_7k2q_g1b",
+   "code": "MT-7K2Q",
+   "gen": 1,
+   "parent": "o_7k2q_g0",
+   "author": "sam.grail",
+   "country": "GB",
+   "date": "2026-09-25",
+   "style": "workwear",
+   "items": [
+    "jacket_workwear_blue",
+    "tee_white_heavy",
+    "jeans_carpenter",
+    "boot_black"
+   ],
+   "caption": "Même veste, version chantier londonien.",
+   "likes": 2700,
+   "saves": 402,
+   "inherited": "jacket_workwear_blue"
+  },
+  {
+   "id": "o_7k2q_g2",
+   "code": "MT-7K2Q",
+   "gen": 2,
+   "parent": "o_7k2q_g1",
+   "author": "tomo.kyoto",
+   "country": "JP",
+   "date": "2026-10-03",
+   "style": "japan",
+   "items": [
+    "jersey_green_vintage",
+    "cargo_beige",
+    "derby_brown"
+   ],
+   "caption": "Le maillot avec des derbies. Kyoto approuve.",
+   "likes": 3100,
+   "saves": 520,
+   "inherited": "jersey_green_vintage"
+  },
+  {
+   "id": "o_7k2q_g2b",
+   "code": "MT-7K2Q",
+   "gen": 2,
+   "parent": "o_7k2q_g1b",
+   "author": "theo.wrk",
+   "country": "FR",
+   "date": "2026-10-08",
+   "style": "workwear",
+   "items": [
+    "knit_jacquard_brown",
+    "cargo_olive",
+    "boot_black",
+    "beanie_navy"
+   ],
+   "caption": "Les boots ont survécu. Le reste a pris l’hiver.",
+   "likes": 940,
+   "saves": 133,
+   "inherited": "boot_black"
+  },
+  {
+   "id": "o_7k2q_g2c",
+   "code": "MT-7K2Q",
+   "gen": 2,
+   "parent": "o_7k2q_g1",
+   "author": "amara.ftbl",
+   "country": "PT",
+   "date": "2026-10-05",
+   "style": "football",
+   "items": [
+    "jersey_green_vintage",
+    "short_mesh_black",
+    "chunky_grey",
+    "scarf_football"
+   ],
+   "caption": "Jour de match, version Lisbonne.",
+   "likes": 2200,
+   "saves": 290,
+   "inherited": "jersey_green_vintage"
+  },
+  {
+   "id": "o_7k2q_g2d",
+   "code": "MT-7K2Q",
+   "gen": 2,
+   "parent": "o_7k2q_g1b",
+   "author": "mika.tech",
+   "country": "DE",
+   "date": "2026-10-11",
+   "style": "gorpcore",
+   "items": [
+    "windbreaker_black",
+    "jeans_carpenter",
+    "trail_khaki",
+    "bag_crossbody"
+   ],
+   "caption": "Le carpenter part en randonnée.",
+   "likes": 1450,
+   "saves": 210,
+   "inherited": "jeans_carpenter"
+  },
+  {
+   "id": "o_7k2q_g3",
+   "code": "MT-7K2Q",
+   "gen": 3,
+   "parent": "o_7k2q_g2",
+   "author": "nadia.wav",
+   "country": "FR",
+   "date": "2026-11-02",
+   "style": "archive",
+   "items": [
+    "hoodie_grey",
+    "cargo_beige",
+    "runner_silver",
+    "cap_5panel_black"
+   ],
+   "caption": "Archive × Workwear. Le cargo continue sa route.",
+   "likes": 2400,
+   "saves": 312,
+   "inherited": "cargo_beige"
+  },
+  {
+   "id": "o_7k2q_g3c",
+   "code": "MT-7K2Q",
+   "gen": 3,
+   "parent": "o_7k2q_g2c",
+   "author": "kenji.arc",
+   "country": "JP",
+   "date": "2026-10-19",
+   "style": "japan",
+   "items": [
+    "jersey_green_vintage",
+    "jacket_denim_light",
+    "jeans_straight_black",
+    "skate_black"
+   ],
+   "caption": "Le maillot sous le denim, comme en 1996.",
+   "likes": 3600,
+   "saves": 540,
+   "inherited": "jersey_green_vintage"
+  },
+  {
+   "id": "o_7k2q_g3d",
+   "code": "MT-7K2Q",
+   "gen": 3,
+   "parent": "o_7k2q_g2",
+   "author": "zoe.opium",
+   "country": "FR",
+   "date": "2026-10-24",
+   "style": "opium",
+   "items": [
+    "coat_wool_grey",
+    "hoodie_black_zip",
+    "baggy_cream",
+    "derby_brown",
+    "chain_silver"
+   ],
+   "caption": "J’ai volé les derbies de Tomo.",
+   "likes": 2900,
+   "saves": 470,
+   "inherited": "derby_brown"
+  },
+  {
+   "id": "o_7k2q_g4",
+   "code": "MT-7K2Q",
+   "gen": 4,
+   "parent": "o_7k2q_g3",
+   "author": "luz.min",
+   "country": "ES",
+   "date": "2026-11-20",
+   "style": "minimal",
+   "items": [
+    "tee_white_heavy",
+    "jogger_grey",
+    "runner_silver",
+    "bag_crossbody"
+   ],
+   "caption": "Les runners de Nadia, et presque rien autour.",
+   "likes": 1100,
+   "saves": 160,
+   "inherited": "runner_silver"
+  },
+  {
+   "id": "o_7k2q_g4d",
+   "code": "MT-7K2Q",
+   "gen": 4,
+   "parent": "o_7k2q_g3",
+   "author": "ines.k",
+   "country": "FR",
+   "date": "2026-11-28",
+   "style": "skate",
+   "items": [
+    "hoodie_grey",
+    "short_cargo_khaki",
+    "skate_black",
+    "beanie_red"
+   ],
+   "caption": "Le hoodie, mais en short. Fin novembre. Oui.",
+   "likes": 870,
+   "saves": 98,
+   "inherited": "hoodie_grey"
+  },
+  {
+   "id": "o_7k2q_g4c",
+   "code": "MT-7K2Q",
+   "gen": 4,
+   "parent": "o_7k2q_g3c",
+   "author": "juno.y2k",
+   "country": "IT",
+   "date": "2026-11-06",
+   "style": "y2k",
+   "items": [
+    "jersey_green_vintage",
+    "jeans_lowrise_light",
+    "platform_white",
+    "glasses_oval_tint"
+   ],
+   "caption": "Le maillot passe à l’an 2000.",
+   "likes": 1980,
+   "saves": 260,
+   "inherited": "jersey_green_vintage"
+  },
+  {
+   "id": "o_7k2q_g5c",
+   "code": "MT-7K2Q",
+   "gen": 5,
+   "parent": "o_7k2q_g4c",
+   "author": "ravi.layers",
+   "country": "CA",
+   "date": "2026-12-01",
+   "style": "gorpcore",
+   "items": [
+    "jersey_green_vintage",
+    "puffer_black",
+    "trackpant_black",
+    "trail_khaki"
+   ],
+   "caption": "Cinquième génération pour ce maillot. Il fait −14.",
+   "likes": 1630,
+   "saves": 240,
+   "inherited": "jersey_green_vintage"
+  },
+  {
+   "id": "o_2b9f_g0",
+   "code": "MT-2B9F",
+   "gen": 0,
+   "parent": null,
+   "author": "kenji.arc",
+   "country": "JP",
+   "date": "2026-06-02",
+   "style": "japan",
+   "items": [
+    "jacket_varsity",
+    "jeans_baggy_raw",
+    "lowtop_white",
+    "cap_red"
+   ],
+   "caption": "Un jean brut. On verra jusqu’où il va.",
+   "likes": 9800,
+   "saves": 2100,
+   "inherited": null
+  },
+  {
+   "id": "o_2b9f_g1",
+   "code": "MT-2B9F",
+   "gen": 1,
+   "parent": "o_2b9f_g0",
+   "author": "sam.grail",
+   "country": "GB",
+   "date": "2026-06-20",
+   "style": "streetwear",
+   "items": [
+    "hoodie_black_zip",
+    "jeans_baggy_raw",
+    "chunky_grey"
+   ],
+   "caption": "Londres garde le jean.",
+   "likes": 5200,
+   "saves": 880,
+   "inherited": "jeans_baggy_raw"
+  },
+  {
+   "id": "o_2b9f_g2",
+   "code": "MT-2B9F",
+   "gen": 2,
+   "parent": "o_2b9f_g1",
+   "author": "theo.wrk",
+   "country": "FR",
+   "date": "2026-07-09",
+   "style": "workwear",
+   "items": [
+    "knit_jacquard_brown",
+    "jeans_baggy_raw",
+    "boot_black"
+   ],
+   "caption": "Toujours lui. Il commence à marquer.",
+   "likes": 2100,
+   "saves": 330,
+   "inherited": "jeans_baggy_raw"
+  },
+  {
+   "id": "o_2b9f_g3",
+   "code": "MT-2B9F",
+   "gen": 3,
+   "parent": "o_2b9f_g2",
+   "author": "amara.ftbl",
+   "country": "PT",
+   "date": "2026-07-30",
+   "style": "football",
+   "items": [
+    "jersey_stripe_blue",
+    "jeans_baggy_raw",
+    "runner_silver"
+   ],
+   "caption": "Le jean brut au stade.",
+   "likes": 2600,
+   "saves": 410,
+   "inherited": "jeans_baggy_raw"
+  },
+  {
+   "id": "o_2b9f_g4",
+   "code": "MT-2B9F",
+   "gen": 4,
+   "parent": "o_2b9f_g3",
+   "author": "mika.tech",
+   "country": "DE",
+   "date": "2026-08-21",
+   "style": "techwear",
+   "items": [
+    "windbreaker_black",
+    "jeans_baggy_raw",
+    "trail_khaki"
+   ],
+   "caption": "Berlin, 3 h du matin, le jean tient.",
+   "likes": 1900,
+   "saves": 290,
+   "inherited": "jeans_baggy_raw"
+  },
+  {
+   "id": "o_2b9f_g4b",
+   "code": "MT-2B9F",
+   "gen": 4,
+   "parent": "o_2b9f_g3",
+   "author": "ravi.layers",
+   "country": "CA",
+   "date": "2026-08-28",
+   "style": "gorpcore",
+   "items": [
+    "jersey_stripe_blue",
+    "cargo_tech_grey",
+    "chunky_grey",
+    "glasses_shield"
+   ],
+   "caption": "Branche : le maillot rayé part en montagne.",
+   "likes": 760,
+   "saves": 90,
+   "inherited": "jersey_stripe_blue"
+  },
+  {
+   "id": "o_2b9f_g5",
+   "code": "MT-2B9F",
+   "gen": 5,
+   "parent": "o_2b9f_g4",
+   "author": "yanis.skt",
+   "country": "FR",
+   "date": "2026-10-12",
+   "style": "skate",
+   "items": [
+    "tee_print_white",
+    "jeans_baggy_raw",
+    "skate_black",
+    "beanie_red"
+   ],
+   "caption": "Cinq générations, et il finit au skatepark.",
+   "likes": 1700,
+   "saves": 240,
+   "inherited": "jeans_baggy_raw"
+  },
+  {
+   "id": "o_2b9f_g6",
+   "code": "MT-2B9F",
+   "gen": 6,
+   "parent": "o_2b9f_g5",
+   "author": "juno.y2k",
+   "country": "IT",
+   "date": "2026-11-09",
+   "style": "y2k",
+   "items": [
+    "tee_stripe",
+    "jeans_lowrise_light",
+    "skate_black"
+   ],
+   "caption": "J’ai gardé les skate shoes, pas le jean. Désolée.",
+   "likes": 1200,
+   "saves": 150,
+   "inherited": "skate_black"
+  },
+  {
+   "id": "o_2b9f_g6b",
+   "code": "MT-2B9F",
+   "gen": 6,
+   "parent": "o_2b9f_g5",
+   "author": "zoe.opium",
+   "country": "FR",
+   "date": "2026-11-15",
+   "style": "opium",
+   "items": [
+    "coat_wool_grey",
+    "jeans_baggy_raw",
+    "derby_brown",
+    "chain_silver"
+   ],
+   "caption": "Septième génération pour ce jean. Record de l’arbre.",
+   "likes": 3300,
+   "saves": 610,
+   "inherited": "jeans_baggy_raw"
+  },
+  {
+   "id": "o_2b9f_g7",
+   "code": "MT-2B9F",
+   "gen": 7,
+   "parent": "o_2b9f_g6",
+   "author": "luz.min",
+   "country": "ES",
+   "date": "2026-12-10",
+   "style": "minimal",
+   "items": [
+    "tee_stripe",
+    "trackpant_black",
+    "platform_white"
+   ],
+   "caption": "G7. La marinière tient la ligne.",
+   "likes": 640,
+   "saves": 70,
+   "inherited": "tee_stripe"
+  },
+  {
+   "id": "o_4tqx_g0",
+   "code": "MT-4TQX",
+   "gen": 0,
+   "parent": null,
+   "author": "ravi.layers",
+   "country": "CA",
+   "date": "2026-11-01",
+   "style": "gorpcore",
+   "items": [
+    "windbreaker_black",
+    "short_cargo_khaki",
+    "hightop_white_grey",
+    "backpack_black"
+   ],
+   "caption": "Coupe-vent et short : la météo n’a pas voté.",
+   "likes": 1300,
+   "saves": 190,
+   "inherited": null
+  },
+  {
+   "id": "o_4tqx_g1",
+   "code": "MT-4TQX",
+   "gen": 1,
+   "parent": "o_4tqx_g0",
+   "author": "mika.tech",
+   "country": "DE",
+   "date": "2026-11-18",
+   "style": "gorpcore",
+   "items": [
+    "windbreaker_black",
+    "cargo_tech_grey",
+    "trail_khaki",
+    "bag_crossbody"
+   ],
+   "caption": "Gorpcore / Techwear. Le coupe-vent reste.",
+   "likes": 1850,
+   "saves": 330,
+   "inherited": "windbreaker_black"
+  },
+  {
+   "id": "o_ines_g0",
+   "code": "MT-9YK2",
+   "gen": 0,
+   "parent": null,
+   "author": "ines.k",
+   "country": "FR",
+   "date": "2026-12-17",
+   "style": "y2k",
+   "items": [
+    "tee_babytee_silver",
+    "jeans_lowrise_light",
+    "platform_white",
+    "glasses_oval_tint"
+   ],
+   "caption": "Création originale. Qui ose la muter ?",
+   "likes": 420,
+   "saves": 37,
+   "inherited": null
+  },
+  {
+   "id": "o_drop_1",
+   "code": "DROP-1812",
+   "gen": 0,
+   "parent": null,
+   "author": "oscar.drp",
+   "country": "CH",
+   "date": "2026-12-18",
+   "style": "streetwear",
+   "items": [
+    "bomber_orange",
+    "tee_white_heavy",
+    "baggy_black",
+    "lowtop_white"
+   ],
+   "caption": "Drop du jour, version basique.",
+   "likes": 310,
+   "saves": 22,
+   "inherited": null
+  },
+  {
+   "id": "o_drop_2",
+   "code": "DROP-1812",
+   "gen": 0,
+   "parent": null,
+   "author": "zoe.opium",
+   "country": "FR",
+   "date": "2026-12-18",
+   "style": "opium",
+   "items": [
+    "bomber_orange",
+    "hoodie_black_zip",
+    "jeans_straight_black",
+    "boot_black",
+    "chain_silver"
+   ],
+   "caption": "L’orange dans le noir total.",
+   "likes": 880,
+   "saves": 95,
+   "inherited": null
+  },
+  {
+   "id": "o_drop_3",
+   "code": "DROP-1812",
+   "gen": 0,
+   "parent": null,
+   "author": "juno.y2k",
+   "country": "IT",
+   "date": "2026-12-18",
+   "style": "y2k",
+   "items": [
+    "bomber_orange",
+    "tee_babytee_silver",
+    "jeans_lowrise_light",
+    "platform_white",
+    "glasses_shield"
+   ],
+   "caption": "Bombers + argent. Évidemment.",
+   "likes": 540,
+   "saves": 61,
+   "inherited": null
+  },
+  {
+   "id": "o_bt1_a",
+   "code": "BT-0412",
+   "gen": 0,
+   "parent": null,
+   "author": "amara.ftbl",
+   "country": "PT",
+   "date": "2026-12-17",
+   "style": "football",
+   "items": [
+    "jersey_red_retro",
+    "trackpant_black",
+    "lowtop_white",
+    "scarf_football"
+   ],
+   "caption": "Entrée A.",
+   "likes": 0,
+   "saves": 0,
+   "inherited": null
+  },
+  {
+   "id": "o_bt1_b",
+   "code": "BT-0412",
+   "gen": 0,
+   "parent": null,
+   "author": "kenji.arc",
+   "country": "JP",
+   "date": "2026-12-17",
+   "style": "japan",
+   "items": [
+    "jersey_red_retro",
+    "coat_wool_grey",
+    "baggy_cream",
+    "derby_brown"
+   ],
+   "caption": "Entrée B.",
+   "likes": 0,
+   "saves": 0,
+   "inherited": null
+  },
+  {
+   "id": "o_bt2_a",
+   "code": "BT-0398",
+   "gen": 0,
+   "parent": null,
+   "author": "luz.min",
+   "country": "ES",
+   "date": "2026-12-12",
+   "style": "minimal",
+   "items": [
+    "puffer_black",
+    "knit_mohair_cream",
+    "baggy_cream",
+    "lowtop_white"
+   ],
+   "caption": "Entrée A.",
+   "likes": 0,
+   "saves": 0,
+   "inherited": null
+  },
+  {
+   "id": "o_bt2_b",
+   "code": "BT-0398",
+   "gen": 0,
+   "parent": null,
+   "author": "zoe.opium",
+   "country": "FR",
+   "date": "2026-12-12",
+   "style": "opium",
+   "items": [
+    "puffer_black",
+    "hoodie_black_zip",
+    "jeans_straight_black",
+    "boot_black",
+    "chain_silver"
+   ],
+   "caption": "Entrée B.",
+   "likes": 0,
+   "saves": 0,
+   "inherited": null
+  }
+ ]
+}

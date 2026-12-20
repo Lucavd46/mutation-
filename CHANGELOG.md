@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## [0.4.0-alpha] — 2026-12-20 · vague 3, sprints 1 et 2
+### Ajouté
+- `apps/api` : API NestJS 12 + Fastify + Prisma 7.10.1 sur PostgreSQL ; migration initiale = schéma de l'agent 09 + `integrity.sql` (triggers D-002, arbre, immuabilité) ; comptes (inscription avec contrôle d'âge, connexion, refresh à rotation, `/me`), catalogue (51 pièces), publication de tenues, mutations, Fashion DNA, fils paginés ; erreurs RFC 9457 avec traduction des codes `MU0xx` ; seed du catalogue et des données de démonstration `is_demo` ; 14 tests d'intégration sur vraie base.
+- `apps/mobile` : app Flutter Android (bienvenue, inscription, connexion, fil, Fit Builder, mutation, arbre zoomable, profil) au design AFTERHOURS LAB ; réglage de l'adresse du serveur dans l'app ; 5 tests unitaires et un test de bout en bout `integration_test`.
+- `.github/workflows/ci.yml` : API sur PostgreSQL, analyse + tests + APK Flutter, parcours de bout en bout sur émulateur Android.
+
 ## [Unreleased] — 2026-12-20
 ### Ajouté
 - Outillage Claude Code : skills Superpowers 7.1.0 et Graphify dans `.claude/skills/`, skills `playwright-e2e`, `context7-docs`, `codex-review`, agents `independent-reviewer` et `ui-quality-reviewer`, `.mcp.json` (Playwright, Context7), hook SessionStart et scripts `scripts/claude/` (installation, diagnostic). Voir `docs/TOOLING.md`.

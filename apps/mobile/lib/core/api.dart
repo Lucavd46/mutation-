@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'models.dart';
@@ -29,12 +30,13 @@ class ApiError implements Exception {
 
 /// Stockage des jetons (Keystore Android). Repli en mémoire si le stockage sécurisé est indisponible.
 class TokenStore {
-  TokenStore([FlutterSecureStorage? s]) : _s = s ?? const FlutterSecureStorage();
-  final FlutterSecureStorage _s;
+  TokenStore([FlutterSecureStorage? s]) : _s = Platform.isLinux ? null : (s ?? const FlutterSecureStorage());
+  /// null sur Linux (cible de test seulement) : libsecret plante sans trousseau de clés.
+  final FlutterSecureStorage? _s;
   final Map<String, String> _mem = {};
   Future<String?> read(String k) async {
     try {
-      return await _s.read(key: k) ?? _mem[k];
+      return await _s?.read(key: k) ?? _mem[k];
     } catch (_) {
       return _mem[k];
     }
@@ -47,7 +49,9 @@ class TokenStore {
       _mem[k] = v;
     }
     try {
-      v == null ? await _s.delete(key: k) : await _s.write(key: k, value: v);
+      final s = _s;
+      if (s == null) return;
+      v == null ? await s.delete(key: k) : await s.write(key: k, value: v);
     } catch (_) {}
   }
 }

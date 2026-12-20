@@ -38,3 +38,16 @@ Incident : une limite d'usage a coupé 5 agents de la vague 2 vers 09:35 UTC ; i
 
 ## Outillage Claude Code — 20/12/2026
 Testé dans un conteneur cloud avec `scripts/claude/check-tools.sh` : Superpowers, Graphify, Frontend Design, Playwright **fonctionnels** ; Context7 et Codex **partiels** (installés, hôtes réseau bloqués ; Codex demande aussi une clé). Détail : `docs/TOOLING.md`. Aucune fonctionnalité de l'application modifiée.
+
+## Mise à jour 20/12/2026 — vague 3, sprints 1 et 2 (développement réel)
+
+Avancement = tâches terminées **et** exécutées. Commandes et résultats exacts dans la PR.
+
+| Agent | Mission | Statut | Avancement réel | Fichiers | Tests effectués | Problèmes | Prochaine action |
+|---|---|---|---|---|---|---|---|
+| 09 Database | Migration Prisma exécutable | Terminé | 1/1 | apps/api/prisma/migrations/20261220120000_init | `prisma migrate deploy` sur PostgreSQL 16 + pgvector : 17 triggers créés ; 34 tenues de démo (2 lignées profondes, G7 max) acceptées par les triggers | PG 18 seulement en CI | Vérifier le job CI |
+| 08 Backend | Auth, catalogue, tenues, mutations, lignée, fil | Terminé (sprint 1-2) | 13 routes | apps/api/src/** | 14/14 tests d'intégration (vraie base) : âge < 15 ans refusé, doublons 409, rotation + réutilisation du refresh, MU012, 1 mutation par parent (409), MU024, accessoire refusé, survie ×2, arbre et statistiques, fil paginé | Écarts au contrat B-016 à B-018, D-032 | Uploads, idempotence, Ajv |
+| 06 Flutter | App Android complète du parcours central | Terminé (sprint 1-2) | 8 écrans | apps/mobile/lib/** | `flutter analyze` 0 problème ; 5 tests unitaires ; **parcours réel de bout en bout réussi** (app → API → PostgreSQL : compte, publication, mutation de la tenue d'un autre utilisateur, arbre, profil) sur Linux/Xvfb ; APK release construit (52,8 Mo, arm64 seul 18,5 Mo) | Pas testé sur un vrai téléphone ; B-019, B-020, B-022 | Test de luca sur son téléphone |
+| 07 Fit Builder | Sélection de pièces + flat lay + règle en direct | Terminé en partie | sélection, flat lay auto, règles | apps/mobile/lib/features/builder/** | Tests unitaires de la règle D-002 côté client | Pas de déplacement libre ni de brouillon | Sprint 3 |
+| 05 Architecte / CI | Pipeline GitHub Actions | Écrit | 3 jobs | .github/workflows/ci.yml | Commandes du job API rejouées en local ; job émulateur non exécutable dans le conteneur (pas de KVM) | B-023 | Résultat de la première exécution sur la PR |
+| Revue | Relecture indépendante du code | En cours | — | — | Agent `independent-reviewer` (revue Claude à froid, Codex indisponible) | — | Corriger les constats |

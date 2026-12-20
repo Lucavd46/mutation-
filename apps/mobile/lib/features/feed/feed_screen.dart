@@ -133,8 +133,8 @@ class OutfitCard extends ConsumerWidget {
                       showError(context, me == null ? 'Connecte-toi pour muter.' : 'Cette tenue ne peut pas être mutée.');
                       return;
                     }
-                    final child = await context.push<String>('/mutate/${o.id}');
-                    if (child != null) onChanged?.call();
+                    await context.push('/mutate/${o.id}');
+                    onChanged?.call(); // retour au fil : compteurs et « MA MUT. » à jour
                   },
                 ),
               ]),

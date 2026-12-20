@@ -70,8 +70,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Tenue publiée · lignée ${o.lineageCode}')));
       if (_isMutation) {
-        context.pop(o.id);
-        context.push('/lineage/${o.id}');
+        // Une seule transition : l'écran de mutation est remplacé par l'arbre (deux transitions
+        // simultanées pop + push déclenchaient une assertion Hero, vue au test de bout en bout).
+        context.pushReplacement('/lineage/${o.id}');
       } else {
         setState(() { _selected.clear(); _caption.clear(); });
         context.push('/lineage/${o.id}');
@@ -173,7 +174,7 @@ class _KeepStep extends StatelessWidget {
       const SizedBox(height: 6),
       Text('De la tenue de @${parent.author?.handle ?? 'anonyme'} (${genLabel(parent.generation)}, ${parent.lineageCode}). Elle survivra dans ta mutation ; tout le reste change.', style: MuText.sm),
       const SizedBox(height: 16),
-      AspectRatio(aspectRatio: 1.1, child: FlatLay(pieces: parent.pieces)),
+      SizedBox(height: 300, child: FlatLay(pieces: parent.pieces)),
       const SizedBox(height: 16),
       for (final p in mains)
         Padding(

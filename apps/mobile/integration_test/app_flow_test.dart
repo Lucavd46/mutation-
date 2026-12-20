@@ -18,8 +18,12 @@ Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Durat
   throw TestFailure('Introuvable après ${timeout.inSeconds} s : $f');
 }
 
-Future<void> tapKey(WidgetTester t, String key) async {
+Future<void> tapKey(WidgetTester t, String key, {bool scroll = false}) async {
   final f = find.byKey(Key(key));
+  if (scroll) {
+    await pumpUntil(t, find.byType(Scrollable));
+    await t.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
+  }
   await pumpUntil(t, f);
   await t.ensureVisible(f.first);
   await t.pump(const Duration(milliseconds: 100));
@@ -27,11 +31,28 @@ Future<void> tapKey(WidgetTester t, String key) async {
   await t.pump(const Duration(milliseconds: 300));
 }
 
+Future<void> typeKey(WidgetTester t, String key, String text) async {
+  final f = find.byKey(Key(key));
+  await pumpUntil(t, f);
+  await t.ensureVisible(f);
+  await t.enterText(f, text);
+  await t.pump(const Duration(milliseconds: 100));
+}
+
+Future<void> goBack(WidgetTester t) async {
+  // l'écran le plus haut de la pile porte le dernier bouton retour
+  await t.tap(find.byType(BackButton).last);
+  await t.pump(const Duration(milliseconds: 600));
+}
+
 /// Sélectionne une pièce du Fit Builder : onglet de sa famille, défilement jusqu'à la tuile, tap.
 Future<void> pickGarment(WidgetTester t, Map g) async {
   await tapKey(t, 'tab.${(g['family'] as String).toLowerCase()}');
   final tile = find.byKey(Key('garment.${g['id']}'));
   await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
+  // centre la tuile (sinon elle peut rester sous la barre « Publier »)
+  await Scrollable.ensureVisible(t.element(tile), alignment: 0.5);
+  await t.pump(const Duration(milliseconds: 300));
   await t.tap(tile);
   await t.pump(const Duration(milliseconds: 300));
 }
@@ -51,10 +72,10 @@ void main() {
 
     // 1. Création de compte
     await tapKey(t, 'welcome.register');
-    await t.enterText(find.byKey(const Key('register.email')), '$handle@test.invalid');
-    await t.enterText(find.byKey(const Key('register.handle')), handle);
-    await t.enterText(find.byKey(const Key('register.password')), 'mot-de-passe-e2e');
-    await t.enterText(find.byKey(const Key('register.birth')), '2003-04-12');
+    await typeKey(t, 'register.email', '$handle@test.invalid');
+    await typeKey(t, 'register.handle', handle);
+    await typeKey(t, 'register.password', 'mot-de-passe-e2e');
+    await typeKey(t, 'register.birth', '2003-04-12');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await tapKey(t, 'register.universe.workwear');
     await tapKey(t, 'register.universe.archive');
@@ -67,7 +88,7 @@ void main() {
     for (final fam in ['TOP', 'BOTTOM', 'FOOTWEAR']) {
       await pickGarment(t, firstOf(fam));
     }
-    await t.enterText(find.byKey(const Key('builder.caption')), 'Racine e2e $run');
+    await typeKey(t, 'builder.caption', 'Racine e2e $run');
     await tapKey(t, 'builder.publish');
     await pumpUntil(t, find.byKey(const Key('lineage.code')));
     final login = await api.post('/auth/login', data: {'email': '$handle@test.invalid', 'password': 'mot-de-passe-e2e'});
@@ -77,7 +98,7 @@ void main() {
     expect(mine, hasLength(1));
     expect(mine.first['generation'], 0);
     expect(mine.first['caption'], 'Racine e2e $run');
-    await t.pageBack();
+    await goBack(t);
     await t.pump(const Duration(milliseconds: 500));
 
     // 3. Mutation de la tenue d'un autre utilisateur, depuis le fil
@@ -89,19 +110,27 @@ void main() {
     // le fil de l'app a été chargé avant la publication : on le rafraîchit en tirant vers le bas
     await pumpUntil(t, find.byKey(const Key('feed.pager')));
     await t.fling(find.byKey(const Key('feed.pager')), const Offset(0, 600), 1500);
-    await t.pump(const Duration(seconds: 2));
+    // le rafraîchissement est terminé quand ma propre tenue est en tête du fil
+    await pumpUntil(t, find.byKey(Key('feed.mutate.${mine.first['id']}')));
     final mutateBtn = find.byKey(Key('feed.mutate.${target['id']}'));
     for (var i = 0; i < 50 && mutateBtn.evaluate().isEmpty; i++) {
-      await t.drag(find.byKey(const Key('feed.pager')), const Offset(0, -700));
-      await t.pump(const Duration(milliseconds: 600));
+      final visible = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.mutate.')).evaluate().map((e) => (e.widget.key as ValueKey<String>).value).toList();
+      debugPrint('fil, page $i : $visible (cible ${target['id']}, index API $idx)');
+      await t.fling(find.byKey(const Key('feed.pager')), const Offset(0, -500), 2000);
+      await t.pump(const Duration(milliseconds: 900));
     }
     await pumpUntil(t, mutateBtn);
+    await t.pump(const Duration(seconds: 1)); // fin de l'animation de page
     await t.tap(mutateBtn);
     await t.pump(const Duration(milliseconds: 500));
+    if (find.text('GARDE UNE PIÈCE').evaluate().isEmpty) {
+      debugPrint('après tap MUTATE : snack=${find.byType(SnackBar).evaluate().map((e) => (e.widget as SnackBar).content).toList()}');
+    }
 
     final parentMains = [for (final i in target['items'] as List) if (i['role'] == 'principal') i['garment'] as Map];
     final kept = parentMains.first;
-    await tapKey(t, 'keep.${kept['id']}');
+    await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+    await tapKey(t, 'keep.${kept['id']}', scroll: true);
     final forbidden = {for (final g in parentMains) g['id'] as String};
     final keptFam = kept['family'] as String;
     final need = [
@@ -112,10 +141,13 @@ void main() {
     for (final fam in need) {
       await pickGarment(t, firstOf(fam, forbidden));
     }
+    debugPrint('ÉTAPE 3b publication mutation');
     await tapKey(t, 'builder.publish');
     await pumpUntil(t, find.byKey(const Key('lineage.code')));
+    debugPrint('ÉTAPE 3c arbre affiché');
     expect(find.text(target['lineageCode'] as String), findsWidgets);
 
+    debugPrint('ÉTAPE 4');
     // 4. Vérification côté serveur : l'enfant est bien dans la lignée de l'autre utilisateur
     final after = (await api.get('/me/outfits', options: auth)).data['data'] as List;
     final child = after.firstWhere((o) => o['parentId'] == target['id']) as Map;
@@ -125,8 +157,9 @@ void main() {
     final lineage = (await api.get('/outfits/${target['id']}/lineage')).data as Map;
     expect([for (final n in lineage['descendants']['nodes'] as List) n['id']], contains(child['id']));
     expect(find.byKey(Key('node.${child['id']}')), findsOneWidget);
+    debugPrint('ÉTAPE 5');
     // 5. Profil
-    await t.pageBack();
+    await goBack(t);
     await t.pump(const Duration(milliseconds: 500));
     await tapKey(t, 'nav.2');
     await pumpUntil(t, find.byKey(const Key('profile.handle')));

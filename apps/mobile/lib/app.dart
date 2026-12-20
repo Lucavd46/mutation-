@@ -10,11 +10,26 @@ import 'features/feed/feed_screen.dart';
 import 'features/lineage/lineage_screen.dart';
 import 'features/profile/profile_screen.dart';
 
+/// Messager global : les SnackBar sont retirées à chaque changement d'écran. Elles portent un Hero
+/// (tag = contenu) ; visibles sur deux routes pendant une transition, elles déclenchaient une assertion.
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+class _SnackCleaner extends NavigatorObserver {
+  void _clear() => messengerKey.currentState?.removeCurrentSnackBar();
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _clear();
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    // la SnackBar affichée juste avant un push (« Tenue publiée ») reste visible sur le nouvel écran
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.listen(sessionProvider, (_, _) => refresh.value++);
   return GoRouter(
     refreshListenable: refresh,
+    observers: [_SnackCleaner()],
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
       if (session.isLoading) return state.matchedLocation == '/splash' ? null : '/splash';
@@ -44,6 +59,7 @@ class MutationApp extends ConsumerWidget {
         title: 'MUTATION',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        scaffoldMessengerKey: messengerKey,
         routerConfig: ref.watch(routerProvider),
       );
 }

@@ -17,3 +17,11 @@
 | B-013 | e-lab/core | `navigator.vibrate` bloqué par Chrome avant le premier geste (erreur console) | Rendu | corrigé |
 | B-014 | e-lab/profile | Tenue de couverture du profil limitée par le format large (~66 % de la hauteur) | CTO | ouvert, mineur |
 | B-015 | prototypes/b-specimen | 1 erreur console à l'ouverture de la page (vue par Playwright MCP le 20/12), non analysée | outillage (check-tools) | ouvert, à qualifier |
+| B-016 | apps/api | Validation des requêtes manuelle (classe `V`) au lieu d'Ajv compilé depuis `openapi.yaml` (D-017) | CTO (vague 3) | ouvert, sprint 3 |
+| B-017 | apps/api | Pas d'`Idempotency-Key` ni de rate limiting sur publication, mutation et inscription | CTO (vague 3) | ouvert, avant bêta |
+| B-018 | apps/api | Pas d'upload : `coverUploadId` facultatif, `cover: null`, avatars absents (D-032) | CTO (vague 3) | ouvert |
+| B-019 | apps/mobile | HTTP en clair autorisé (`usesCleartextTraffic`) pour le serveur de dev ; à remplacer par HTTPS + network security config avant la bêta | CTO (vague 3) | ouvert, avant bêta |
+| B-020 | apps/mobile | Fit Builder sans déplacement libre des pièces (flat lay automatique uniquement), pas de brouillon ni de mode hors ligne (Drift) | CTO (vague 3) | ouvert, sprint 3 |
+| B-021 | apps/mobile | SnackBar visible pendant une transition → assertion Hero (tag = contenu) au retour arrière | test e2e | corrigé (SnackBar retirée à chaque `pop`) |
+| B-022 | apps/mobile | Fil chargé avant une publication : la nouvelle tenue n'apparaît qu'après « tirer pour rafraîchir » | test e2e | ouvert, mineur |
+| B-023 | CI | Job `android-e2e` jamais exécuté avant la première PR (pas de KVM dans le conteneur de dev) ; versions Node 22 / PG 18 à aligner sur D-016 | CTO (vague 3) | ouvert, à vérifier sur la PR |

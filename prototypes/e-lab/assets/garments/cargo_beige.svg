@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- RÉFÉRENCE DE STYLE — Cargo beige (cargo_beige). Illustration maison générique, aucune marque.
+       Vue de face à plat : ceinture à passants, braguette surpiquée, poches à soufflet à rabat sur les cuisses,
+       genoux articulés, chevilles resserrées par cordon. Sergé via feTurbulence anisotrope. Fond transparent. -->
+  <defs>
+    <linearGradient id="cb-leg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cdb995"/>
+      <stop offset=".6" stop-color="#bea985"/>
+      <stop offset="1" stop-color="#a99572"/>
+    </linearGradient>
+    <linearGradient id="cb-side" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#000" stop-opacity=".22"/>
+      <stop offset=".22" stop-color="#000" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".26"/>
+    </linearGradient>
+    <radialGradient id="cb-flash" cx=".42" cy=".3" r=".6">
+      <stop offset="0" stop-color="#fff" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cb-pocket" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c6b28e"/>
+      <stop offset="1" stop-color="#ad9975"/>
+    </linearGradient>
+    <filter id="cb-twill" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".35 1.6" numOctaves="2" seed="11" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>
+      <feBlend in="SourceGraphic" in2="gm" mode="multiply" result="mul"/>
+      <feComposite in="SourceGraphic" in2="mul" operator="arithmetic" k1="0" k2=".7" k3=".42" k4="-.03" result="mix"/>
+      <feComposite in="mix" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="cb-fold" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="cb-fold-s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="cb-shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="14"/></filter>
+    <clipPath id="cb-clip">
+      <path d="M204 72H396L404 112C418 230 436 400 444 528 422 538 342 538 318 528L304 246 296 246 282 528C258 538 178 538 156 528 164 400 182 230 196 112Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- ombre portée douce -->
+  <ellipse cx="304" cy="548" rx="160" ry="18" fill="#000" opacity=".3" filter="url(#cb-shadow)"/>
+  <path d="M200 110H404L448 520 156 520Z" fill="#000" opacity=".12" filter="url(#cb-shadow)" transform="translate(8 10)"/>
+
+  <g filter="url(#cb-twill)">
+    <!-- jambes -->
+    <path d="M204 72H396L404 112C418 230 436 400 444 528 422 538 342 538 318 528L304 246 296 246 282 528C258 538 178 538 156 528 164 400 182 230 196 112Z" fill="url(#cb-leg)"/>
+    <!-- ceinture -->
+    <path d="M202 72H398L402 110H198Z" fill="#c9b591"/>
+    <!-- poches à soufflet -->
+    <path d="M166 292L232 288 236 404 170 410C166 370 164 330 166 292Z" fill="url(#cb-pocket)"/>
+    <path d="M434 292L368 288 364 404 430 410C434 370 436 330 434 292Z" fill="url(#cb-pocket)"/>
+    <!-- rabats -->
+    <path d="M162 280L236 276 238 314C214 318 188 320 164 320Z" fill="#c4b08c"/>
+    <path d="M438 280L364 276 362 314C386 318 412 320 436 320Z" fill="#b9a581"/>
+    <!-- cordons de cheville (bande resserrée) -->
+    <path d="M157 512C182 520 258 520 283 512L282 530C258 538 182 538 156 530Z" fill="#b29e7a"/>
+    <path d="M317 512C342 520 418 520 443 512L444 530C422 538 342 538 318 530Z" fill="#a8946f"/>
+  </g>
+
+  <g clip-path="url(#cb-clip)">
+    <rect width="600" height="600" fill="url(#cb-side)"/>
+    <rect width="600" height="600" fill="url(#cb-flash)"/>
+    <!-- poches italiennes : ombre d'ouverture -->
+    <path d="M214 112C226 150 236 176 254 196" stroke="#5b4d36" stroke-width="7" fill="none" opacity=".35" filter="url(#cb-fold-s)"/>
+    <path d="M386 112C374 150 364 176 346 196" stroke="#5b4d36" stroke-width="7" fill="none" opacity=".35" filter="url(#cb-fold-s)"/>
+    <!-- entrejambe -->
+    <path d="M300 200L300 260" stroke="#4a3e2b" stroke-width="16" opacity=".35" filter="url(#cb-fold)"/>
+    <!-- genoux articulés (pinces) -->
+    <path d="M176 430C200 424 250 424 276 432" stroke="#5b4d36" stroke-width="6" fill="none" opacity=".4" filter="url(#cb-fold-s)"/>
+    <path d="M178 448C202 442 248 442 278 450" stroke="#fff" stroke-width="4" fill="none" opacity=".16" filter="url(#cb-fold-s)"/>
+    <path d="M324 432C350 424 400 424 424 430" stroke="#5b4d36" stroke-width="6" fill="none" opacity=".4" filter="url(#cb-fold-s)"/>
+    <!-- plis (cassures de tombé) -->
+    <path d="M220 470C230 490 236 500 250 508" stroke="#4a3e2b" stroke-width="8" fill="none" opacity=".3" filter="url(#cb-fold)"/>
+    <path d="M380 470C370 490 364 500 350 508" stroke="#4a3e2b" stroke-width="8" fill="none" opacity=".3" filter="url(#cb-fold)"/>
+    <path d="M246 220C250 260 252 320 244 380" stroke="#fff" stroke-width="10" fill="none" opacity=".12" filter="url(#cb-fold)"/>
+    <path d="M356 220C352 260 350 320 358 380" stroke="#4a3e2b" stroke-width="10" fill="none" opacity=".18" filter="url(#cb-fold)"/>
+    <!-- ombre portée des poches -->
+    <path d="M236 290V404" stroke="#3d3222" stroke-width="6" opacity=".35" filter="url(#cb-fold-s)"/>
+    <path d="M364 290V404" stroke="#3d3222" stroke-width="6" opacity=".35" filter="url(#cb-fold-s)"/>
+    <path d="M168 412L236 406" stroke="#3d3222" stroke-width="6" opacity=".35" filter="url(#cb-fold-s)"/>
+    <path d="M432 412L364 406" stroke="#3d3222" stroke-width="6" opacity=".35" filter="url(#cb-fold-s)"/>
+    <path d="M164 322L238 316" stroke="#3d3222" stroke-width="5" opacity=".4" filter="url(#cb-fold-s)"/>
+    <path d="M436 322L362 316" stroke="#3d3222" stroke-width="5" opacity=".4" filter="url(#cb-fold-s)"/>
+    <path d="M200 112H400" stroke="#3d3222" stroke-width="5" opacity=".35" filter="url(#cb-fold-s)"/>
+  </g>
+
+  <!-- passants de ceinture -->
+  <g fill="#bba783" stroke="#8a7656" stroke-width="1">
+    <rect x="216" y="68" width="10" height="48"/><rect x="290" y="68" width="10" height="48" transform="translate(-34 0)"/>
+    <rect x="374" y="68" width="10" height="48"/><rect x="334" y="68" width="10" height="48"/>
+  </g>
+  <!-- bouton + œillet -->
+  <circle cx="300" cy="91" r="8" fill="#6f6250" stroke="#d6cbb4" stroke-width="2"/>
+  <circle cx="300" cy="91" r="2.2" fill="#3a3226"/>
+  <!-- coutures surpiquées (pointillés) -->
+  <g fill="none" stroke="#7a684b" stroke-width="1.4" stroke-dasharray="5 3.5" opacity=".85">
+    <path d="M200 76H400"/><path d="M200 106H400"/>
+    <path d="M310 112V200C310 214 302 224 292 226"/>
+    <path d="M216 116C228 152 238 178 256 198"/><path d="M384 116C372 152 362 178 344 198"/>
+    <path d="M171 298L228 294 232 400 175 405"/><path d="M429 298L372 294 368 400 425 405"/>
+    <path d="M166 286L232 282 234 310"/><path d="M434 286L368 282 366 310"/>
+    <path d="M160 516C184 523 256 523 280 516"/><path d="M320 516C344 523 416 523 440 516"/>
+    <path d="M198 116C186 240 170 400 162 520"/><path d="M402 116C414 240 430 400 438 520"/>
+  </g>
+  <g fill="none" stroke="#efe3c9" stroke-width="1" stroke-dasharray="5 3.5" opacity=".35">
+    <path d="M202 79H398"/><path d="M173 301L226 297"/>
+  </g>
+  <!-- pressions des rabats -->
+  <circle cx="200" cy="304" r="4.5" fill="#8a7656"/><circle cx="400" cy="304" r="4.5" fill="#7d6a4c"/>
+  <circle cx="199" cy="303" r="1.6" fill="#e9dcc0"/><circle cx="399" cy="303" r="1.6" fill="#e0d3b6"/>
+  <!-- cordons de serrage aux chevilles -->
+  <g stroke="#6f6250" stroke-width="3" fill="none" stroke-linecap="round">
+    <path d="M190 528C186 546 192 556 184 566"/><path d="M200 528C206 544 202 556 210 564"/>
+    <path d="M400 528C396 546 402 556 394 566"/><path d="M410 528C416 544 412 556 420 564"/>
+  </g>
+  <g fill="#2b2b2b"><rect x="180" y="562" width="7" height="10" rx="1"/><rect x="207" y="560" width="7" height="10" rx="1"/><rect x="390" y="562" width="7" height="10" rx="1"/><rect x="417" y="560" width="7" height="10" rx="1"/></g>
+</svg>

@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- RÉFÉRENCE DE STYLE — Hoodie heavyweight gris délavé (hoodie_grey). Illustration maison générique, aucune marque.
+       Rendu « photo produit détourée » : silhouette à plat, dégradé de lumière au flash (haut-gauche), plis en ombre interne floutée,
+       coutures en pointillés, bord-côtes rayés, texture chinée (feTurbulence), ombre portée douce. Fond transparent. -->
+  <defs>
+    <linearGradient id="hg-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a3a4a1"/>
+      <stop offset=".55" stop-color="#8e8f8c"/>
+      <stop offset="1" stop-color="#7a7b78"/>
+    </linearGradient>
+    <linearGradient id="hg-sleeveL" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b8c89"/>
+      <stop offset=".5" stop-color="#999a97"/>
+      <stop offset="1" stop-color="#7d7e7b"/>
+    </linearGradient>
+    <linearGradient id="hg-sleeveR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8a8b88"/>
+      <stop offset=".5" stop-color="#959693"/>
+      <stop offset="1" stop-color="#767774"/>
+    </linearGradient>
+    <radialGradient id="hg-flash" cx=".42" cy=".34" r=".55">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hg-lining" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b4c4a"/>
+      <stop offset="1" stop-color="#2f302e"/>
+    </linearGradient>
+    <linearGradient id="hg-hood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a9aaa7"/>
+      <stop offset="1" stop-color="#8a8b88"/>
+    </linearGradient>
+    <pattern id="hg-rib" width="7" height="10" patternUnits="userSpaceOnUse">
+      <rect width="7" height="10" fill="#858683"/>
+      <rect width="3.2" height="10" fill="#6f706d"/>
+      <rect x="3.2" width="1" height="10" fill="#9c9d9a" opacity=".6"/>
+    </pattern>
+    <!-- texture chinée : bruit anisotrope fondu dans la couleur, découpé à la forme -->
+    <filter id="hg-fabric" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.15 .55" numOctaves="3" seed="7" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>
+      <feBlend in="SourceGraphic" in2="gm" mode="multiply" result="mul"/>
+      <feComposite in="SourceGraphic" in2="mul" operator="arithmetic" k1="0" k2=".62" k3=".5" k4="-.04" result="mix"/>
+      <feComposite in="mix" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="hg-fold" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7"/></filter>
+    <filter id="hg-fold-s" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="hg-shadow" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="14"/></filter>
+    <clipPath id="hg-clip-body">
+      <path d="M232 132C205 138 182 145 160 155L128 172C104 232 88 322 79 420L74 452 136 464 142 434C150 362 166 292 181 252L181 472H419L419 252C434 292 450 362 458 434L464 464 526 452 521 420C512 322 496 232 472 172L440 155C418 145 395 138 368 132Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- ombre portée douce -->
+  <ellipse cx="304" cy="520" rx="215" ry="26" fill="#000" opacity=".28" filter="url(#hg-shadow)"/>
+  <path d="M190 500H416L540 470 528 430 76 430 66 470Z" fill="#000" opacity=".16" filter="url(#hg-shadow)"/>
+
+  <g filter="url(#hg-fabric)">
+    <!-- manches + corps -->
+    <path d="M232 132C205 138 182 145 160 155L128 172C104 232 88 322 79 420L74 452 136 464 142 434C150 362 166 292 181 252L181 472H419L419 252C434 292 450 362 458 434L464 464 526 452 521 420C512 322 496 232 472 172L440 155C418 145 395 138 368 132Z" fill="url(#hg-body)"/>
+    <path d="M160 155L128 172C104 232 88 322 79 420L74 452 136 464 142 434C150 362 166 292 181 252 178 210 170 178 160 155Z" fill="url(#hg-sleeveL)"/>
+    <path d="M440 155L472 172C496 232 512 322 521 420L526 452 464 464 458 434C450 362 434 292 419 252 422 210 430 178 440 155Z" fill="url(#hg-sleeveR)"/>
+
+    <!-- capuche posée derrière le col -->
+    <path d="M226 138C220 104 252 70 300 66 348 70 380 104 374 138 352 150 328 156 300 156 272 156 248 150 226 138Z" fill="url(#hg-hood)"/>
+    <path d="M248 140C250 108 272 88 300 86 328 88 350 108 352 140 336 166 318 178 300 180 282 178 264 166 248 140Z" fill="url(#hg-lining)"/>
+    <!-- panneaux avant de la capuche (croisés au col) -->
+    <path d="M226 138C236 166 262 192 300 204 290 186 270 164 248 140Z" fill="#b1b2af"/>
+    <path d="M374 138C364 166 338 192 300 204 310 186 330 164 352 140Z" fill="#7e7f7c"/>
+
+    <!-- bord-côtes : taille et poignets -->
+    <path d="M181 468H419V510C380 514 220 514 181 510Z" fill="url(#hg-rib)"/>
+    <path d="M74 450L136 462 131 492 69 481Z" fill="url(#hg-rib)"/>
+    <path d="M526 450L464 462 469 492 531 481Z" fill="url(#hg-rib)"/>
+
+    <!-- poche kangourou -->
+    <path d="M226 342H374C381 372 392 402 404 436H196C208 402 219 372 226 342Z" fill="#8a8b88"/>
+    <path d="M226 342C219 372 208 402 196 436" fill="none" stroke="#5f605d" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+    <path d="M374 342C381 372 392 402 404 436" fill="none" stroke="#5f605d" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+  </g>
+
+  <!-- lumière de flash + plis (ombres internes floutées, découpées à la silhouette) -->
+  <g clip-path="url(#hg-clip-body)">
+    <rect width="600" height="600" fill="url(#hg-flash)"/>
+    <path d="M181 252C186 300 184 380 190 460" stroke="#3d3e3c" stroke-width="16" fill="none" opacity=".32" filter="url(#hg-fold)"/>
+    <path d="M419 252C414 300 416 380 410 460" stroke="#3d3e3c" stroke-width="18" fill="none" opacity=".36" filter="url(#hg-fold)"/>
+    <path d="M110 260C124 300 128 340 120 400" stroke="#2f302e" stroke-width="10" fill="none" opacity=".28" filter="url(#hg-fold)"/>
+    <path d="M492 270C478 310 476 350 484 404" stroke="#2f302e" stroke-width="10" fill="none" opacity=".3" filter="url(#hg-fold)"/>
+    <path d="M150 330C140 360 132 380 124 420" stroke="#fff" stroke-width="7" fill="none" opacity=".16" filter="url(#hg-fold-s)"/>
+    <path d="M240 230C270 250 320 252 360 236" stroke="#3d3e3c" stroke-width="10" fill="none" opacity=".2" filter="url(#hg-fold)"/>
+    <path d="M250 300C280 290 330 296 352 312" stroke="#fff" stroke-width="10" fill="none" opacity=".12" filter="url(#hg-fold)"/>
+    <path d="M226 342H374" stroke="#3d3e3c" stroke-width="8" opacity=".28" filter="url(#hg-fold-s)"/>
+    <path d="M200 440H400" stroke="#2b2c2a" stroke-width="10" opacity=".3" filter="url(#hg-fold)"/>
+    <path d="M182 472H418" stroke="#2b2c2a" stroke-width="6" opacity=".35" filter="url(#hg-fold-s)"/>
+  </g>
+  <!-- ombre sous la capuche -->
+  <path d="M232 148C256 196 344 196 368 148" stroke="#2b2c2a" stroke-width="10" fill="none" opacity=".3" filter="url(#hg-fold)"/>
+
+  <!-- coutures (pointillés) -->
+  <g fill="none" stroke="#4a4b49" stroke-width="1.3" stroke-dasharray="4 3" opacity=".7">
+    <path d="M160 157C170 180 178 212 181 252"/>
+    <path d="M440 157C430 180 422 212 419 252"/>
+    <path d="M230 348H370"/>
+    <path d="M232 337C226 372 214 404 202 432"/>
+    <path d="M368 337C374 372 386 404 398 432"/>
+    <path d="M186 466H414"/>
+    <path d="M78 446L138 458"/>
+    <path d="M522 446L462 458"/>
+    <path d="M256 140C258 112 276 96 300 94 324 96 342 112 344 140"/>
+  </g>
+  <g fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="4 3" opacity=".18">
+    <path d="M232 350H368"/><path d="M188 468H412"/>
+  </g>
+
+  <!-- cordons plats écrus + embouts métal -->
+  <g>
+    <path d="M286 178C284 206 280 236 283 268" stroke="#d9d4c6" stroke-width="7" fill="none" stroke-linecap="butt"/>
+    <path d="M314 178C318 202 321 230 318 258" stroke="#cfcabc" stroke-width="7" fill="none" stroke-linecap="butt"/>
+    <path d="M287 180C285 206 281 236 284 266" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5"/>
+    <path d="M313 180C317 202 320 230 317 256" stroke="#fff" stroke-width="1.4" fill="none" opacity=".4"/>
+    <rect x="279.5" y="266" width="7" height="16" fill="#b9bcbf"/>
+    <rect x="314.5" y="256" width="7" height="16" fill="#aeb1b4"/>
+    <rect x="280.5" y="267" width="2" height="14" fill="#fff" opacity=".7"/>
+    <rect x="315.5" y="257" width="2" height="14" fill="#fff" opacity=".6"/>
+    <circle cx="286" cy="176" r="5" fill="#6d6e6b" stroke="#b9bcbf" stroke-width="2"/>
+    <circle cx="314" cy="176" r="5" fill="#6d6e6b" stroke="#b9bcbf" stroke-width="2"/>
+  </g>
+  <!-- délavage : zones éclaircies aux arêtes -->
+  <g clip-path="url(#hg-clip-body)" opacity=".18" fill="#fff" filter="url(#hg-fold)">
+    <ellipse cx="300" cy="455" rx="90" ry="10"/>
+    <ellipse cx="98" cy="400" rx="12" ry="40"/>
+    <ellipse cx="505" cy="396" rx="12" ry="38"/>
+  </g>
+</svg>

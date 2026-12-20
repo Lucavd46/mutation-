@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- Casquette 5-panel noire (cap_5panel_black). Nylon, visière plate courte, sangle et boucle métal à l’arrière. Illustration maison générique, aucune marque ni logo. Fond transparent. -->
+  <defs>
+    <linearGradient id="c5-crown" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3a3b3e"/><stop offset=".55" stop-color="#1b1b1d"/><stop offset="1" stop-color="#070708"/>
+    </linearGradient>
+    <linearGradient id="c5-visor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3b3e"/><stop offset=".7" stop-color="#1b1b1d"/><stop offset="1" stop-color="#070708"/>
+    </linearGradient>
+    <radialGradient id="c5-flash" cx=".38" cy=".3" r=".6">
+      <stop offset="0" stop-color="#fff" stop-opacity=".30"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="c5-fab" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.6 .5" numOctaves="3" seed="11" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>
+      <feBlend in="SourceGraphic" in2="gm" mode="multiply" result="mul"/>
+      <feComposite in="SourceGraphic" in2="mul" operator="arithmetic" k2=".62" k3=".5" k4="-.04" result="mix"/>
+      <feComposite in="mix" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="c5-fold" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="c5-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="c5-shadow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+    <clipPath id="c5-clip"><path d="M196 396C186 316 206 236 280 210 360 184 452 208 496 280 512 310 514 350 508 388C430 404 270 406 196 396Z"/></clipPath>
+  </defs>
+  <ellipse cx="290" cy="440" rx="240" ry="20" fill="#000" opacity=".4" filter="url(#c5-shadow)"/>
+  <ellipse cx="320" cy="404" rx="170" ry="14" fill="#000" opacity=".35" filter="url(#c5-soft)"/>
+  <g filter="url(#c5-fab)">
+    <path d="M196 396C186 316 206 236 280 210 360 184 452 208 496 280 512 310 514 350 508 388C430 404 270 406 196 396Z" fill="url(#c5-crown)"/>
+    <path d="M204 376C160 372 96 380 40 398 30 404 32 418 48 422 110 432 168 428 220 408Z" fill="url(#c5-visor)"/>
+    <path d="M48 422C110 432 168 428 220 408L220 420C168 440 110 442 52 432Z" fill="#070708"/>
+  </g>
+  <g clip-path="url(#c5-clip)">
+    <rect width="600" height="600" fill="url(#c5-flash)"/>
+    <path d="M450 220C490 280 496 340 484 400" stroke="#000" stroke-width="40" fill="none" opacity=".35" filter="url(#c5-fold)"/>
+    <path d="M196 396C260 406 430 404 508 388" stroke="#000" stroke-width="16" fill="none" opacity=".35" filter="url(#c5-fold)"/>
+    <path d="M224 280C240 236 270 214 300 206" stroke="#fff" stroke-width="10" fill="none" opacity=".18" filter="url(#c5-soft)"/>
+    <g fill="none" stroke="#000" stroke-width="6" opacity=".22" filter="url(#c5-soft)"><path d="M296 198C262 240 250 320 254 402" />
+    <path d="M296 198C356 232 396 306 410 400"/>
+    <path d="M296 198C392 204 460 254 490 320"/></g>
+    <g fill="none" stroke="#3a3b3e" stroke-width="1.6" opacity=".55"><path d="M296 198C262 240 250 320 254 402" />
+    <path d="M296 198C356 232 396 306 410 400"/>
+    <path d="M296 198C392 204 460 254 490 320"/></g>
+  </g>
+  <!-- surpiqûres (rangées concentriques de la visière) -->
+  <g fill="none" stroke="#3a3b3e" stroke-width="1.2" stroke-dasharray="4 3" opacity=".6">
+    <path d="M54 412C110 398 160 392 206 392"/><path d="M50 404C104 390 156 384 204 384"/>
+  </g>
+  <g fill="none" stroke="#070708" stroke-width="1.3" stroke-dasharray="4 3" opacity=".8">
+    <path d="M206 388C270 400 430 398 504 382"/>
+  </g>
+  <!-- arrière : sangle nylon + boucle métal -->
+  <g transform="translate(16 -4)">
+  <path d="M470 352C482 360 490 372 492 392L478 396C476 380 470 368 462 362Z" fill="#0c0c0d"/>
+  <path d="M452 360L496 368 494 384 450 378Z" fill="#1d1d1f"/>
+  <rect x="478" y="358" width="20" height="28" rx="3" fill="none" stroke="#b9bdc1" stroke-width="3.4" transform="rotate(8 488 372)"/>
+  <path d="M484 360L486 386" stroke="#fff" stroke-width="1.2" opacity=".7" transform="rotate(8 488 372)"/>
+  <path d="M496 380L520 384 518 392 494 388Z" fill="#232326"/>
+  </g>
+  <!-- étiquette tissée sans texte sur le panneau avant -->
+  <rect x="236" y="300" width="50" height="20" fill="#0e0e0f" stroke="#2a2a2c" stroke-width="1"/>
+  <path d="M238 310H284" stroke="#2f2f32" stroke-width="1" stroke-dasharray="2 2"/>
+  <!-- œillets -->
+  <circle cx="364" cy="256" r="5" fill="#0a0a0b" stroke="#3a3a3d" stroke-width="2"/>
+  <circle cx="428" cy="296" r="5" fill="#0a0a0b" stroke="#3a3a3d" stroke-width="2"/>
+  <!-- reflets nylon -->
+  <path d="M220 300C228 256 254 226 290 212" stroke="#fff" stroke-width="3" fill="none" opacity=".35"/>
+  <path d="M60 404C110 392 160 386 200 384" stroke="#fff" stroke-width="2" fill="none" opacity=".35"/>
+
+</svg>

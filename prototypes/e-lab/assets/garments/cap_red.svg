@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- Casquette baseball rouge délavée (cap_red). Sergé de coton, visière courbée, bouton et œillets brodés. Illustration maison générique, aucune marque ni logo. Fond transparent. -->
+  <defs>
+    <linearGradient id="cr-crown" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#cf5a4e"/><stop offset=".55" stop-color="#a8322b"/><stop offset="1" stop-color="#5f1712"/>
+    </linearGradient>
+    <linearGradient id="cr-visor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cf5a4e"/><stop offset=".7" stop-color="#a8322b"/><stop offset="1" stop-color="#5f1712"/>
+    </linearGradient>
+    <radialGradient id="cr-flash" cx=".38" cy=".3" r=".6">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="cr-fab" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="1.3 1.3" numOctaves="3" seed="11" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>
+      <feBlend in="SourceGraphic" in2="gm" mode="multiply" result="mul"/>
+      <feComposite in="SourceGraphic" in2="mul" operator="arithmetic" k2=".62" k3=".5" k4="-.04" result="mix"/>
+      <feComposite in="mix" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="cr-fold" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="cr-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="cr-shadow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+    <clipPath id="cr-clip"><path d="M196 396C186 316 206 236 280 210 360 184 452 208 496 280 512 310 514 350 508 388C430 404 270 406 196 396Z"/></clipPath>
+  </defs>
+  <ellipse cx="290" cy="440" rx="240" ry="20" fill="#000" opacity=".4" filter="url(#cr-shadow)"/>
+  <ellipse cx="320" cy="404" rx="170" ry="14" fill="#000" opacity=".35" filter="url(#cr-soft)"/>
+  <g filter="url(#cr-fab)">
+    <path d="M196 396C186 316 206 236 280 210 360 184 452 208 496 280 512 310 514 350 508 388C430 404 270 406 196 396Z" fill="url(#cr-crown)"/>
+    <path d="M206 370C150 360 86 374 34 410 24 420 30 436 50 440 112 450 172 436 222 404Z" fill="url(#cr-visor)"/>
+    <path d="M50 440C112 450 172 436 222 404L224 416C176 448 112 462 54 452Z" fill="#5f1712"/>
+  </g>
+  <g clip-path="url(#cr-clip)">
+    <rect width="600" height="600" fill="url(#cr-flash)"/>
+    <path d="M450 220C490 280 496 340 484 400" stroke="#000" stroke-width="40" fill="none" opacity=".35" filter="url(#cr-fold)"/>
+    <path d="M196 396C260 406 430 404 508 388" stroke="#000" stroke-width="16" fill="none" opacity=".35" filter="url(#cr-fold)"/>
+    <path d="M224 280C240 236 270 214 300 206" stroke="#fff" stroke-width="10" fill="none" opacity=".18" filter="url(#cr-soft)"/>
+    <g fill="none" stroke="#000" stroke-width="6" opacity=".22" filter="url(#cr-soft)"><path d="M300 196C258 232 240 316 244 402"/>
+    <path d="M300 196C334 246 350 320 346 404"/>
+    <path d="M300 196C388 212 450 272 474 372"/></g>
+    <g fill="none" stroke="#cf5a4e" stroke-width="1.6" opacity=".55"><path d="M300 196C258 232 240 316 244 402"/>
+    <path d="M300 196C334 246 350 320 346 404"/>
+    <path d="M300 196C388 212 450 272 474 372"/></g>
+  </g>
+  <!-- surpiqûres (rangées concentriques de la visière) -->
+  <g fill="none" stroke="#cf5a4e" stroke-width="1.2" stroke-dasharray="4 3" opacity=".6">
+    <path d="M50 426C104 404 160 390 210 390"/><path d="M46 416C98 392 152 380 206 380"/><path d="M44 406C92 382 148 370 204 372"/>
+  </g>
+  <g fill="none" stroke="#5f1712" stroke-width="1.3" stroke-dasharray="4 3" opacity=".8">
+    <path d="M206 388C270 400 430 398 504 382"/>
+  </g>
+  <!-- bouton de sommet -->
+  <ellipse cx="300" cy="198" rx="16" ry="7" fill="#5f1712"/>
+  <ellipse cx="300" cy="195" rx="15" ry="6" fill="url(#cr-visor)" filter="url(#cr-fab)"/>
+  <ellipse cx="295" cy="193" rx="6" ry="2" fill="#fff" opacity=".25"/>
+  <!-- œillets brodés -->
+  <g fill="#5e1712" stroke="#cf5a4e" stroke-width="2.2"><circle cx="266" cy="246" r="5"/><circle cx="366" cy="250" r="5"/><circle cx="440" cy="296" r="5"/></g>
+  <!-- délavage : arêtes blanchies -->
+  <g clip-path="url(#cr-clip)"><g fill="#fff" opacity=".18" filter="url(#cr-fold)"><ellipse cx="300" cy="214" rx="60" ry="10"/><ellipse cx="216" cy="310" rx="12" ry="60"/></g></g>
+  <!-- arrière : patte de réglage à pression -->
+  <g transform="translate(18 -4)">
+  <path d="M474 346C484 356 490 372 490 392L476 396C474 380 470 366 462 356Z" fill="#5f1712"/>
+  <circle cx="481" cy="372" r="3" fill="#e8e6e0"/><circle cx="483" cy="382" r="3" fill="#e8e6e0"/>
+  </g>
+
+</svg>

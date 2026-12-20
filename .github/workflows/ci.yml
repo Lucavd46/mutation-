@@ -1,0 +1,127 @@
+# MUTATION — intégration continue (vague 3)
+# 1. api          : NestJS + Prisma 7.10 sur un vrai PostgreSQL (pgvector) : migration + triggers, seed, tests.
+# 2. mobile       : analyse Flutter, tests unitaires, APK release (artefact téléchargeable).
+# 3. android-e2e  : émulateur Android (KVM) + API + PostgreSQL : parcours réel compte → publication →
+#                   mutation entre utilisateurs → arbre généalogique (integration_test).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  NODE_VERSION: '22'
+  FLUTTER_VERSION: '3.50.3'
+  DATABASE_URL: postgresql://mutation:mutation@127.0.0.1:5432/mutation
+  JWT_SECRET: ci-only-secret-0123456789abcdef0123456789
+
+jobs:
+  api:
+    name: API (NestJS + PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env: { POSTGRES_USER: mutation, POSTGRES_PASSWORD: mutation, POSTGRES_DB: mutation }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mutation" --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Migration (schéma 09 + integrity.sql)
+        run: npx prisma migrate deploy
+      - run: npm run build
+      - name: Seed (catalogue + données de démonstration is_demo)
+        run: node dist/seed/seed.js
+      - name: Tests d'intégration
+        run: npx vitest run
+
+  mobile:
+    name: Mobile (analyse, tests, APK)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: apps/mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - name: APK release (API par défaut = 10.0.2.2:3000, modifiable dans l'app)
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation-apk-${{ github.sha }}
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
+
+  android-e2e:
+    name: E2E émulateur Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: [api]
+    services:
+      postgres:
+        image: pgvector/pgvector:pg18
+        env: { POSTGRES_USER: mutation, POSTGRES_PASSWORD: mutation, POSTGRES_DB: mutation }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U mutation" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Activer KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - name: Démarrer l'API sur l'hôte (vue par l'émulateur en 10.0.2.2:3000)
+        working-directory: apps/api
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npm run build
+          node dist/seed/seed.js
+          nohup node dist/main.js > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:3000/v1/health
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - run: flutter pub get
+        working-directory: apps/mobile
+      - name: Parcours de bout en bout sur émulateur
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: apps/mobile
+          script: flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
+      - name: Journal de l'API
+        if: always()
+        run: tail -n 200 apps/api/api.log || true

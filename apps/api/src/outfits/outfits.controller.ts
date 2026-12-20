@@ -1,0 +1,51 @@
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import type { FastifyReply } from 'fastify';
+import { AuthUser, CurrentUser, Public } from '../auth/auth.guard';
+import { OutfitsService } from './outfits.service';
+
+@Controller()
+export class OutfitsController {
+  constructor(private readonly outfits: OutfitsService) {}
+
+  @Post('outfits') @HttpCode(201)
+  publish(@CurrentUser() u: AuthUser, @Body() body: any) {
+    return this.outfits.publish(u.id, this.outfits.parse(body, false));
+  }
+
+  @Public() @Get('outfits/:id')
+  get(@Param('id') id: string, @CurrentUser() u?: AuthUser) {
+    return this.outfits.get(id, u?.id);
+  }
+
+  @Post('outfits/:id/mutations') @HttpCode(201)
+  async mutate(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() body: any, @Res({ passthrough: true }) res: FastifyReply) {
+    const child = await this.outfits.publish(u.id, this.outfits.parse(body, true), id);
+    res.header('location', `/v1/outfits/${child.id}`);
+    return child;
+  }
+
+  @Public() @Get('outfits/:id/mutations')
+  children(@Param('id') id: string, @Query('cursor') cursor?: string, @Query('limit') limit?: string, @CurrentUser() u?: AuthUser) {
+    return this.outfits.children(id, cursor, limit, u?.id);
+  }
+
+  @Public() @Get('outfits/:id/lineage')
+  lineage(@Param('id') id: string, @Query('depth') depth?: string, @Query('limit') limit?: string) {
+    return this.outfits.lineage(id, depth, limit);
+  }
+
+  @Public() @Get('feed') @Header('cache-control', 'no-store')
+  feed(@Query('cursor') cursor?: string, @Query('limit') limit?: string, @CurrentUser() u?: AuthUser) {
+    return this.outfits.feed(cursor, limit, u?.id);
+  }
+
+  @Get('me/outfits')
+  mine(@CurrentUser() u: AuthUser, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    return this.outfits.byAuthor(u.id, cursor, limit, u.id);
+  }
+
+  @Public() @Get('users/:id/outfits')
+  byUser(@Param('id') id: string, @Query('cursor') cursor?: string, @Query('limit') limit?: string, @CurrentUser() u?: AuthUser) {
+    return this.outfits.byAuthor(id, cursor, limit, u?.id);
+  }
+}

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <!-- Sac à dos roll-top noir (backpack_black). Toile enduite mate, rabat enroulé avec boucle, sangles de compression. Illustration maison générique, aucune marque ni logo. Fond transparent. -->
+  <defs>
+    <linearGradient id="bp-body" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0d0d0f"/><stop offset=".25" stop-color="#232427"/><stop offset=".45" stop-color="#2b2c30"/>
+      <stop offset=".8" stop-color="#1a1a1d"/><stop offset="1" stop-color="#09090a"/>
+    </linearGradient>
+    <linearGradient id="bp-roll" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141416"/><stop offset=".35" stop-color="#3a3b40"/><stop offset=".55" stop-color="#202124"/><stop offset="1" stop-color="#0b0b0c"/>
+    </linearGradient>
+    <linearGradient id="bp-web" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#101012"/><stop offset=".5" stop-color="#29292d"/><stop offset="1" stop-color="#0e0e10"/>
+    </linearGradient>
+    <linearGradient id="bp-buckle" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#46464b"/><stop offset=".5" stop-color="#121214"/><stop offset="1" stop-color="#2a2a2e"/>
+    </linearGradient>
+    <radialGradient id="bp-flash" cx=".35" cy=".25" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="bp-fab" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".9 .9" numOctaves="3" seed="9" result="n"/>
+      <feColorMatrix in="n" type="saturate" values="0" result="g"/>
+      <feComposite in="g" in2="SourceGraphic" operator="in" result="gm"/>
+      <feBlend in="SourceGraphic" in2="gm" mode="multiply" result="mul"/>
+      <feComposite in="SourceGraphic" in2="mul" operator="arithmetic" k2=".72" k3=".38" k4="-.04" result="mix"/>
+      <feComposite in="mix" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="bp-fold" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+    <filter id="bp-soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.5"/></filter>
+    <filter id="bp-shadow" x="-40%" y="-80%" width="180%" height="260%"><feGaussianBlur stdDeviation="13"/></filter>
+    <clipPath id="bp-clip"><path d="M176 210C176 190 190 180 210 180H390C410 180 424 190 424 210L432 500C432 520 418 530 398 530H202C182 530 168 520 168 500Z"/></clipPath>
+  </defs>
+  <ellipse cx="300" cy="546" rx="200" ry="20" fill="#000" opacity=".45" filter="url(#bp-shadow)"/>
+  <!-- poignée de portage -->
+  <path d="M270 120C270 84 330 84 330 120" stroke="#141416" stroke-width="14" fill="none"/>
+  <path d="M272 114C274 92 326 92 328 114" stroke="#3a3b3f" stroke-width="2" fill="none" opacity=".7"/>
+  <!-- bretelles qui dépassent derrière -->
+  <path d="M190 200C150 260 146 360 160 470" stroke="#0a0a0b" stroke-width="30" fill="none" opacity=".9"/>
+  <path d="M410 200C450 260 454 360 440 470" stroke="#08080a" stroke-width="30" fill="none" opacity=".9"/>
+  <!-- corps -->
+  <g filter="url(#bp-fab)"><path d="M176 210C176 190 190 180 210 180H390C410 180 424 190 424 210L432 500C432 520 418 530 398 530H202C182 530 168 520 168 500Z" fill="url(#bp-body)"/></g>
+  <g clip-path="url(#bp-clip)">
+    <rect width="600" height="600" fill="url(#bp-flash)"/>
+    <path d="M220 260C230 340 226 420 232 510" stroke="#000" stroke-width="18" fill="none" opacity=".35" filter="url(#bp-fold)"/>
+    <path d="M380 250C372 330 378 430 370 510" stroke="#000" stroke-width="18" fill="none" opacity=".35" filter="url(#bp-fold)"/>
+    <path d="M250 300C270 330 280 380 276 440" stroke="#fff" stroke-width="10" fill="none" opacity=".07" filter="url(#bp-fold)"/>
+    <path d="M168 512C240 532 360 532 432 512" stroke="#000" stroke-width="24" fill="none" opacity=".5" filter="url(#bp-fold)"/>
+    <!-- poche zippée avant basse -->
+    <path d="M206 400H394L398 492C398 502 392 506 382 506H218C208 506 202 502 202 492Z" fill="#1b1c1f"/>
+    <path d="M206 400H394" stroke="#3e3f44" stroke-width="1.5"/>
+    <path d="M214 418H386" stroke="#060607" stroke-width="7"/>
+    <path d="M214 418H386" stroke="#333438" stroke-width="3" stroke-dasharray="2 2"/>
+    <rect x="352" y="410" width="16" height="14" rx="3" fill="#2a2b2f"/>
+    <path d="M360 424L362 446" stroke="#0e0e10" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <!-- sangles de compression latérales -->
+  <g>
+    <path d="M170 300H222" stroke="url(#bp-web)" stroke-width="14"/><rect x="200" y="290" width="22" height="20" rx="3" fill="url(#bp-buckle)"/>
+    <path d="M430 300H378" stroke="url(#bp-web)" stroke-width="14"/><rect x="378" y="290" width="22" height="20" rx="3" fill="url(#bp-buckle)"/>
+    <path d="M171 360H222" stroke="url(#bp-web)" stroke-width="14"/><rect x="200" y="350" width="22" height="20" rx="3" fill="url(#bp-buckle)"/>
+    <path d="M430 360H378" stroke="url(#bp-web)" stroke-width="14"/><rect x="378" y="350" width="22" height="20" rx="3" fill="url(#bp-buckle)"/>
+  </g>
+  <!-- rabat enroulé (roll-top) -->
+  <g filter="url(#bp-fab)">
+    <path d="M150 150C150 128 166 116 190 116H410C434 116 450 128 450 150V182C450 204 434 214 410 214H190C166 214 150 204 150 182Z" fill="url(#bp-roll)"/>
+  </g>
+  <path d="M156 148C230 140 370 140 444 148" stroke="#5a5b60" stroke-width="1.6" fill="none" opacity=".7"/>
+  <path d="M152 176C230 168 370 168 448 176" stroke="#000" stroke-width="5" fill="none" opacity=".6"/>
+  <path d="M154 196C230 190 370 190 446 196" stroke="#000" stroke-width="4" fill="none" opacity=".5"/>
+  <path d="M152 166C230 160 370 160 448 166" stroke="#4a4b50" stroke-width="1.2" fill="none" opacity=".6"/>
+  <!-- extrémités du rouleau -->
+  <ellipse cx="152" cy="165" rx="10" ry="48" fill="#08080a"/>
+  <ellipse cx="448" cy="165" rx="10" ry="48" fill="#08080a"/>
+  <path d="M150 128C144 150 144 180 150 202" stroke="#3a3b40" stroke-width="2" fill="none"/>
+  <!-- sangle verticale centrale + boucle -->
+  <path d="M300 116V330" stroke="#000" stroke-width="30" opacity=".35" filter="url(#bp-soft)"/>
+  <path d="M300 108V330" stroke="url(#bp-web)" stroke-width="24"/>
+  <path d="M290 108V330M310 108V330" stroke="#3c3d42" stroke-width="1" stroke-dasharray="4 3"/>
+  <g>
+    <rect x="278" y="226" width="44" height="52" rx="6" fill="url(#bp-buckle)"/>
+    <path d="M284 232H316V256L300 272 284 256Z" fill="#18181b" stroke="#47474c" stroke-width="1.5"/>
+    <rect x="282" y="230" width="36" height="3" fill="#8a8a90" opacity=".6"/>
+  </g>
+  <!-- coutures périphériques -->
+  <path d="M186 214V500C186 512 194 518 206 518H394C406 518 414 512 414 500L408 214" stroke="#3e3f44" stroke-width="1.2" stroke-dasharray="4 3" fill="none"/>
+  <!-- patte de fixation sans logo -->
+  <path d="M286 470H314L310 488H290Z" fill="#0d0d0f" stroke="#3a3b3f" stroke-width="1"/>
+
+</svg>

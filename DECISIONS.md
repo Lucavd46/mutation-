@@ -54,3 +54,23 @@ Toute modification d'un contrat partagé (API, modèle de données, design token
 **D-023 · Détourage** : on-device d'abord (ML Kit Subject Segmentation sur Android — bêta sans SLA —, Vision sur iOS), repli serveur rembg + BiRefNet (licence MIT) dans un conteneur isolé. BRIA RMBG-2.0 (licence non commerciale) interdit, avec test CI. — 05, 10 · ACCEPTÉ.
 
 **D-024 · Contrastes** : B utilise un texte #111111 sur l'orange #FF4F00 (5,73:1) ; C doit corriger le rose et le jaune en texte (UX §9). Corrections appliquées à la direction retenue uniquement. — 03, 04 · ACCEPTÉ.
+
+## Retour de luca — 18/12/2026 soir
+
+**D-025 · Direction artistique : E « AFTERHOURS LAB » = 70 % A Afterhours + 30 % B Specimen** (choix de luca, son message du 18/12 22:16 remplace sa réponse « A ET C » de 22:12). Spécification : prototypes/e-lab/SPEC.md. Le prototype D (A×C) est archivé. — 03, 04 · ACCEPTÉ.
+
+**D-026 · Bêta élargie.** Ajouts demandés par luca : BATTLE 1 vs 1, SWIPE DUEL (comparaison instantanée de deux tenues), Passeport de pièce, statistiques de transmission, mini-jeu Devine l'ancêtre. Ordre de priorité inchangé : la boucle publier → muter → ADN est livrée et stable AVANT ces ajouts. Remplace D-004 pour BATTLE (rating Glicko-2 et vote Bradley-Terry conservés). — 01, 02, 08 · ACCEPTÉ.
+
+**D-027 · Pas de publication externe pour le moment.** Pas de test manuel sur Instagram/TikTok ; on construit d'abord une version jouable testée en privé. Clôt D-012. — 12 · ACCEPTÉ.
+
+**D-028 · Avant la vague 3 : prototype haute fidélité E** (onboarding, feed, Fit Builder, mutation, arbre, Battle, profil, découverte des vêtements), relu par un agent critique UX/UI indépendant, puis validé par luca. — 04 · EN COURS.
+
+## Vague 3 — arbitrages du 20/12/2026 (sprints 1 et 2, lancés par luca)
+
+**D-029 · Lancement et pile réellement installée.** La vague 3 a été lancée par luca le 20/12 (« lance immédiatement la vague 3… enchaîne les sprints 1 et 2 ») : son message vaut feu vert pour le développement prévu par CLAUDE.md ; la validation finale du prototype E (D-028) reste à recueillir. Pile : NestJS 12.7.3 sur Fastify, Prisma 7.10.1 (`@prisma/adapter-pg`), Flutter 3.50.3 / Dart 3.14.3, Riverpod 3.5, GoRouter 18, Dio 5. Le bloc `generator` de `schema.prisma` reçoit `moduleFormat = "cjs"` et `importFileExtension = "js"` (aucun changement du modèle de données) pour que tsc compile le client pour NestJS. Tests API : Vitest sur le code compilé (NestJS 12 est publié en ESM et a besoin des métadonnées de décorateurs, qu'esbuild n'émet pas). Écarts temporaires : Node 22 (vérifié) au lieu de Node 26 ; PostgreSQL 16 en local, image `pgvector/pgvector:pg18` en CI ; pas encore de Freezed ni de Drift (parsing JSON manuel, pas de cache hors ligne). — 05, 06, 08 · ACCEPTÉ.
+
+**D-030 · Authentification MVP.** E-mail + mot de passe (argon2id), jeton d'accès JWT HS256 de 15 min, refresh token opaque de 30 jours stocké haché (SHA-256), rotation à chaque usage et révocation de toute la famille en cas de réutilisation. La date de naissance n'est gardée qu'à l'année et au mois (jour ramené au 1er) ; `isMinor` reste vrai jusqu'à la fin du mois des 18 ans. **Écart à arbitrer par l'Architecte** : le contrat dit « non stockée » alors que `schema.prisma` impose `birth_date NOT NULL` (relevé par la revue indépendante du 20/12). `JWT_SECRET` obligatoire en production. Apple/Google plus tard. — 05, 08 · ACCEPTÉ.
+
+**D-031 · Catalogue et images du sprint 1.** 51 pièces maison seedées (46 photos CC0 détourées du prototype E + 5 illustrations maison rendues en PNG). Les images sont servies par l'API sous `/static/garments/` en attendant le stockage S3 + CDN ; l'API renvoie des chemins relatifs que l'app résout avec l'adresse du serveur. — 05, 08, 10 · ACCEPTÉ (provisoire).
+
+**D-032 · Écarts provisoires au contrat OpenAPI** (à régulariser par l'Architecte avant le gel) : `coverUploadId` non exigé (pas encore d'upload : l'app recompose la tenue en flat lay à partir des pièces, `cover: null`) ; extensions additives `LineageNode.pieces` (vignettes de l'arbre) et `Me.stats` ; statistiques de lignée et `descendants_count` mis à jour dans la transaction de publication au lieu du worker asynchrone ; pas encore d'`Idempotency-Key`, de rate limiting ni de validation Ajv compilée depuis le contrat (D-017) ; codes `CURSOR_INVALID`, `GARMENT_NOT_FOUND`, `TOKEN_EXPIRED` et `ACCOUNT_SUSPENDED` (refresh) à déclarer dans le contrat ; `REFRESH_TOKEN_REUSED` et `AUTH_REQUIRED` alignés sur le contrat. — 05, 08 · ACCEPTÉ (provisoire).

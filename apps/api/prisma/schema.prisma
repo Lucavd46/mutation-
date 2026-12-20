@@ -23,6 +23,9 @@
 generator client {
   provider        = "prisma-client"
   output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  // Imports en .js : compilés par tsc (CommonJS) pour NestJS.
+  importFileExtension = "js"
   previewFeatures = ["postgresqlExtensions"]
 }
 

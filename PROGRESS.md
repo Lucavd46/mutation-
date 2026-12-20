@@ -16,3 +16,6 @@ Phase 1 (conception) : 10 livrables sur 10 terminés et relus par le CTO. Phases
 | 11 QA | Tests et sécurité | Non commencé | 0 % | — | — | — | Vague 4 |
 
 Incident : une limite d'usage a coupé 5 agents de la vague 2 vers 09:35 UTC ; ils ont été relancés à 13:15 UTC et ont terminé.
+
+## Outillage Claude Code — 20/12/2026
+Testé dans un conteneur cloud avec `scripts/claude/check-tools.sh` : Superpowers, Graphify, Frontend Design, Playwright **fonctionnels** ; Context7 et Codex **partiels** (installés, hôtes réseau bloqués ; Codex demande aussi une clé). Détail : `docs/TOOLING.md`. Aucune fonctionnalité de l'application modifiée.

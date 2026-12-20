@@ -14,3 +14,12 @@ Phase 1 (conception) terminée le 18/12/2026. **Le développement complet ne com
 - Rien n'est publié sur un service externe sans l'accord de luca.
 - Après chaque étape importante : tests, puis mise à jour de `PROGRESS.md`, `CHANGELOG.md`, `BUGS.md`.
 - Prisma épinglé en 7.10.x. Pas de BRIA RMBG-2.0 (licence non commerciale).
+
+## Outils de développement (détail et état réel : `docs/TOOLING.md`)
+- **Superpowers** (skills dans `.claude/skills/`) : avant une tâche de dev, lire `using-superpowers` ; `brainstorming` → `writing-plans` → `executing-plans`/`subagent-driven-development`, avec `test-driven-development`, `systematic-debugging` et `verification-before-completion`. Les règles de ce fichier priment sur les skills.
+- **Graphify** : si `graphify-out/graph.json` existe (sinon `graphify update .`, AST local, sans LLM), interroger le graphe avant de fouiller les fichiers : `graphify query "…"`, `graphify explain "…"`, `graphify section "…"`, `graphify def|callers|outline …`. Après modification de code : `graphify update .`. `graphify-out/` n'est pas versionné.
+- **Documentation technique** : skill `context7-docs` (Context7, sinon doc officielle à la version exacte de D-016).
+- **Qualité d'interface** : skill `frontend-design` (plugin claude.ai) + agent `ui-quality-reviewer`.
+- **Revue indépendante** : skill `codex-review` + agent `independent-reviewer` (Codex si disponible, sinon revue Claude à froid, jamais présentée comme Codex).
+- **Tests web** : skill `playwright-e2e` (MCP `playwright` ou bibliothèque préinstallée).
+- Diagnostic des intégrations : `bash scripts/claude/check-tools.sh`.

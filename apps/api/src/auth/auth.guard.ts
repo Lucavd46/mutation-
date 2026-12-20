@@ -24,7 +24,7 @@ export class AuthGuard implements CanActivate {
         if (!isPublic) throw new Problem(401, 'TOKEN_EXPIRED', 'Session expirée');
       }
     }
-    if (!isPublic && !req.user) throw new Problem(401, 'UNAUTHENTICATED', 'Connexion requise');
+    if (!isPublic && !req.user) throw new Problem(401, 'AUTH_REQUIRED', 'Connexion requise');
     return true;
   }
 }

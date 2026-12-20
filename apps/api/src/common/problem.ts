@@ -63,6 +63,9 @@ export function fromDbError(err: unknown): Problem | null {
     const [status, code, title] = MU_MAP[mu[0]];
     return new Problem(status, code, title, undefined, undefined, { sqlState: mu[0] });
   }
+  // Inscriptions simultanées : la contrainte d'unicité tranche (P2002 / 23505).
+  if (/users_email_key|\(`?email`?\)/.test(text) && /P2002|23505|Unique/i.test(text)) return new Problem(409, 'EMAIL_TAKEN', 'Cet e-mail est déjà utilisé');
+  if (/profiles_handle_key|\(`?handle`?\)/.test(text) && /P2002|23505|Unique/i.test(text)) return new Problem(409, 'HANDLE_TAKEN', 'Ce pseudo est déjà pris');
   if (text.includes('outfits_one_mutation_per_parent_uq')) {
     return new Problem(409, 'MUTATION_ALREADY_EXISTS', 'Tu as déjà muté cette tenue');
   }
@@ -79,7 +82,7 @@ export class ProblemFilter implements ExceptionFilter {
     let p = fromDbError(exception);
     if (!p && exception instanceof HttpException) {
       const status = exception.getStatus();
-      const code = status === 404 ? 'NOT_FOUND' : status === 401 ? 'UNAUTHENTICATED' : status === 403 ? 'FORBIDDEN' : status === 400 ? 'VALIDATION_FAILED' : 'HTTP_ERROR';
+      const code = status === 404 ? 'NOT_FOUND' : status === 401 ? 'AUTH_REQUIRED' : status === 403 ? 'FORBIDDEN' : status === 400 ? 'VALIDATION_FAILED' : 'HTTP_ERROR';
       p = new Problem(status, code, exception.message);
     }
     if (!p) {

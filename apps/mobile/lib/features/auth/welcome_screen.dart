@@ -32,7 +32,14 @@ class WelcomeScreen extends ConsumerWidget {
               MuButton('Créer un compte', key: const Key('welcome.register'), onPressed: () => context.push('/register')),
               const SizedBox(height: 12),
               MuButton('J\'ai déjà un compte', key: const Key('welcome.login'), primary: false, onPressed: () => context.push('/login')),
-              const SizedBox(height: 16),
+              const SizedBox(height: 4),
+              Center(
+                child: TextButton(
+                  key: const Key('welcome.explore'),
+                  onPressed: () => context.go('/'),
+                  child: Text('EXPLORER LE FIL SANS COMPTE →', style: MuText.mono.copyWith(color: MuColors.tx)),
+                ),
+              ),
               Center(
                 child: TextButton(
                   key: const Key('welcome.server'),

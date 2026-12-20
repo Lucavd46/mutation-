@@ -16,6 +16,7 @@ class SessionNotifier extends AsyncNotifier<Me?> {
     final base = await _api.store.read('baseUrl');
     if (base != null && base.isNotEmpty) _api.baseUrl = base;
     await _api.loadTokens();
+    _api.onSessionLost = () => state = const AsyncData(null);
     if (_api.accessToken == null) return null;
     try {
       return await _api.me();

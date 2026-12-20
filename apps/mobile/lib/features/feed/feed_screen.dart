@@ -26,11 +26,15 @@ class _FeedState extends ConsumerState<FeedScreen> {
     _load(reset: true);
   }
 
+  int _generation = 0; // un rafraîchissement remplace un chargement en cours (sa réponse est ignorée)
+
   Future<void> _load({bool reset = false}) async {
-    if (_loading || (_done && !reset)) return;
+    if (!reset && (_loading || _done)) return;
+    final gen = reset ? ++_generation : _generation;
     setState(() { _loading = true; _error = null; });
     try {
       final (list, next) = await ref.read(apiProvider).feed(cursor: reset ? null : _cursor);
+      if (gen != _generation || !mounted) return;
       setState(() {
         if (reset) _items.clear();
         _items.addAll(list);
@@ -38,9 +42,9 @@ class _FeedState extends ConsumerState<FeedScreen> {
         _done = next == null;
       });
     } catch (e) {
-      setState(() => _error = e);
+      if (gen == _generation && mounted) setState(() => _error = e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (gen == _generation && mounted) setState(() => _loading = false);
     }
   }
 
@@ -122,15 +126,19 @@ class OutfitCard extends ConsumerWidget {
                 const SizedBox(height: 14),
                 _MutateButton(
                   key: Key('feed.mutate.${o.id}'),
-                  enabled: me != null && o.canMutate,
+                  enabled: me == null || o.canMutate,
                   done: o.myMutationId != null,
                   onTap: () async {
                     if (o.myMutationId != null) {
                       context.push('/lineage/${o.myMutationId}');
                       return;
                     }
+                    if (me == null) {
+                      context.push('/register'); // invité : inscription au moment de muter (D-022)
+                      return;
+                    }
                     if (!o.canMutate) {
-                      showError(context, me == null ? 'Connecte-toi pour muter.' : 'Cette tenue ne peut pas être mutée.');
+                      showError(context, 'Cette tenue ne peut pas être mutée.');
                       return;
                     }
                     await context.push('/mutate/${o.id}');

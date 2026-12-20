@@ -6,8 +6,10 @@ import 'reflect-metadata';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createApp } from '../dist/app.factory';
+import { PrismaService } from '../dist/prisma.service';
 
 let app: NestFastifyApplication;
+let db: PrismaService;
 const run = Date.now().toString(36);
 
 async function call(method: 'GET' | 'POST', url: string, body?: unknown, token?: string) {
@@ -32,13 +34,14 @@ const pick = (name: string) => { const g = Object.values(G).find((x: any) => x.n
 const items = (...names: string[]) => names.map((n, i) => ({ garmentId: pick(n), transform: { x: 0.5, y: 0.2 + i * 0.2, scale: 1, rotation: 0, z: i } }));
 
 beforeAll(async () => {
+  db = new PrismaService();
   app = await createApp(false);
   await app.init();
   await app.getHttpAdapter().getInstance().ready();
   const cat = await call('GET', '/catalog/garments?limit=200');
   G = Object.fromEntries(cat.body.data.map((g: any) => [g.id, g]));
 });
-afterAll(async () => { await app?.close(); });
+afterAll(async () => { await app?.close(); await db?.$disconnect(); });
 
 describe('système', () => {
   it('GET /health répond avec la base', async () => {
@@ -51,6 +54,19 @@ describe('système', () => {
     const res = await app.inject({ method: 'GET', url: g.image.variants.medium });
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toMatch(/image\//);
+  });
+});
+
+describe('robustesse', () => {
+  it('id non UUID → 404, pas 500', async () => {
+    expect((await call('GET', '/outfits/abc/mutations')).status).toBe(404);
+    expect((await call('GET', '/outfits/abc')).status).toBe(404);
+  });
+  it('/static ne sert que des images existantes', async () => {
+    for (const url of ['/static/', '/static/garments', '/static/garments/CREDITS.md', '/static/../package.json']) {
+      const res = await app.inject({ method: 'GET', url });
+      expect(res.statusCode).toBe(404);
+    }
   });
 });
 
@@ -80,9 +96,30 @@ describe('comptes', () => {
     expect(r1.status).toBe(200);
     const reuse = await call('POST', '/auth/refresh', { refreshToken: ok.body.tokens.refreshToken });
     expect(reuse.status).toBe(401);
-    expect(reuse.body.code).toBe('TOKEN_REUSED');
+    expect(reuse.body.code).toBe('REFRESH_TOKEN_REUSED');
     // la famille entière est révoquée
     expect((await call('POST', '/auth/refresh', { refreshToken: r1.body.refreshToken })).status).toBe(401);
+  });
+
+  it('deux rafraîchissements simultanés du même jeton : un seul réussit', async () => {
+    const a = await register('race');
+    const [r1, r2] = await Promise.all([
+      call('POST', '/auth/refresh', { refreshToken: a.refresh }),
+      call('POST', '/auth/refresh', { refreshToken: a.refresh }),
+    ]);
+    expect([r1.status, r2.status].sort()).toEqual([200, 401]);
+  });
+
+  it('refuse une date de naissance impossible', async () => {
+    const r = await call('POST', '/auth/register', { email: `date.${run}@test.invalid`, password: 'mot-de-passe-solide', handle: `date_${run}`, birthDate: '2008-02-30', acceptedTermsVersion: '2026-12' });
+    expect(r.status).toBe(400);
+  });
+
+  it('isMinor reste vrai jusqu\'à la fin du mois des 18 ans (seuls année et mois sont gardés)', async () => {
+    const { AuthService } = await import('../dist/auth/auth.service');
+    expect(AuthService.isMinor(new Date('2008-12-01'), new Date('2026-12-10'))).toBe(true);
+    expect(AuthService.isMinor(new Date('2008-12-01'), new Date('2027-01-01'))).toBe(false);
+    expect(AuthService.isMinor(new Date('2008-11-01'), new Date('2026-12-10'))).toBe(false);
   });
 
   it('refuse une publication sans jeton', async () => {
@@ -97,6 +134,7 @@ describe('tenues, mutations et arbre généalogique (D-002, triggers SQL)', () =
   beforeAll(async () => { a = await register('kofi'); b = await register('nadia'); c = await register('tomo'); });
 
   it('publie une tenue racine G0 avec un code de lignée', async () => {
+    const before = await db.garment.findUniqueOrThrow({ where: { id: pick('Cargo beige') } });
     const r = await call('POST', '/outfits', { items: items('Veste de travail bleue', 'Cargo beige', 'Baskets montantes blanc et gris', 'Casquette 5-panel noire'), caption: 'Racine de test', styleTags: ['workwear'] }, a.token);
     expect(r.status).toBe(201);
     root = r.body;
@@ -105,6 +143,9 @@ describe('tenues, mutations et arbre généalogique (D-002, triggers SQL)', () =
     expect(root.lineageCode).toMatch(/^MT-[0-9A-Z]{4,8}$/);
     expect(root.items).toHaveLength(4);
     expect(root.items.filter((i: any) => i.role === 'principal')).toHaveLength(3);
+    // compteur tenu par le trigger : +1 exactement (pas de double comptage par l'API)
+    const after = await db.garment.findUniqueOrThrow({ where: { id: pick('Cargo beige') } });
+    expect(after.usesCount - before.usesCount).toBe(1);
   });
 
   it('refuse une composition sans chaussures (MU012)', async () => {

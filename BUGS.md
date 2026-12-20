@@ -25,3 +25,8 @@
 | B-021 | apps/mobile | SnackBar visible pendant une transition → assertion Hero (tag = contenu) au retour arrière | test e2e | corrigé (SnackBar retirée à chaque `pop`) |
 | B-022 | apps/mobile | Fil chargé avant une publication : la nouvelle tenue n'apparaît qu'après « tirer pour rafraîchir » | test e2e | ouvert, mineur |
 | B-023 | CI | Job `android-e2e` jamais exécuté avant la première PR (pas de KVM dans le conteneur de dev) ; versions Node 22 / PG 18 à aligner sur D-016 | CTO (vague 3) | ouvert, à vérifier sur la PR |
+| B-024 | apps/api | Compteurs `uses_count`/`inherited_count` incrémentés deux fois (API + trigger) | revue indépendante | corrigé (test ajouté) |
+| B-025 | apps/api | Rotation du refresh non atomique, statut du compte non vérifié au refresh | revue indépendante | corrigé (test de concurrence ajouté) |
+| B-026 | apps/api | Arbre : ancêtres non bornés, `hasMore` sans curseur pour la descendance | revue indépendante | ouvert |
+| B-027 | apps/api | `canvas` stocké sans validation de forme ni de taille | revue indépendante | ouvert |
+| B-028 | CI | AVD de l'émulateur non mis en cache (job long) | revue indépendante | ouvert, mineur |

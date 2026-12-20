@@ -115,16 +115,28 @@ class Api {
     await store.write('refresh', null);
   }
 
-  Future<bool> _refresh() async {
+  /// Appelé quand le serveur refuse définitivement la session (l'interface repasse en invité).
+  void Function()? onSessionLost;
+  Future<bool>? _refreshing;
+
+  /// Un seul rafraîchissement à la fois : des 401 simultanés partagent le même appel (sinon le second
+  /// présenterait un jeton déjà tourné et le serveur révoquerait toute la session).
+  Future<bool> _refresh() => _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+
+  Future<bool> _doRefresh() async {
     final rt = refreshToken;
     if (rt == null) return false;
     try {
       final r = await _dio.post('/auth/refresh', data: {'refreshToken': rt}, options: Options(headers: {'authorization': null}));
       await _saveTokens(r.data as Map<String, dynamic>);
       return true;
-    } catch (_) {
-      await clearTokens();
-      return false;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == 401 || status == 403) {
+        await clearTokens(); // refus du serveur : session terminée
+        onSessionLost?.call();
+      }
+      return false; // erreur réseau : on garde les jetons pour réessayer plus tard
     }
   }
 

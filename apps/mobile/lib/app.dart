@@ -35,9 +35,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (session.isLoading) return state.matchedLocation == '/splash' ? null : '/splash';
       final loggedIn = session.value != null;
       final loc = state.matchedLocation;
-      const open = {'/welcome', '/login', '/register'};
-      if (!loggedIn && !open.contains(loc)) return '/welcome';
-      if (loggedIn && (open.contains(loc) || loc == '/splash')) return '/';
+      const authPages = {'/welcome', '/login', '/register'};
+      // D-022 : le fil et l'arbre sont ouverts aux invités ; le compte n'est demandé qu'au moment de créer ou muter.
+      if (loc == '/splash') return loggedIn ? '/' : '/welcome';
+      if (!loggedIn && loc.startsWith('/mutate/')) return '/register';
+      if (loggedIn && authPages.contains(loc)) return '/';
       return null;
     },
     routes: [
@@ -89,6 +91,10 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                   child: InkWell(
                     key: Key('nav.$i'),
                     onTap: () {
+                      if (i > 0 && ref.read(sessionProvider).value == null) {
+                        context.push('/register'); // invité : inscription différée (D-022)
+                        return;
+                      }
                       setState(() => _tab = i);
                       if (i == 2) ref.invalidate(myOutfitsProvider);
                     },

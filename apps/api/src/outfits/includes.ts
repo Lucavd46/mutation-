@@ -5,7 +5,8 @@ export const garmentInclude = {
   styleTags: { include: { styleTag: true } },
 } as const;
 
-const authorInclude = { include: { profile: true } } as const;
+/** Auteur : jamais l'e-mail, le hash ni la date de naissance (minimisation). */
+export const authorInclude = { select: { id: true, role: true, profile: true } } as const;
 
 export const outfitInclude = {
   author: authorInclude,

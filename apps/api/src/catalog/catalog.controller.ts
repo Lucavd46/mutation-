@@ -29,8 +29,10 @@ export class CatalogController {
     const rows = await this.db.garment.findMany({
       where: {
         status: 'ACTIVE', source: 'CATALOG',
-        ...(fam && (FAMILIES as readonly string[]).includes(fam) ? { category: { family: fam as (typeof FAMILIES)[number] } } : {}),
-        ...(category ? { category: { slug: category } } : {}),
+        category: {
+          ...(fam && (FAMILIES as readonly string[]).includes(fam) ? { family: fam as (typeof FAMILIES)[number] } : {}),
+          ...(category ? { slug: category } : {}),
+        },
         ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
       },
       include: garmentInclude,

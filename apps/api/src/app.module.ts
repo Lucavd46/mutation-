@@ -24,7 +24,8 @@ class HealthController {
 function jwtSecret(): string {
   const s = process.env.JWT_SECRET;
   if (s && s.length >= 32) return s;
-  if (process.env.NODE_ENV === 'production') throw new Error('JWT_SECRET (≥ 32 caractères) obligatoire en production');
+  if (!['development', 'test', undefined].includes(process.env.NODE_ENV)) throw new Error('JWT_SECRET (≥ 32 caractères) obligatoire hors développement');
+  console.warn('[MUTATION] JWT_SECRET absent : secret de DÉVELOPPEMENT utilisé, jetons non sûrs.');
   return 'dev-only-secret-not-for-production-0000';
 }
 

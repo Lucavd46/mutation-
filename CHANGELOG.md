@@ -4,7 +4,9 @@
 ### Ajouté
 - `apps/api` : API NestJS 12 + Fastify + Prisma 7.10.1 sur PostgreSQL ; migration initiale = schéma de l'agent 09 + `integrity.sql` (triggers D-002, arbre, immuabilité) ; comptes (inscription avec contrôle d'âge, connexion, refresh à rotation, `/me`), catalogue (51 pièces), publication de tenues, mutations, Fashion DNA, fils paginés ; erreurs RFC 9457 avec traduction des codes `MU0xx` ; seed du catalogue et des données de démonstration `is_demo` ; 14 tests d'intégration sur vraie base.
 - `apps/mobile` : app Flutter Android (bienvenue, inscription, connexion, fil, Fit Builder, mutation, arbre zoomable, profil) au design AFTERHOURS LAB ; réglage de l'adresse du serveur dans l'app ; 5 tests unitaires et un test de bout en bout `integration_test`.
-- `.github/workflows/ci.yml` : API sur PostgreSQL, analyse + tests + APK Flutter, parcours de bout en bout sur émulateur Android.
+- `.github/workflows/ci.yml` : API sur PostgreSQL, analyse + tests + APK Flutter, parcours de bout en bout sur émulateur Android (premier passage sur la PR #2).
+### Corrigé (revue indépendante)
+- Double comptage des pièces, rotation non atomique du refresh token, comptes suspendus qui pouvaient rafraîchir, rafraîchissements concurrents côté app, `isMinor` faux jusqu'à un mois, erreurs 500 (id invalide, inscriptions simultanées, dossiers sous `/static`), dates de naissance impossibles, temps de réponse révélant les e-mails, fil fermé aux invités (D-022).
 
 ## [Unreleased] — 2026-12-20
 ### Ajouté

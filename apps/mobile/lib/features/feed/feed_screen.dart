@@ -6,8 +6,10 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import '../social/outfit_actions.dart';
 
-/// Fil vertical plein écran (une tenue par page), rail d'actions réduit (D-022) : ADN + MUTATE.
+/// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTATE.
+/// Deux modes : POUR TOI (tout) et ABONNEMENTS. Rechargé après chaque publication (B-022).
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
   @override
@@ -17,7 +19,7 @@ class FeedScreen extends ConsumerStatefulWidget {
 class _FeedState extends ConsumerState<FeedScreen> {
   final _items = <Outfit>[];
   String? _cursor;
-  bool _loading = false, _done = false;
+  bool _loading = false, _done = false, _following = false;
   Object? _error;
 
   @override
@@ -33,7 +35,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
     final gen = reset ? ++_generation : _generation;
     setState(() { _loading = true; _error = null; });
     try {
-      final (list, next) = await ref.read(apiProvider).feed(cursor: reset ? null : _cursor);
+      final (list, next) = await ref.read(apiProvider).feed(cursor: reset ? null : _cursor, following: _following);
       if (gen != _generation || !mounted) return;
       setState(() {
         if (reset) _items.clear();
@@ -50,6 +52,35 @@ class _FeedState extends ConsumerState<FeedScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(feedVersionProvider, (_, _) => _load(reset: true));
+    final loggedIn = ref.watch(sessionProvider).value != null;
+    return Column(children: [
+      if (loggedIn)
+        SizedBox(
+          height: 48,
+          child: Row(children: [
+            for (final (i, label) in ['POUR TOI', 'ABONNEMENTS'].indexed)
+              Expanded(
+                child: Semantics(
+                  button: true, selected: _following == (i == 1),
+                  child: InkWell(
+                    key: Key('feed.mode.$i'),
+                    onTap: () { if (_following != (i == 1)) { setState(() => _following = i == 1); _load(reset: true); } },
+                    child: Container(
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _following == (i == 1) ? MuColors.acc : MuColors.line, width: 2))),
+                      child: Text(label, style: MuText.mono.copyWith(color: _following == (i == 1) ? MuColors.tx : MuColors.tx3)),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      Expanded(child: _body()),
+    ]);
+  }
+
+  Widget _body() {
     if (_items.isEmpty) {
       return Center(
         child: _loading
@@ -57,7 +88,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
             : Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(_error?.toString() ?? 'Aucune tenue pour l\'instant.', textAlign: TextAlign.center, style: MuText.sm),
+                  Text(_error?.toString() ?? (_following ? 'Abonne-toi à des stylistes pour remplir ce fil.' : 'Aucune tenue pour l\'instant.'), textAlign: TextAlign.center, style: MuText.sm),
                   const SizedBox(height: 16),
                   MuButton('Réessayer', expand: false, primary: false, onPressed: () => _load(reset: true)),
                 ]),
@@ -78,17 +109,25 @@ class _FeedState extends ConsumerState<FeedScreen> {
   }
 }
 
-class OutfitCard extends ConsumerWidget {
+class OutfitCard extends ConsumerStatefulWidget {
   const OutfitCard({super.key, required this.outfit, this.onChanged});
   final Outfit outfit;
   final VoidCallback? onChanged;
+  @override
+  ConsumerState<OutfitCard> createState() => _OutfitCardState();
+}
+
+class _OutfitCardState extends ConsumerState<OutfitCard> {
+  late final bool _likedAtLoad = widget.outfit.liked; // le compteur serveur inclut déjà ce like
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final o = outfit;
+  Widget build(BuildContext context) {
+    final o = widget.outfit;
+    final onChanged = widget.onChanged;
+    void rebuild() { if (mounted) setState(() {}); }
     final me = ref.watch(sessionProvider).value;
     return Stack(children: [
-      Positioned.fill(child: FlatLay(pieces: o.pieces)),
+      Positioned.fill(child: FlatLay(pieces: o.pieces, placements: o.placements)),
       // Bandeau haut : génération + code de lignée (Specimen).
       Positioned(
         left: 16, right: 16, top: 12,
@@ -109,7 +148,11 @@ class OutfitCard extends ConsumerWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2),
+                  InkWell(
+                    key: Key('feed.author.${o.id}'),
+                    onTap: o.author == null ? null : () => context.push('/user/${o.author!.id}'),
+                    child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2))),
+                  ),
                   if (o.inheritedFrom != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
@@ -122,8 +165,14 @@ class OutfitCard extends ConsumerWidget {
               ),
               const SizedBox(width: 12),
               Column(mainAxisSize: MainAxisSize.min, children: [
-                _RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', icon: Icons.account_tree_outlined, color: MuColors.cobalt, onTap: () => context.push('/lineage/${o.id}')),
-                const SizedBox(height: 14),
+                RailButton(key: Key('feed.like.${o.id}'), label: '${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', semantic: o.liked ? 'Je n\'aime plus' : 'J\'aime', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, onTap: () => toggleLike(context, ref, o, rebuild)),
+                const SizedBox(height: 8),
+                RailButton(key: Key('feed.save.${o.id}'), label: o.saved ? 'GARDÉE' : 'GARDER', semantic: o.saved ? 'Retirer des favoris' : 'Ajouter aux favoris', icon: o.saved ? Icons.bookmark : Icons.bookmark_border, active: o.saved, onTap: () => toggleSave(context, ref, o, rebuild)),
+                const SizedBox(height: 8),
+                RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', icon: Icons.account_tree_outlined, color: MuColors.cobalt, onTap: () => context.push('/lineage/${o.id}')),
+                const SizedBox(height: 8),
+                RailButton(key: Key('feed.more.${o.id}'), label: 'PLUS', semantic: 'Plus d\'actions : collection, réagir, signaler, bloquer', icon: Icons.more_horiz, onTap: () => showOutfitActions(context, ref, o, onBlocked: onChanged)),
+                const SizedBox(height: 12),
                 _MutateButton(
                   key: Key('feed.mutate.${o.id}'),
                   enabled: me == null || o.canMutate,
@@ -154,28 +203,6 @@ class OutfitCard extends ConsumerWidget {
   }
 }
 
-class _RailButton extends StatelessWidget {
-  const _RailButton({super.key, required this.label, required this.icon, required this.color, required this.onTap});
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true, label: label,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 64,
-            child: Column(children: [
-              Container(width: 48, height: 48, decoration: BoxDecoration(border: Border.all(color: color), color: const Color(0x99080808)), child: Icon(icon, color: color)),
-              const SizedBox(height: 4),
-              Text(label, style: MuText.monoSm.copyWith(color: MuColors.tx)),
-            ]),
-          ),
-        ),
-      );
-}
 
 class _MutateButton extends StatelessWidget {
   const _MutateButton({super.key, required this.enabled, required this.done, required this.onTap});

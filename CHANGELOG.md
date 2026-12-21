@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [0.5.0-alpha] — 2026-12-21 · sprint 3 « Social & création » (première livraison)
+### Ajouté
+- API : abonnements (comptes privés avec demandes), likes, favoris, collections privées par défaut, réactions prédéfinies (1 à 3 tags, synthèse anonyme), profils publics avec ADN de style calculé, notifications internes persistantes (non-lus, regroupement, lien vers la lignée), blocage bilatéral, signalement sans doublon, dressing privé avec import de photo (EXIF et GPS retirés, WebP), brouillons du Fit Builder, fil « abonnements ». 14 nouveaux tests d'intégration (33 au total).
+- App : rail J'AIME / GARDER / ADN / PLUS / MUTATE, onglets POUR TOI / ABONNEMENTS, écran ALERTES avec badge de non-lus, profils des autres stylistes (suivre, signaler, bloquer), favoris, compte privé et demandes d'abonnement, dressing privé (import galerie/caméra, recadrage dans l'app), Fit Builder libre (déplacement, rotation, taille, calques, verrou, annuler/rétablir, modèles, cadrage, brouillons, duplication, export PNG 1080×1920) avec alternatives en boutons et TalkBack.
+- Test de bout en bout `integration_test/social_flow_test.dart` (Luca → Enzo → Yuki, vraie API et vraie base), Docker (`docker-compose.yml`) et `docs/TEST_DEUX_TELEPHONES.md`.
+### Corrigé
+- B-019 (HTTP en clair seulement en debug ou APK réseau local), B-020, B-022, B-026, B-027, B-028, B-029 à B-031.
+
 ## [0.4.0-alpha] — 2026-12-20 · vague 3, sprints 1 et 2
 ### Ajouté
 - `apps/api` : API NestJS 12 + Fastify + Prisma 7.10.1 sur PostgreSQL ; migration initiale = schéma de l'agent 09 + `integrity.sql` (triggers D-002, arbre, immuabilité) ; comptes (inscription avec contrôle d'âge, connexion, refresh à rotation, `/me`), catalogue (51 pièces), publication de tenues, mutations, Fashion DNA, fils paginés ; erreurs RFC 9457 avec traduction des codes `MU0xx` ; seed du catalogue et des données de démonstration `is_demo` ; 14 tests d'intégration sur vraie base.

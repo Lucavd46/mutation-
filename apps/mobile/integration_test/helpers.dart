@@ -1,4 +1,8 @@
 // Aides partagées des tests d'intégration (pas de mock : vraie API, vraie base).
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,3 +54,18 @@ Future<void> pickGarment(WidgetTester t, Map g) async {
   await t.pump(const Duration(milliseconds: 300));
 }
 
+
+/// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
+Future<void> shot(WidgetTester t, String name) async {
+  const dir = String.fromEnvironment('SHOTS_DIR');
+  if (dir.isEmpty) return;
+  await t.pump(const Duration(milliseconds: 300));
+  await t.runAsync(() async {
+    final view = t.binding.renderViews.first;
+    final layer = view.debugLayer! as OffsetLayer;
+    // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
+    final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: 0.5);
+    final png = await img.toByteData(format: ui.ImageByteFormat.png);
+    await File('$dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
+  });
+}

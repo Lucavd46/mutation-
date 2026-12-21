@@ -92,6 +92,7 @@ void main() {
     await tapKey(t, 'register.terms');
     await tapKey(t, 'register.submit');
     await pumpUntil(t, find.byKey(Key('feed.like.$g0')));
+    await shot(t, '01-fil-enzo');
     debugPrint('ÉTAPE 1 Enzo voit G0 $g0');
     final enzoTok = (await dio.post('/auth/login', data: {'email': '$enzoHandle@test.invalid', 'password': 'mot-de-passe-e2e'})).data['tokens']['accessToken'] as String;
 
@@ -109,6 +110,7 @@ void main() {
     await tapInFeed(t, 'feed.like.$g0');
     await tapInFeed(t, 'feed.save.$g0');
     await tapInFeed(t, 'feed.more.$g0');
+    await shot(t, '02-actions');
     await tapKey(t, 'action.collection');
     await typeKey(t, 'collection.new', 'Cargo $run');
     await tapKey(t, 'collection.create');
@@ -131,6 +133,7 @@ void main() {
     for (final fam in ['TOP', 'FOOTWEAR']) {
       await pickGarment(t, catalog.firstWhere((g) => g['family'] == fam && !parentIds.contains(g['id'])));
     }
+    await shot(t, '03-fit-builder-mutation');
     await tapKey(t, 'builder.publish');
     await pumpUntil(t, find.byKey(const Key('lineage.code')));
     final g1 = ((await dio.get('/me/outfits', options: as(enzoTok))).data['data'] as List).single as Map;
@@ -143,6 +146,7 @@ void main() {
     // B-022 : de retour au fil, G1 apparaît sans « tirer pour rafraîchir »
     await goBack(t);
     await pumpUntil(t, find.byKey(Key('feed.like.${g1['id']}')));
+    await shot(t, '04-fil-recharge');
     debugPrint('ÉTAPE 4 fil rechargé après publication');
 
     // --- Yuki (API réelle) : G2 depuis G1, même pantalon
@@ -166,11 +170,13 @@ void main() {
     await pumpUntil(t, find.byKey(const Key('nav.3')));
     // 3 notifications non lues : abonnement, like, mutation
     await pumpUntil(t, find.descendant(of: find.byKey(const Key('nav.badge.3')), matching: find.text('3')));
+    await shot(t, '05-badge-alertes');
     await tapKey(t, 'nav.3');
     final mutated = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.'));
     await pumpUntil(t, mutated);
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.new_follower.')), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.likes_grouped.')), findsOneWidget);
+    await shot(t, '06-alertes');
     await t.tap(mutated.first);
     await t.pump(const Duration(milliseconds: 600));
     // Arbre ouvert sur G1 : parent G0, enfant G2, pièce héritée visible
@@ -179,6 +185,7 @@ void main() {
     await pumpUntil(t, find.byKey(Key('node.$g2')));
     final tree = (await dio.get('/outfits/$g0/lineage')).data;
     expect([for (final n in tree['descendants']['nodes'] as List) [n['id'], n['parentId'], n['inheritedGarment']?['id']]], [[g1['id'], g0, pants], [g2, g1['id'], pants]]);
+    await shot(t, '07-arbre-g0-g1-g2');
     debugPrint('ÉTAPE 5 notifications + arbre OK');
     await goBack(t);
 
@@ -190,6 +197,7 @@ void main() {
     await tapKey(t, 'nav.2');
     await pumpUntil(t, find.descendant(of: find.byKey(const Key('profile.followers')), matching: find.text('1')));
     expect(find.text('@LUCA_$run'.toUpperCase()), findsOneWidget);
+    await shot(t, '08-profil-apres-relance');
     debugPrint('ÉTAPE 6 persistance après relance OK');
   });
 }

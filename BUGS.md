@@ -35,3 +35,4 @@
 | B-031 | apps/mobile | Déconnexion : l'app restait sur le fil invité sans accès direct à la connexion | test e2e sprint 3 | corrigé (retour à l'accueil) |
 | B-032 | apps/mobile | Une SnackBar en bas d'écran recouvre le bouton MUTATE pendant 4 s | test e2e sprint 3 | ouvert, mineur |
 | B-033 | apps/api | Pas de notifications push ni de détourage serveur ; photos importées sur disque local | sprint 3 | ouvert (D-034) |
+| B-034 | apps/mobile | Fil : une tenue composée librement est rendue sur toute la hauteur de la carte (pièces grandes, chaussures parfois sous le pseudo et le rail) au lieu du cadre 9:16 du Fit Builder | captures sprint 3 | ouvert, prochain lot |

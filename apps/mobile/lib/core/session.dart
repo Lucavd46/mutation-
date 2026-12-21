@@ -53,3 +53,33 @@ class SessionNotifier extends AsyncNotifier<Me?> {
 final sessionProvider = AsyncNotifierProvider<SessionNotifier, Me?>(SessionNotifier.new);
 
 final catalogProvider = FutureProvider<List<Garment>>((ref) => ref.read(apiProvider).catalog());
+
+/// Incrémenté à chaque publication : le fil se recharge (B-022).
+class FeedVersion extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
+final feedVersionProvider = NotifierProvider<FeedVersion, int>(FeedVersion.new);
+
+/// Nombre de notifications non lues (badge de la barre du bas).
+class Unread extends Notifier<int> {
+  @override
+  int build() {
+    final me = ref.watch(sessionProvider).value;
+    if (me != null) Future.microtask(refresh);
+    return 0;
+  }
+
+  Future<void> refresh() async {
+    if (ref.read(sessionProvider).value == null) return;
+    try {
+      state = await ref.read(apiProvider).unreadCount();
+    } catch (_) {}
+  }
+
+  void set(int v) => state = v;
+}
+
+final unreadProvider = NotifierProvider<Unread, int>(Unread.new);

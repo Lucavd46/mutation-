@@ -10,6 +10,10 @@ import { ProblemFilter } from './common/problem';
 import { OutfitsController } from './outfits/outfits.controller';
 import { OutfitsService } from './outfits/outfits.service';
 import { PrismaService } from './prisma.service';
+import { Access } from './social/access';
+import { NotificationsController, NotificationsService } from './social/notifications';
+import { SocialController, SocialService } from './social/social';
+import { WardrobeController, WardrobeService } from './social/wardrobe';
 
 @Controller()
 class HealthController {
@@ -31,9 +35,9 @@ function jwtSecret(): string {
 
 @Module({
   imports: [JwtModule.register({ secret: jwtSecret(), signOptions: { algorithm: 'HS256', issuer: 'mutation-api' }, verifyOptions: { issuer: 'mutation-api' } })],
-  controllers: [HealthController, AuthController, CatalogController, OutfitsController],
+  controllers: [HealthController, AuthController, CatalogController, OutfitsController, SocialController, NotificationsController, WardrobeController],
   providers: [
-    PrismaService, Present, AuthService, OutfitsService,
+    PrismaService, Present, AuthService, OutfitsService, Access, NotificationsService, SocialService, WardrobeService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ProblemFilter },
   ],

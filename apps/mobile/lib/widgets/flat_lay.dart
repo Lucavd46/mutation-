@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../core/api.dart';
 import '../core/models.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
@@ -7,10 +8,21 @@ import '../core/theme.dart';
 /// Composition « flat lay » à l'échelle réelle approximative (prototype E, tour 3) :
 /// haut en haut, bas sous l'ourlet, paire de chaussures en bas, accessoires en colonne.
 /// Les hauteurs relatives suivent les tailles à plat : un pantalon ≈ 3,5 × une basket.
+///
+/// Avec [placements] (canvas édité dans le Fit Builder), les transforms enregistrés sont appliqués
+/// (repère normalisé : x, y = centre ; scale 1 = 50 % de la largeur ; rotation en degrés ; ordre z).
+/// Sans [placements], la disposition automatique historique est utilisée.
 class FlatLay extends ConsumerWidget {
-  const FlatLay({super.key, required this.pieces, this.highlightInherited = true, this.compact = false, this.marks = true});
+  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true});
   final List<Piece> pieces;
+  final List<Placement>? placements;
   final bool highlightInherited, compact, marks;
+
+  /// Rectangle (avant rotation) d'une pièce posée sur un canvas de taille [s].
+  static Rect rectFor(Placement p, Size s) {
+    final size = p.scale * 0.5 * s.width;
+    return Rect.fromCenter(center: Offset(p.x * s.width, p.y * s.height), width: size, height: size);
+  }
 
   static const _h = {Family.top: 0.34, Family.outerwear: 0.38, Family.bottom: 0.44, Family.footwear: 0.14, Family.accessory: 0.12};
 
@@ -19,6 +31,25 @@ class FlatLay extends ConsumerWidget {
     final api = ref.watch(apiProvider);
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
+      final pl = placements;
+      if (pl != null && pl.isNotEmpty) {
+        final byId = {for (final p in pieces) p.garment.id: p};
+        return Stack(clipBehavior: Clip.hardEdge, children: [
+          const Positioned.fill(child: FlatLayBackground()),
+          if (marks) const Positioned.fill(child: _Marks()),
+          for (final t in [...pl]..sort((a, b) => a.z.compareTo(b.z)))
+            Positioned.fromRect(
+              rect: rectFor(t, Size(w, h)),
+              child: Transform.rotate(
+                angle: t.rotation * 3.141592653589793 / 180,
+                child: Builder(builder: (_) {
+                  final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
+                  return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact);
+                }),
+              ),
+            ),
+        ]);
+      }
       final tops = pieces.where((p) => p.garment.family == Family.top || p.garment.family == Family.outerwear).toList()
         ..sort((a, b) => a.garment.family.index.compareTo(b.garment.family.index));
       final bottoms = pieces.where((p) => p.garment.family == Family.bottom).toList();
@@ -33,7 +64,7 @@ class FlatLay extends ConsumerWidget {
           top: h * cy - size / 2,
           width: size,
           height: size,
-          child: _PieceImage(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact),
+          child: FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact),
         ));
       }
 
@@ -55,12 +86,27 @@ class FlatLay extends ConsumerWidget {
         put(p, i.isEven ? 0.86 : 0.14, 0.1 + (i ~/ 2) * 0.16, _h[Family.accessory]!, maxW: 0.24);
       }
       return Stack(children: [
-        const Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.2), radius: 1.1, colors: [Color(0xFF262624), MuColors.floor, Color(0xFF121211)], stops: [0, 0.55, 1])))),
+        const Positioned.fill(child: FlatLayBackground()),
         if (marks) const Positioned.fill(child: _Marks()),
         ...placed,
       ]);
     });
   }
+}
+
+/// Sol photo du flat lay (dégradé radial).
+class FlatLayBackground extends StatelessWidget {
+  const FlatLayBackground({super.key});
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+      decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.2), radius: 1.1, colors: [Color(0xFF262624), MuColors.floor, Color(0xFF121211)], stops: [0, 0.55, 1])));
+}
+
+/// Repères d'angle du flat lay.
+class FlatLayMarks extends StatelessWidget {
+  const FlatLayMarks({super.key});
+  @override
+  Widget build(BuildContext context) => const _Marks();
 }
 
 class _Marks extends StatelessWidget {
@@ -84,8 +130,9 @@ class _P extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _PieceImage extends StatelessWidget {
-  const _PieceImage({required this.piece, required this.url, required this.highlight, required this.compact});
+/// Image d'une pièce (avec cadre « HÉRITÉE » si [highlight]).
+class FlatLayPiece extends StatelessWidget {
+  const FlatLayPiece({super.key, required this.piece, required this.url, required this.highlight, required this.compact});
   final Piece piece;
   final String? url;
   final bool highlight, compact;
@@ -96,6 +143,7 @@ class _PieceImage extends StatelessWidget {
         ? const SizedBox.shrink()
         : Image.network(
             url!,
+            headers: Api.imageHeaders(url!),
             fit: BoxFit.contain,
             filterQuality: FilterQuality.medium,
             semanticLabel: piece.garment.name,

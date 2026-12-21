@@ -1,0 +1,71 @@
+// Aides partagées des tests d'intégration (pas de mock : vraie API, vraie base).
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 30)}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await t.pump(const Duration(milliseconds: 200));
+    if (f.evaluate().isNotEmpty) return;
+  }
+  throw TestFailure('Introuvable après ${timeout.inSeconds} s : $f');
+}
+
+Future<void> tapKey(WidgetTester t, String key, {bool scroll = false}) async {
+  final f = find.byKey(Key(key));
+  if (scroll) {
+    await pumpUntil(t, find.byType(Scrollable));
+    await t.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
+  }
+  await pumpUntil(t, f);
+  await t.ensureVisible(f.first);
+  await t.pump(const Duration(milliseconds: 100));
+  await t.tap(f.first);
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> typeKey(WidgetTester t, String key, String text) async {
+  final f = find.byKey(Key(key));
+  await pumpUntil(t, f);
+  await t.ensureVisible(f);
+  await t.enterText(f, text);
+  await t.pump(const Duration(milliseconds: 100));
+}
+
+Future<void> goBack(WidgetTester t) async {
+  // l'écran le plus haut de la pile porte le dernier bouton retour
+  await t.tap(find.byType(BackButton).last);
+  await t.pump(const Duration(milliseconds: 600));
+}
+
+/// Sélectionne une pièce du Fit Builder : onglet de sa famille, défilement jusqu'à la tuile, tap.
+Future<void> pickGarment(WidgetTester t, Map g) async {
+  await tapKey(t, 'tab.${(g['family'] as String).toLowerCase()}');
+  final tile = find.byKey(Key('garment.${g['id']}'));
+  await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
+  // centre la tuile (sinon elle peut rester sous la barre « Publier »)
+  await Scrollable.ensureVisible(t.element(tile), alignment: 0.5);
+  await t.pump(const Duration(milliseconds: 300));
+  await t.tap(tile);
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+
+/// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
+Future<void> shot(WidgetTester t, String name) async {
+  const dir = String.fromEnvironment('SHOTS_DIR');
+  if (dir.isEmpty) return;
+  await t.pump(const Duration(milliseconds: 300));
+  await t.runAsync(() async {
+    final view = t.binding.renderViews.first;
+    final layer = view.debugLayer! as OffsetLayer;
+    // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
+    final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: 0.5);
+    final png = await img.toByteData(format: ui.ImageByteFormat.png);
+    await File('$dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
+  });
+}

@@ -24,6 +24,13 @@ class Garment {
   final String? imagePath;
   final String? dominant;
   bool get isPrincipal => family != Family.accessory;
+  bool isPrivate = false; // pièce importée du dressing (visible par son seul propriétaire)
+
+  Map<String, dynamic> toJson() => {
+        'id': id, 'name': name, 'category': category,
+        'family': switch (family) { Family.top => 'TOP', Family.outerwear => 'OUTERWEAR', Family.bottom => 'BOTTOM', Family.footwear => 'FOOTWEAR', Family.accessory => 'ACCESSORY' },
+        'image': imagePath == null ? null : {'variants': {'medium': imagePath}, if (dominant != null) 'dominantColor': dominant},
+      };
 
   factory Garment.fromJson(Map<String, dynamic> j) => Garment(
         id: j['id'] as String,
@@ -32,7 +39,7 @@ class Garment {
         family: familyOf(j['family'] as String),
         imagePath: (j['image'] as Map?)?['variants']?['medium'] as String?,
         dominant: (j['image'] as Map?)?['dominantColor'] as String?,
-      );
+      )..isPrivate = j['isPrivate'] == true;
 }
 
 class UserSummary {
@@ -46,8 +53,10 @@ class UserSummary {
 }
 
 class Piece {
-  Piece({required this.garment, required this.isInherited, this.survivalStreak = 0, this.itemId});
+  Piece({required this.garment, required this.isInherited, this.survivalStreak = 0, this.itemId, this.transform});
   final Garment garment;
+  /// Transformation enregistrée (x, y, scale, rotation, z) — null pour les anciennes tenues.
+  final Map<String, dynamic>? transform;
   final bool isInherited;
   final int survivalStreak;
   final String? itemId;
@@ -59,7 +68,23 @@ class Outfit {
     required this.rootId, required this.lineageCode, required this.generation, required this.children,
     required this.descendants, required this.likes, required this.canMutate, required this.myMutationId,
     required this.cannotMutateReason, required this.isDemo, required this.publishedAt, this.inheritedFrom,
+    this.saves = 0, this.liked = false, this.saved = false, this.freeLayout = false,
   });
+  final int saves;
+  bool liked, saved;
+  /// Composée librement dans le Fit Builder (sprint 3) : rendu avec les transformations enregistrées.
+  final bool freeLayout;
+  List<Placement>? get placements => freeLayout
+      ? [
+          for (final p in pieces)
+            Placement(
+              garment: p.garment,
+              x: (p.transform?['x'] as num? ?? 0.5).toDouble(), y: (p.transform?['y'] as num? ?? 0.5).toDouble(),
+              scale: (p.transform?['scale'] as num? ?? 1).toDouble(), rotation: (p.transform?['rotation'] as num? ?? 0).toDouble(),
+              z: (p.transform?['z'] as num? ?? 0).toInt(),
+            ),
+        ]
+      : null;
   final String id, rootId;
   final String? parentId, lineageCode, caption, myMutationId, cannotMutateReason;
   final UserSummary? author;
@@ -85,6 +110,7 @@ class Outfit {
             isInherited: i['isInherited'] == true,
             survivalStreak: (i['survivalStreak'] ?? 0) as int,
             itemId: i['id'] as String?,
+            transform: (i['transform'] as Map?)?.cast<String, dynamic>(),
           ),
       ],
       parentId: j['parentId'] as String?,
@@ -94,6 +120,10 @@ class Outfit {
       children: (counters['children'] ?? 0) as int,
       descendants: (counters['descendants'] ?? 0) as int,
       likes: (counters['likes'] ?? 0) as int,
+      saves: (counters['saves'] ?? 0) as int,
+      liked: viewer['liked'] == true,
+      saved: viewer['saved'] == true,
+      freeLayout: (j['canvas'] as Map?)?['template'] != null,
       canMutate: viewer['canMutate'] == true,
       myMutationId: viewer['myMutationId'] as String?,
       cannotMutateReason: viewer['cannotMutateReason'] as String?,
@@ -125,7 +155,7 @@ class LineageNode {
         descendants: (j['descendantsCount'] ?? 0) as int,
         pieces: [
           for (final p in (j['pieces'] as List? ?? const []))
-            Piece(garment: Garment.fromJson(p['garment'] as Map<String, dynamic>), isInherited: p['isInherited'] == true),
+            Piece(garment: Garment.fromJson(p['garment'] as Map<String, dynamic>), isInherited: p['isInherited'] == true, transform: (p['transform'] as Map?)?.cast<String, dynamic>()),
         ],
       );
 }
@@ -158,4 +188,103 @@ class Me {
         outfits: (j['stats']?['outfits'] ?? 0) as int,
         mutations: (j['stats']?['mutations'] ?? 0) as int,
       );
+}
+
+/// Pièce posée sur le canvas du Fit Builder (repère 9:16 normalisé, contrat `Transform`).
+/// x, y = centre en fraction de la largeur/hauteur ; scale 1 = 50 % de la largeur ; rotation en degrés.
+class Placement {
+  Placement({required this.garment, this.x = 0.5, this.y = 0.5, this.scale = 1, this.rotation = 0, this.z = 0, this.locked = false});
+  final Garment garment;
+  double x, y, scale, rotation;
+  int z;
+  bool locked;
+
+  Placement copy() => Placement(garment: garment, x: x, y: y, scale: scale, rotation: rotation, z: z, locked: locked);
+
+  Map<String, dynamic> toItemJson() => {
+        'garmentId': garment.id,
+        'locked': locked,
+        'transform': {
+          'x': x.clamp(-0.5, 1.5), 'y': y.clamp(-0.5, 1.5), 'scale': scale.clamp(0.1, 4.0),
+          'rotation': ((rotation + 180) % 360) - 180, 'z': z,
+        },
+      };
+
+  Map<String, dynamic> toDraftJson() => {...toItemJson(), 'garment': garment.toJson()};
+
+  factory Placement.fromDraftJson(Map<String, dynamic> j) {
+    final t = (j['transform'] as Map?) ?? const {};
+    return Placement(
+      garment: Garment.fromJson(j['garment'] as Map<String, dynamic>),
+      x: (t['x'] as num? ?? 0.5).toDouble(), y: (t['y'] as num? ?? 0.5).toDouble(),
+      scale: (t['scale'] as num? ?? 1).toDouble(), rotation: (t['rotation'] as num? ?? 0).toDouble(),
+      z: (t['z'] as num? ?? 0).toInt(), locked: j['locked'] == true,
+    );
+  }
+}
+
+/// Brouillon serveur (`/me/drafts`) : `payload` = état complet du canvas, format libre côté app.
+class Draft {
+  Draft({required this.id, required this.parentOutfitId, required this.payload, required this.updatedAt});
+  final String id;
+  final String? parentOutfitId;
+  final Map<String, dynamic> payload;
+  final DateTime updatedAt;
+  factory Draft.fromJson(Map<String, dynamic> j) => Draft(
+        id: j['id'] as String, parentOutfitId: j['parentOutfitId'] as String?,
+        payload: (j['payload'] as Map).cast<String, dynamic>(), updatedAt: DateTime.parse(j['updatedAt'] as String),
+      );
+}
+
+
+/// Profil public (`GET /users/{id}`).
+class PublicProfile {
+  PublicProfile({required this.user, required this.bio, required this.followers, required this.following, required this.outfits,
+      required this.rootsStarted, required this.isPrivate, required this.isSelf, required this.follow, required this.canSeeContent, required this.dna});
+  final UserSummary user;
+  final String? bio;
+  final int followers, following, outfits, rootsStarted;
+  final bool isPrivate, isSelf, canSeeContent;
+  final String follow; // none | pending | accepted
+  final List<(String, int)> dna; // (univers, %)
+  factory PublicProfile.fromJson(Map<String, dynamic> j) {
+    final s = (j['stats'] as Map?) ?? const {};
+    final v = (j['viewer'] as Map?) ?? const {};
+    return PublicProfile(
+      user: UserSummary.fromJson(j['user'] as Map<String, dynamic>), bio: j['profile']?['bio'] as String?,
+      followers: (s['followers'] ?? 0) as int, following: (s['following'] ?? 0) as int, outfits: (s['outfits'] ?? 0) as int,
+      rootsStarted: (s['rootsStarted'] ?? 0) as int, isPrivate: j['isPrivate'] == true, isSelf: v['isSelf'] == true,
+      follow: (v['follow'] ?? 'none') as String, canSeeContent: v['canSeeContent'] != false,
+      dna: [for (final d in (j['profile']?['styleDna'] as List? ?? const [])) ((d['name'] ?? d['universe']) as String, (d['percent'] ?? 0) as int)],
+    );
+  }
+}
+
+/// Notification interne persistante (`GET /notifications`).
+class AppNotification {
+  AppNotification({required this.id, required this.type, required this.read, required this.groupCount, required this.actor, required this.outfitId, required this.data, required this.createdAt});
+  final String id, type;
+  bool read;
+  final int groupCount;
+  final UserSummary? actor;
+  final String? outfitId;
+  final Map<String, dynamic> data;
+  final DateTime createdAt;
+  /// Tenue dont on ouvre la lignée (null pour un abonnement).
+  String? get lineageOutfitId => (data['lineageOutfitId'] as String?) ?? outfitId;
+  factory AppNotification.fromJson(Map<String, dynamic> j) => AppNotification(
+        id: j['id'] as String, type: j['type'] as String, read: j['read'] == true, groupCount: (j['groupCount'] ?? 1) as int,
+        actor: (j['actors'] as List? ?? const []).isEmpty ? null : UserSummary.fromJson((j['actors'] as List).first as Map<String, dynamic>),
+        outfitId: j['outfitId'] as String?, data: ((j['data'] as Map?) ?? const {}).cast<String, dynamic>(),
+        createdAt: DateTime.parse(j['createdAt'] as String),
+      );
+}
+
+class CollectionInfo {
+  CollectionInfo({required this.id, required this.title, required this.itemsCount, required this.isPublic});
+  final String id, title;
+  final int itemsCount;
+  final bool isPublic;
+  factory CollectionInfo.fromJson(Map<String, dynamic> j) =>
+      CollectionInfo(id: j['id'] as String, title: j['title'] as String, itemsCount: (j['itemsCount'] ?? 0) as int, isPublic: j['visibility'] == 'public');
 }

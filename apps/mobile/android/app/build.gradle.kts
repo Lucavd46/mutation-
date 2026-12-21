@@ -27,9 +27,14 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // B-019 : HTTP en clair interdit par défaut. Debug / profil (émulateur 10.0.2.2) l'autorisent ;
+        // un APK de test sur réseau local se construit avec ORG_GRADLE_PROJECT_allowCleartext=true (docs/TEST_DEUX_TELEPHONES.md).
+        manifestPlaceholders["allowCleartext"] = (project.findProperty("allowCleartext") ?: "false").toString()
     }
 
     buildTypes {
+        debug { manifestPlaceholders["allowCleartext"] = "true" }
+        findByName("profile")?.apply { manifestPlaceholders["allowCleartext"] = "true" }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

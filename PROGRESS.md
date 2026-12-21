@@ -51,3 +51,14 @@ Avancement = tâches terminées **et** exécutées. Commandes et résultats exac
 | 07 Fit Builder | Sélection de pièces + flat lay + règle en direct | Terminé en partie | sélection, flat lay auto, règles | apps/mobile/lib/features/builder/** | Tests unitaires de la règle D-002 côté client | Pas de déplacement libre ni de brouillon | Sprint 3 |
 | 05 Architecte / CI | Pipeline GitHub Actions | Terminé | 3/3 jobs verts sur la PR #2, dont **E2E sur émulateur Android API 34 réussi** (parcours complet en 34 s, run 50621149513) | .github/workflows/ci.yml | Commandes du job API rejouées en local ; job émulateur non exécutable dans le conteneur (pas de KVM) | B-023 | Résultat de la première exécution sur la PR |
 | Revue | Relecture indépendante du code | Terminé | 25 constats (0 bloquant, 13 importants, 12 mineurs) | — | Agent `independent-reviewer` (revue Claude à froid, Codex non connecté) | Restent ouverts : arbitrage birth_date (D-030), pagination de l'arbre, cache AVD, validation du canvas | Corrections : compteurs doublés, rotation atomique du refresh, statut du compte au refresh, refresh unique côté app, isMinor, fil ouvert aux invités (D-022), visibilité/masquage, 409 sur inscriptions simultanées, 404 sur id invalide, /static, dates impossibles, temps constant au login ; 19/19 tests API et parcours e2e rejoués verts |
+
+## Mise à jour 21/12/2026 — sprint 3 « Social & création », première livraison
+
+Avancement = tâches terminées **et** exécutées.
+
+| Agent | Mission | Statut | Avancement réel | Fichiers | Tests effectués | Problèmes | Prochaine action |
+|---|---|---|---|---|---|---|---|
+| 08 Backend | Social, notifications, dressing privé, brouillons, confidentialité | Terminé (lot 1) | 40 routes ajoutées | apps/api/src/social/**, outfits/** | 33/33 tests d'intégration sur PostgreSQL réel (14 nouveaux : parcours Luca → Enzo → Yuki, doublons, blocage, compte privé, dressing inaccessible, canvas invalide, curseur d'arbre) | D-033 à régulariser ; pas de push | Lot 4 (XP, missions, Daily Drop) |
+| 07 Fit Builder | Canvas libre, calques, verrou, annuler/rétablir, modèles, brouillons, export PNG | Terminé | 1/1 | apps/mobile/lib/features/builder/** | 19 tests de widgets (écran Galaxy A56, cibles ≥ 48 dp) | Export PNG non testé sur appareil | Retour de luca |
+| 06 Flutter | Écrans sociaux, alertes, profils, dressing privé | Terminé (lot 1) | 6 écrans | apps/mobile/lib/features/social/**, wardrobe/** | `flutter analyze` 0 problème ; 27 tests ; **parcours social réel vert sur Linux/Xvfb au format Galaxy A56** ; parcours alpha toujours vert | Pas testé sur vrai téléphone ; galerie/caméra non testées sur appareil | CI émulateur |
+| 05 / CI | Cache AVD, 2 parcours sur émulateur, image Docker | Fait, CI en cours | — | .github/workflows/ci.yml, docker-compose.yml | Docker non exécutable dans le conteneur (pas de démon) : vérifié par un job CI | — | Résultat CI |

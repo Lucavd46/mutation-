@@ -9,7 +9,7 @@ import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 
 /// Arbre complet de la lignée (depuis la racine) + chemin de la tenue sélectionnée surligné.
-final lineageProvider = FutureProvider.family<(Lineage, Set<String>), String>((ref, outfitId) async {
+final lineageProvider = FutureProvider.autoDispose.family<(Lineage, Set<String>), String>((ref, outfitId) async {
   final api = ref.read(apiProvider);
   final own = await api.lineage(outfitId);
   final path = {...own.ancestors.map((a) => a.id), outfitId};

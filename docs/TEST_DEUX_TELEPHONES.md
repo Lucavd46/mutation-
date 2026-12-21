@@ -1,0 +1,57 @@
+# Tester MUTATION sur deux téléphones (réseau local)
+
+But : deux personnes (ex. Luca et Enzo) utilisent l'app sur leurs téléphones Android, reliés au même Wi-Fi qu'un PC qui fait tourner l'API et la base. Rien n'est publié sur Internet.
+
+## 1. Lancer l'API sur le PC
+
+Option A, Docker (le plus simple) :
+
+```bash
+docker compose up --build        # à la racine du dépôt ; PostgreSQL + API sur le port 3000
+```
+
+Option B, sans Docker : PostgreSQL 16+ avec pgvector, puis dans `apps/api` :
+
+```bash
+cp .env.example .env             # DATABASE_URL
+npm ci && npx prisma generate && npx prisma migrate deploy
+npm run build && node dist/seed/seed.js && node dist/main.js
+```
+
+Vérifier depuis le PC : `curl http://127.0.0.1:3000/v1/health` → `{"status":"ok","db":"ok"}`.
+
+## 2. Trouver l'adresse du PC sur le Wi-Fi
+
+- Windows : `ipconfig` → « Adresse IPv4 » (ex. `192.168.1.23`).
+- macOS / Linux : `ipconfig getifaddr en0` ou `ip -4 addr`.
+
+Autoriser le port 3000 dans le pare-feu du PC (réseau privé uniquement). Depuis le navigateur d'un téléphone, `http://192.168.1.23:3000/v1/health` doit répondre.
+
+## 3. Installer l'APK de test
+
+L'APK de test réseau local autorise le HTTP en clair (B-019 : l'APK normal le refuse). Il est construit avec :
+
+```bash
+cd apps/mobile
+ORG_GRADLE_PROJECT_allowCleartext=true flutter build apk --release --target-platform android-arm64
+```
+
+Copier `build/app/outputs/flutter-apk/app-release.apk` sur les deux téléphones et l'installer (autoriser « sources inconnues »). L'APK reste privé : ne pas le publier.
+
+## 4. Régler le serveur dans l'app
+
+Écran d'accueil → « SERVEUR » → saisir `http://192.168.1.23:3000` → enregistrer. À faire sur chaque téléphone.
+
+## 5. Scénario conseillé (celui du test automatique `integration_test/social_flow_test.dart`)
+
+1. Téléphone 1 : créer le compte de Luca, importer une pièce (Profil → DRESSING → IMPORTER UNE PIÈCE), publier une tenue G0 avec cette pièce et un pantalon.
+2. Téléphone 2 : créer le compte d'Enzo, toucher le pseudo de Luca → SUIVRE, puis J'AIME, GARDER, PLUS → collection, puis MUTATE en gardant uniquement le pantalon → G1.
+3. Téléphone 1 : onglet ALERTES (badge de non-lus) → toucher « a muté ta tenue » → l'arbre s'ouvre sur G1.
+4. Vérifier que le dressing de Luca n'apparaît pas chez Enzo et que la veste importée non publiée reste invisible.
+5. Fermer et rouvrir l'app : la session, les tenues, les abonnés et les notifications lues sont conservés.
+
+## Limites connues
+
+- Pas de notifications push : le badge se met à jour toutes les 45 s et au retour dans l'app.
+- Le détourage automatique n'est pas disponible : la photo est recadrée sur le téléphone.
+- Les photos importées sont stockées sur le PC (volume `uploads`), pas sur un service externe.

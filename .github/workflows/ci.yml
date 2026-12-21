@@ -73,6 +73,22 @@ jobs:
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
 
+  docker:
+    name: Image Docker de l'API (test local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire et démarrer la pile locale
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 2; done
+          curl -sf http://127.0.0.1:3000/v1/health
+          curl -sf "http://127.0.0.1:3000/v1/catalog/garments?limit=1" > /dev/null
+      - name: Journal
+        if: always()
+        run: docker compose logs --tail 80 api || true
+
   android-e2e:
     name: E2E émulateur Android
     runs-on: ubuntu-latest
@@ -111,7 +127,28 @@ jobs:
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
         working-directory: apps/mobile
-      - name: Parcours de bout en bout sur émulateur
+      # B-028 : AVD mis en cache (instantané créé une fois, puis réutilisé).
+      - name: Cache de l'AVD
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-google_apis-x86_64-pixel_6
+      - name: Créer l'instantané de l'AVD
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Instantané de l'AVD créé."
+      - name: Parcours de bout en bout sur émulateur (alpha + social Luca → Enzo → Yuki)
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -119,9 +156,12 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
-          script: flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
+          script: |
+            flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
+            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
       - name: Journal de l'API
         if: always()
         run: tail -n 200 apps/api/api.log || true

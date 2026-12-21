@@ -59,6 +59,7 @@ class TokenStore {
 class Api {
   Api({required String baseUrl, required this.store}) : _dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 8), receiveTimeout: const Duration(seconds: 15))) {
     this.baseUrl = baseUrl;
+    current = this;
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (o, h) async {
         final t = accessToken;
@@ -93,8 +94,20 @@ class Api {
     _dio.options.baseUrl = '$_base/v1';
   }
 
+  /// Instance active (pour les en-têtes des images protégées du dressing).
+  static Api? current;
+
+  /// Appelé après chaque publication / mutation réussie (B-022 : le fil se recharge).
+  void Function()? onPublished;
+
   /// Les images sont servies en chemins relatifs à l'origine de l'API.
   String imageUrl(String path) => path.startsWith('http') ? path : '$_base$path';
+
+  /// Photos importées (`/v1/media/...`) : servies seulement au propriétaire ou si publiées → jeton requis.
+  static Map<String, String>? imageHeaders(String url) {
+    final t = current?.accessToken;
+    return url.contains('/v1/media/') && t != null ? {'authorization': 'Bearer $t'} : null;
+  }
 
   Future<void> loadTokens() async {
     accessToken = await store.read('access');
@@ -195,8 +208,8 @@ class Api {
         return [for (final g in r.data['data'] as List) Garment.fromJson(g as Map<String, dynamic>)];
       });
 
-  Future<(List<Outfit>, String?)> feed({String? cursor}) => _wrap(() async {
-        final r = await _dio.get('/feed', queryParameters: {'limit': 20, 'cursor': ?cursor});
+  Future<(List<Outfit>, String?)> feed({String? cursor, bool following = false}) => _wrap(() async {
+        final r = await _dio.get('/feed', queryParameters: {'limit': 20, 'cursor': ?cursor, if (following) 'mode': 'following'});
         final list = [for (final f in r.data['data'] as List) Outfit.fromJson(f['outfit'] as Map<String, dynamic>)];
         return (list, r.data['page']['nextCursor'] as String?);
       });
@@ -208,26 +221,110 @@ class Api {
         return [for (final o in r.data['data'] as List) Outfit.fromJson(o as Map<String, dynamic>)];
       });
 
-  List<Map<String, dynamic>> _items(List<Garment> pieces) => [
-        for (final (i, g) in pieces.indexed)
-          {'garmentId': g.id, 'transform': {'x': 0.5, 'y': 0.5, 'scale': 1, 'rotation': 0, 'z': i}},
-      ];
+  List<Map<String, dynamic>> _items(List<Placement> items) => [for (final p in items) p.toItemJson()];
 
-  Future<Outfit> publish({required List<Garment> pieces, String? caption}) => _wrap(() async {
-        final r = await _dio.post('/outfits', data: {'items': _items(pieces), if (caption != null && caption.isNotEmpty) 'caption': caption});
+  /// `template` signale une tenue composée librement (rendu avec les transformations enregistrées).
+  static const _canvas = {'schemaVersion': 1, 'aspectRatio': '9:16', 'background': {'kind': 'solid', 'color': '#1F1F1D'}, 'template': 'free'};
+
+  Future<Outfit> publish({required List<Placement> items, String? caption, Map<String, dynamic>? canvas}) => _wrap(() async {
+        final r = await _dio.post('/outfits', data: {'items': _items(items), 'canvas': canvas ?? _canvas, if (caption != null && caption.isNotEmpty) 'caption': caption});
+        onPublished?.call();
         return Outfit.fromJson(r.data as Map<String, dynamic>);
       });
 
-  Future<Outfit> mutate({required String parentId, required List<Garment> pieces, required String inheritedGarmentId, String? caption}) => _wrap(() async {
+  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas}) => _wrap(() async {
         final r = await _dio.post('/outfits/$parentId/mutations', data: {
-          'items': _items(pieces), 'inheritedGarmentId': inheritedGarmentId,
+          'items': _items(items), 'inheritedGarmentId': inheritedGarmentId, 'canvas': canvas ?? _canvas,
           if (caption != null && caption.isNotEmpty) 'caption': caption,
         });
+        onPublished?.call();
         return Outfit.fromJson(r.data as Map<String, dynamic>);
       });
+
+  // --- Brouillons serveur (/me/drafts) ---
+  Future<List<Draft>> drafts() => _wrap(() async {
+        final r = await _dio.get('/me/drafts');
+        return [for (final d in r.data['data'] as List) Draft.fromJson(d as Map<String, dynamic>)];
+      });
+
+  /// Crée (id null) ou remplace un brouillon. Renvoie le brouillon enregistré.
+  Future<Draft> saveDraft({String? id, String? parentOutfitId, required Map<String, dynamic> payload}) => _wrap(() async {
+        final body = {'parentOutfitId': parentOutfitId, 'payload': payload};
+        final r = id == null ? await _dio.post('/me/drafts', data: body) : await _dio.put('/me/drafts/$id', data: body);
+        return Draft.fromJson(r.data as Map<String, dynamic>);
+      });
+
+  Future<void> deleteDraft(String id) => _wrap(() async => _dio.delete('/me/drafts/$id'));
 
   Future<Lineage> lineage(String outfitId) => _wrap(() async {
         final r = await _dio.get('/outfits/$outfitId/lineage', queryParameters: {'depth': 12, 'limit': 300});
         return Lineage.fromJson(r.data as Map<String, dynamic>);
       });
+
+  // --- Social (sprint 3) ---
+  Future<void> setLike(String outfitId, bool on) => _wrap(() async => on ? _dio.put('/outfits/$outfitId/like') : _dio.delete('/outfits/$outfitId/like'));
+  Future<void> setSave(String outfitId, bool on) => _wrap(() async => on ? _dio.put('/outfits/$outfitId/save') : _dio.delete('/outfits/$outfitId/save'));
+  Future<List<Outfit>> saves() => _wrap(() async {
+        final r = await _dio.get('/me/saves', queryParameters: {'limit': 50});
+        return [for (final o in r.data['data'] as List) Outfit.fromJson(o as Map<String, dynamic>)];
+      });
+
+  /// Réactions prédéfinies (critique en 1 à 3 tags) — pas de texte libre.
+  Future<Map<String, dynamic>> react(String outfitId, List<String> tags) =>
+      _wrap(() async => ((await _dio.put('/outfits/$outfitId/critiques', data: {'tags': tags})).data as Map).cast<String, dynamic>());
+  Future<Map<String, dynamic>> reactions(String outfitId) =>
+      _wrap(() async => ((await _dio.get('/outfits/$outfitId/critiques')).data as Map).cast<String, dynamic>());
+
+  /// Renvoie `accepted` ou `pending` (compte privé).
+  Future<String> follow(String userId) => _wrap(() async => (await _dio.put('/users/$userId/follow')).data['status'] as String);
+  Future<void> unfollow(String userId) => _wrap(() async => _dio.delete('/users/$userId/follow'));
+  Future<void> setBlock(String userId, bool on) => _wrap(() async => on ? _dio.put('/users/$userId/block') : _dio.delete('/users/$userId/block'));
+  Future<void> report({required String targetType, required String targetId, required String reason}) =>
+      _wrap(() async => _dio.post('/reports', data: {'targetType': targetType, 'targetId': targetId, 'reason': reason}));
+
+  Future<PublicProfile> profile(String userId) => _wrap(() async => PublicProfile.fromJson((await _dio.get('/users/$userId')).data as Map<String, dynamic>));
+  Future<List<Outfit>> userOutfits(String userId) => _wrap(() async {
+        final r = await _dio.get('/users/$userId/outfits', queryParameters: {'limit': 50});
+        return [for (final o in r.data['data'] as List) Outfit.fromJson(o as Map<String, dynamic>)];
+      });
+  Future<PublicProfile> updateProfile({String? displayName, String? bio, bool? isPrivate}) => _wrap(() async {
+        final r = await _dio.patch('/me/profile', data: {'displayName': ?displayName, 'bio': ?bio, 'isPrivate': ?isPrivate});
+        return PublicProfile.fromJson(r.data as Map<String, dynamic>);
+      });
+  Future<List<UserSummary>> followRequests() => _wrap(() async {
+        final r = await _dio.get('/me/follow-requests');
+        return [for (final x in r.data['data'] as List) UserSummary.fromJson(x['user'] as Map<String, dynamic>)];
+      });
+  Future<void> answerFollowRequest(String userId, bool accept) => _wrap(() async => _dio.post('/me/follow-requests/$userId/${accept ? 'accept' : 'decline'}'));
+
+  Future<(List<AppNotification>, String?)> notifications({String? cursor}) => _wrap(() async {
+        final r = await _dio.get('/notifications', queryParameters: {'limit': 30, 'cursor': ?cursor});
+        return ([for (final n in r.data['data'] as List) AppNotification.fromJson(n as Map<String, dynamic>)], r.data['page']['nextCursor'] as String?);
+      });
+  Future<int> unreadCount() => _wrap(() async => (await _dio.get('/notifications/unread-count')).data['count'] as int);
+  Future<void> markRead([List<String>? ids]) => _wrap(() async => _dio.post('/notifications/read', data: {'ids': ?ids}));
+
+  Future<List<CollectionInfo>> collections() => _wrap(() async {
+        final r = await _dio.get('/me/collections');
+        return [for (final c in r.data['data'] as List) CollectionInfo.fromJson(c as Map<String, dynamic>)];
+      });
+  Future<CollectionInfo> createCollection(String title) =>
+      _wrap(() async => CollectionInfo.fromJson((await _dio.post('/me/collections', data: {'title': title})).data as Map<String, dynamic>));
+  Future<void> addToCollection(String collectionId, String outfitId) => _wrap(() async => _dio.put('/me/collections/$collectionId/outfits/$outfitId'));
+
+  // --- Dressing privé ---
+  Future<List<Garment>> wardrobe() => _wrap(() async {
+        final r = await _dio.get('/me/wardrobe');
+        return [for (final g in r.data['data'] as List) Garment.fromJson(g as Map<String, dynamic>)];
+      });
+
+  /// Import d'une photo (JPEG/PNG/WebP déjà recadrée sur le téléphone) → pièce privée du dressing.
+  Future<Garment> importGarment({required List<int> bytes, required String mimeType, required String name, required String category, List<String> colors = const []}) => _wrap(() async {
+        final t = await _dio.post('/uploads', data: {'kind': 'garment_cutout', 'mimeType': mimeType, 'bytes': bytes.length});
+        final url = (t.data['url'] as String).replaceFirst(RegExp(r'^/v1'), '');
+        await _dio.put(url, data: Stream.fromIterable([bytes]), options: Options(headers: {'content-type': mimeType, 'content-length': bytes.length}));
+        final g = await _dio.post('/me/wardrobe', data: {'uploadId': t.data['upload']['id'], 'name': name, 'category': category, 'colors': colors, 'acceptedContentLicense': true});
+        return Garment.fromJson(g.data as Map<String, dynamic>);
+      });
+  Future<void> removeFromWardrobe(String garmentId) => _wrap(() async => _dio.delete('/me/wardrobe/$garmentId'));
 }

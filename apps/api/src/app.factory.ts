@@ -12,6 +12,8 @@ export async function createApp(logger = true): Promise<NestFastifyApplication> 
   app.enableCors({ origin: true });
   // Fichiers du catalogue maison (photos CC0 détourées) — remplacés par un CDN plus tard.
   const fastify = app.getHttpAdapter().getInstance();
+  // Photos importées (PUT /v1/uploads/{id}/content) : corps binaire brut, 8 Mo max.
+  fastify.addContentTypeParser(['image/jpeg', 'image/png', 'image/webp'], { parseAs: 'buffer', bodyLimit: 8 * 1024 * 1024 }, (_req, body, done) => done(null, body));
   fastify.get('/static/*', (req, reply) => {
     const rel = normalize((req.params as Record<string, string>)['*']).replace(/^(\.\.[/\\])+/, '');
     const file = join(STATIC_DIR, rel);

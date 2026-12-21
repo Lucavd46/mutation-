@@ -1120,7 +1120,7 @@ model Challenge {
   @@map("challenges")
 }
 
-/// Participation = une mutation directe de la racine (vérifiée par trigger SQL).
+/// D-015 : tout descendant de la racine du Drop contenant la pièce imposée, dans la fenêtre.
 model ChallengeEntry {
   challengeId String   @map("challenge_id") @db.Uuid
   outfitId    String   @unique @map("outfit_id") @db.Uuid

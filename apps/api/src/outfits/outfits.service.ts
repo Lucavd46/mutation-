@@ -8,6 +8,8 @@ import { authorInclude, garmentInclude, outfitInclude } from './includes';
 import { Access, notFoundOutfit } from '../social/access';
 import { NotificationsService } from '../social/notifications';
 import { Prisma } from '../generated/prisma/client';
+import { DailyDrops } from './daily-drops';
+import { Progress } from './progress';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const RATIOS = ['9:16', '4:5', '1:1'];
@@ -29,7 +31,7 @@ export function parseCanvas(c: unknown, v: V) {
 }
 
 interface ItemIn { garmentId: string; x: number; y: number; scale: number; rotation: number; z: number }
-export interface OutfitIn { items: ItemIn[]; caption?: string; styleTags: string[]; mutationsEnabled: boolean; canvas?: unknown }
+export interface OutfitIn { items: ItemIn[]; caption?: string; styleTags: string[]; mutationsEnabled: boolean; canvas?: unknown; dailyDropId?: string }
 
 const num = (v: unknown, min: number, max: number, dflt: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : dflt;
@@ -46,7 +48,8 @@ function decodeCursor(c?: string): { at: Date; id: string } | null {
 
 @Injectable()
 export class OutfitsService {
-  constructor(private readonly db: PrismaService, private readonly present: Present, private readonly access: Access, private readonly notes: NotificationsService) {}
+  constructor(private readonly db: PrismaService, private readonly present: Present, private readonly access: Access,
+    private readonly notes: NotificationsService, private readonly drops: DailyDrops, private readonly progress: Progress) {}
 
   /** Lecture + validation de la forme (la règle D-002 est jugée par la base, MU0xx). */
   parse(body: any, needInherited: boolean): OutfitIn & { inheritedGarmentId?: string } {
@@ -68,8 +71,10 @@ export class OutfitsService {
       if (inheritedGarmentId && !items.some((i) => i.garmentId === inheritedGarmentId)) v.add('inheritedGarmentId', 'NOT_IN_ITEMS');
     }
     const canvas = parseCanvas(body?.canvas, v);
+    const dailyDropId = v.str('dailyDropId', { pattern: UUID_RE, optional: true })?.toLowerCase();
+    if (dailyDropId && !needInherited) v.add('dailyDropId', 'MUTATION_REQUIRED');
     v.done();
-    return { items, caption, styleTags, mutationsEnabled: body.mutationsEnabled !== false, canvas, inheritedGarmentId };
+    return { items, caption, styleTags, mutationsEnabled: body.mutationsEnabled !== false, canvas, inheritedGarmentId, dailyDropId };
   }
 
   async publish(authorId: string, input: OutfitIn & { inheritedGarmentId?: string }, parentId?: string) {
@@ -81,6 +86,7 @@ export class OutfitsService {
     if (missing.length) throw new Problem(422, 'GARMENT_NOT_FOUND', 'Pièce introuvable', undefined, missing.map((m) => ({ field: 'items', code: m.garmentId })));
 
     let inheritedFromItemId: string | undefined;
+    let parentRoot: string | undefined;
     if (parentId && !UUID_RE.test(parentId)) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
     if (parentId) {
       await this.access.visibleOutfit(parentId, authorId);
@@ -90,18 +96,24 @@ export class OutfitsService {
       if (!src) throw new Problem(422, 'MUTATION_INHERITED_NOT_IN_PARENT', 'La pièce gardée ne vient pas de la tenue d\'origine');
       if (!src.isMain) throw new Problem(422, 'MUTATION_INHERITED_NOT_PRINCIPAL', 'Seule une pièce principale peut être gardée');
       inheritedFromItemId = src.id;
+      parentRoot = parent.rootId;
     }
     const tags = (input.styleTags.length ? await this.db.styleTag.findMany({ where: { slug: { in: input.styleTags } } }) : [])
       .sort((a, b) => input.styleTags.indexOf(a.slug) - input.styleTags.indexOf(b.slug));
     const garmentSetHash = createHash('sha256').update([...input.items.map((i) => i.garmentId)].sort().join(',')).digest('hex');
 
-    const isPrivate = (await this.db.profile.findUnique({ where: { userId: authorId }, select: { isPrivate: true } }))?.isPrivate ?? false;
     let id: string | undefined;
     for (let attempt = 1; !id; attempt++) try {
       id = await this.db.$transaction(async (tx) => {
+        const { isPrivate } = await this.progress.lock(tx, authorId);
+        const challengeId = parentId && parentRoot
+          ? await this.drops.entry(tx, authorId, parentRoot, parentId.toLowerCase(), input.items.map(i => i.garmentId),
+            input.inheritedGarmentId, input.dailyDropId)
+          : undefined;
         const o = await tx.outfit.create({
           data: {
             authorId, parentId: parentId ?? null, caption: input.caption ?? null, garmentSetHash,
+            origin: challengeId ? 'DAILY_DROP' : 'ORGANIC',
             visibility: isPrivate ? 'FOLLOWERS' : 'PUBLIC',
             mutationPolicy: input.mutationsEnabled ? 'OPEN' : 'CLOSED',
             canvas: (input.canvas as object) ?? undefined,
@@ -131,6 +143,8 @@ export class OutfitsService {
               FROM outfits WHERE root_id = ${o.rootId}::uuid
             ) s WHERE l.root_outfit_id = ${o.rootId}::uuid`;
         }
+        if (challengeId) await tx.challengeEntry.create({ data: { challengeId, userId: authorId, outfitId: o.id } });
+        await this.progress.publish(tx, authorId, o.id, !!parentId, garmentSetHash, challengeId);
         return o.id;
       });
     } catch (e) {
@@ -198,6 +212,7 @@ export class OutfitsService {
   async feed(cursor?: string, limit?: string, viewerId?: string, mode?: string) {
     const followees = await this.access.followeeIds(viewerId);
     const where: Prisma.OutfitWhereInput = mode === 'following' && viewerId ? { authorId: { in: [...followees, viewerId] } } : {};
+    if (mode === 'daily_drop') where.challengeEntry = { challengeId: (await this.drops.current(viewerId)).id };
     const p = await this.pageOf(where, cursor, limit, viewerId);
     const fset = new Set(followees);
     return {

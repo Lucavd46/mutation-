@@ -136,7 +136,9 @@ class Outfit {
 
 class LineageNode {
   LineageNode({required this.id, required this.parentId, required this.generation, required this.author, required this.inherited,
-      required this.survivalStreak, required this.children, required this.descendants, required this.pieces});
+      required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false});
+  final bool locked;
+  bool get visible => !locked && pieces.isNotEmpty && !pieces.any((p) => p.garment.isPrivate);
   final String id;
   final String? parentId;
   final int generation, survivalStreak, children, descendants;
@@ -145,6 +147,7 @@ class LineageNode {
   final List<Piece> pieces;
 
   factory LineageNode.fromJson(Map<String, dynamic> j) => LineageNode(
+        locked: j['status'] == 'locked' || j['status'] == 'hidden' || (j['visibility'] ?? 'public') != 'public',
         id: j['id'] as String,
         parentId: j['parentId'] as String?,
         generation: j['generation'] as int,
@@ -161,7 +164,8 @@ class LineageNode {
 }
 
 class Lineage {
-  Lineage({required this.code, required this.focus, required this.ancestors, required this.descendants, required this.stats});
+  Lineage({required this.code, required this.focus, required this.ancestors, required this.descendants, required this.stats, this.nextCursor});
+  final String? nextCursor;
   final String? code;
   final LineageNode focus;
   final List<LineageNode> ancestors, descendants;
@@ -169,6 +173,7 @@ class Lineage {
   List<LineageNode> get all => [...ancestors, focus, ...descendants];
 
   factory Lineage.fromJson(Map<String, dynamic> j) => Lineage(
+        nextCursor: j['descendants']?['page']?['nextCursor'] as String?,
         code: j['lineageCode'] as String?,
         focus: LineageNode.fromJson(j['focus'] as Map<String, dynamic>),
         ancestors: [for (final a in j['ancestors'] as List) LineageNode.fromJson(a as Map<String, dynamic>)],

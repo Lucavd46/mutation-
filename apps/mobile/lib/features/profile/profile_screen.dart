@@ -62,6 +62,9 @@ class ProfileScreen extends ConsumerWidget {
                 Expanded(child: MuButton('FAVORIS', key: const Key('profile.saves'), primary: false, icon: Icons.bookmark_border, onPressed: () => context.push('/saves'))),
               ]),
               const SizedBox(height: 8),
+              MuButton('Progression', key: const Key('profile.progress'), primary: false,
+                icon: Icons.trending_up, onPressed: () => context.push('/progress')),
+              const SizedBox(height: 8),
               Semantics(
                 toggled: pr?.isPrivate ?? false,
                 child: SwitchListTile(
@@ -112,7 +115,7 @@ class ProfileScreen extends ConsumerWidget {
                         child: Container(
                           decoration: BoxDecoration(border: Border.all(color: MuColors.line)),
                           child: Stack(children: [
-                            Positioned.fill(child: FlatLay(pieces: o.pieces, compact: true)),
+                            Positioned.fill(top: 32, bottom: 30, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false)),
                             Positioned(left: 8, top: 6, child: Text(genLabel(o.generation), style: MuText.d3.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx))),
                             Positioned(left: 8, bottom: 6, child: MuTag(o.lineageCode ?? '', color: MuColors.cobalt)),
                           ]),

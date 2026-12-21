@@ -1,14 +1,13 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path_provider/path_provider.dart';
 import '../../core/api.dart';
 import '../../core/models.dart';
+import '../../core/png_export.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
@@ -21,8 +20,9 @@ import 'rules.dart';
 /// verrouillage, annuler/rétablir, modèles), brouillons serveur et export PNG. Avec [parentId] : écran
 /// MUTATION — on garde exactement 1 pièce principale du parent, puis on compose le reste.
 class BuilderScreen extends ConsumerStatefulWidget {
-  const BuilderScreen({super.key, this.parentId});
+  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId});
   final String? parentId;
+  final String? dailyDropId, imposedId;
   @override
   ConsumerState<BuilderScreen> createState() => _BuilderState();
 }
@@ -72,7 +72,17 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
   Future<void> _loadParent() async {
     try {
       final p = await ref.read(apiProvider).outfit(widget.parentId!);
-      if (mounted) setState(() => _parent = p);
+      if (!mounted) return;
+      if (widget.dailyDropId != null) {
+        final imposed = p.pieces.map((piece) => piece.garment)
+            .where((g) => g.id == widget.imposedId && g.isPrincipal).firstOrNull;
+        if (imposed == null) {
+          setState(() => _loadError = 'Pièce imposée indisponible. Rouvre le Daily Drop.');
+          return;
+        }
+        _keep(imposed);
+      }
+      setState(() => _parent = p);
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
     }
@@ -154,6 +164,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
     );
     if (picked == null || !mounted) return;
     final d = CanvasModel.parsePayload(picked.payload);
+    if (widget.dailyDropId != null && (d.keptGarmentId != widget.imposedId ||
+        !d.items.any((p) => p.garment.id == widget.imposedId))) {
+      showError(context, 'Ce brouillon ne garde pas la pièce du jour.');
+      return;
+    }
     setState(() {
       _canvas.load(d.items, template: d.template, customized: d.customized);
       _caption.removeListener(_scheduleSave);
@@ -190,10 +205,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       final image = await ro.toImage(pixelRatio: 1080 / ro.size.width); // 1080 × 1920
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       image.dispose();
-      final dir = await getApplicationDocumentsDirectory();
-      final f = File('${dir.path}/mutation_${DateTime.now().millisecondsSinceEpoch}.png');
-      await f.writeAsBytes(bytes!.buffer.asUint8List(), flush: true);
-      if (mounted) _snack('PNG exporté : ${f.path}');
+      final filename = 'mutation_${DateTime.now().millisecondsSinceEpoch}.png';
+      final saved = await exportPng(bytes!.buffer.asUint8List(), filename);
+      if (mounted && saved) _snack('PNG exporté · $filename');
     } catch (e) {
       if (mounted) showError(context, 'Export impossible : $e');
     }
@@ -214,7 +228,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       final api = ref.read(apiProvider);
       final items = _canvas.items;
       final Outfit o = _isMutation
-          ? await api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id, caption: _caption.text.trim())
+          ? await api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
+              dailyDropId: widget.dailyDropId, caption: _caption.text.trim())
           : await api.publish(items: items, caption: _caption.text.trim());
       final draftId = _draftId;
       _draftId = null;
@@ -258,7 +273,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       appBar: _isMutation
           ? AppBar(
               backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-              title: Text(_kept == null ? 'MUTATION · 1/2 GARDER' : 'MUTATION · 2/2 COMPOSER', style: MuText.mono.copyWith(color: MuColors.acc)),
+              title: Text(widget.dailyDropId != null ? 'DAILY DROP · COMPOSER' :
+                _kept == null ? 'MUTATION · 1/2 GARDER' : 'MUTATION · 2/2 COMPOSER', style: MuText.mono.copyWith(color: MuColors.acc)),
             )
           : null,
       body: SafeArea(top: !_isMutation, child: body),
@@ -630,7 +646,7 @@ class _KeepStep extends StatelessWidget {
       const SizedBox(height: 6),
       Text('De la tenue de @${parent.author?.handle ?? 'anonyme'} (${genLabel(parent.generation)}, ${parent.lineageCode}). Elle survivra dans ta mutation ; tout le reste change.', style: MuText.sm),
       const SizedBox(height: 16),
-      SizedBox(height: 300, child: FlatLay(pieces: parent.pieces)),
+      SizedBox(height: 300, child: FlatLay(pieces: parent.pieces, placements: parent.placements)),
       const SizedBox(height: 16),
       for (final p in mains)
         Padding(

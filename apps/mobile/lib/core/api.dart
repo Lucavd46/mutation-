@@ -22,6 +22,9 @@ class ApiError implements Exception {
         'MUTATION_INHERITED_NOT_PRINCIPAL' => 'La pièce gardée doit être une pièce principale.',
         'MUTATION_INHERITED_MISSING' => 'Garde exactement une pièce de la tenue d\'origine.',
         'MUTATION_NOT_ALLOWED' => 'Cette tenue ne peut pas être mutée.',
+        'DAILY_DROP_CLOSED' => 'Le Drop est terminé. Ta participation n’a pas été publiée.',
+        'DAILY_DROP_ALREADY_ENTERED' => 'Tu as déjà participé à ce Drop.',
+        'DAILY_DROP_GARMENT_REQUIRED' => 'Garde la pièce imposée pour participer au Drop.',
         'VALIDATION_FAILED' => 'Certains champs sont invalides.',
         'NETWORK' => 'Serveur injoignable. Vérifie l\'adresse du serveur.',
         _ => fallback,
@@ -208,8 +211,20 @@ class Api {
         return [for (final g in r.data['data'] as List) Garment.fromJson(g as Map<String, dynamic>)];
       });
 
-  Future<(List<Outfit>, String?)> feed({String? cursor, bool following = false}) => _wrap(() async {
-        final r = await _dio.get('/feed', queryParameters: {'limit': 20, 'cursor': ?cursor, if (following) 'mode': 'following'});
+  Future<Map<String, dynamic>> currentDrop() => _wrap(() async =>
+      (await _dio.get('/daily-drops/current')).data as Map<String, dynamic>);
+
+  Future<Map<String, dynamic>> pastDrops({String? cursor}) => _wrap(() async =>
+      (await _dio.get('/daily-drops', queryParameters: {'cursor': ?cursor})).data as Map<String, dynamic>);
+
+  Future<Map<String, dynamic>> progress() => _wrap(() async =>
+      (await _dio.get('/me/progress')).data as Map<String, dynamic>);
+
+  Future<(List<Outfit>, String?)> feed({String? cursor, bool following = false, bool dailyDrop = false}) => _wrap(() async {
+        final r = await _dio.get('/feed', queryParameters: {
+          'limit': 20, 'cursor': ?cursor,
+          if (dailyDrop) 'mode': 'daily_drop' else if (following) 'mode': 'following',
+        });
         final list = [for (final f in r.data['data'] as List) Outfit.fromJson(f['outfit'] as Map<String, dynamic>)];
         return (list, r.data['page']['nextCursor'] as String?);
       });
@@ -232,8 +247,9 @@ class Api {
         return Outfit.fromJson(r.data as Map<String, dynamic>);
       });
 
-  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas}) => _wrap(() async {
+  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId}) => _wrap(() async {
         final r = await _dio.post('/outfits/$parentId/mutations', data: {
+          'dailyDropId': ?dailyDropId,
           'items': _items(items), 'inheritedGarmentId': inheritedGarmentId, 'canvas': canvas ?? _canvas,
           if (caption != null && caption.isNotEmpty) 'caption': caption,
         });
@@ -256,8 +272,10 @@ class Api {
 
   Future<void> deleteDraft(String id) => _wrap(() async => _dio.delete('/me/drafts/$id'));
 
-  Future<Lineage> lineage(String outfitId) => _wrap(() async {
-        final r = await _dio.get('/outfits/$outfitId/lineage', queryParameters: {'depth': 12, 'limit': 300});
+  Future<Lineage> lineage(String outfitId, {String? cursor}) => _wrap(() async {
+        final r = await _dio.get('/outfits/$outfitId/lineage', queryParameters: {
+          'depth': 12, 'limit': 30, if (cursor != null) 'cursor': cursor,
+        });
         return Lineage.fromJson(r.data as Map<String, dynamic>);
       });
 

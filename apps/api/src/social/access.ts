@@ -1,0 +1,71 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '../generated/prisma/client';
+import { PrismaService } from '../prisma.service';
+import { Problem } from '../common/problem';
+import { UUID_RE } from '../common/validate';
+
+export const notFoundOutfit = () => new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
+export const notFoundUser = () => new Problem(404, 'USER_NOT_FOUND', 'Utilisateur introuvable');
+
+/** Règles de visibilité partagées : blocages (bilatéraux), comptes privés, tenues réservées aux abonnés. */
+@Injectable()
+export class Access {
+  constructor(private readonly db: PrismaService) {}
+
+  /** Utilisateurs invisibles pour `viewerId` : ceux qu'il bloque et ceux qui le bloquent. */
+  async blockedIds(viewerId?: string): Promise<string[]> {
+    if (!viewerId) return [];
+    const rows = await this.db.block.findMany({
+      where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+      select: { blockerId: true, blockedId: true },
+    });
+    return [...new Set(rows.map((r) => (r.blockerId === viewerId ? r.blockedId : r.blockerId)))];
+  }
+
+  async isBlocked(a: string | undefined, b: string): Promise<boolean> {
+    if (!a || a === b) return false;
+    return (await this.db.block.count({ where: { OR: [{ blockerId: a, blockedId: b }, { blockerId: b, blockedId: a }] } })) > 0;
+  }
+
+  /** Auteurs dont `viewerId` est abonné accepté (accès aux tenues FOLLOWERS). */
+  async followeeIds(viewerId?: string): Promise<string[]> {
+    if (!viewerId) return [];
+    const rows = await this.db.follow.findMany({ where: { followerId: viewerId, status: 'ACCEPTED' }, select: { followeeId: true } });
+    return rows.map((r) => r.followeeId);
+  }
+
+  async canSeeProfileContent(viewerId: string | undefined, userId: string, isPrivate: boolean) {
+    if (!isPrivate || viewerId === userId) return true;
+    if (!viewerId) return false;
+    return (await this.db.follow.count({ where: { followerId: viewerId, followeeId: userId, status: 'ACCEPTED' } })) > 0;
+  }
+
+  /** Filtre Prisma des tenues visibles par `viewerId` (publiées, non supprimées, auteur non bloqué). */
+  async outfitWhere(viewerId?: string): Promise<Prisma.OutfitWhereInput> {
+    const [blocked, followees] = await Promise.all([this.blockedIds(viewerId), this.followeeIds(viewerId)]);
+    return {
+      status: 'PUBLISHED', deletedAt: null,
+      ...(blocked.length ? { NOT: { authorId: { in: blocked } } } : {}),
+      OR: [
+        { visibility: 'PUBLIC' },
+        ...(viewerId ? [{ authorId: viewerId }] : []),
+        ...(followees.length ? [{ visibility: 'FOLLOWERS' as const, authorId: { in: followees } }] : []),
+      ],
+    };
+  }
+
+  /** Tenue visible par `viewerId`, sinon 404 (on ne révèle pas l'existence d'une tenue cachée). */
+  async visibleOutfit(id: string, viewerId?: string) {
+    if (!UUID_RE.test(id)) throw notFoundOutfit();
+    const o = await this.db.outfit.findFirst({ where: { AND: [{ id }, await this.outfitWhere(viewerId)] }, select: { id: true, authorId: true, rootId: true, generation: true } });
+    if (!o) throw notFoundOutfit();
+    return o;
+  }
+
+  async activeUser(id: string, viewerId?: string) {
+    if (!UUID_RE.test(id)) throw notFoundUser();
+    const u = await this.db.user.findUnique({ where: { id }, select: { id: true, role: true, status: true, profile: true } });
+    if (!u || !u.profile || u.status !== 'ACTIVE' || (await this.isBlocked(viewerId, id))) throw notFoundUser();
+    return { ...u, profile: u.profile };
+  }
+}

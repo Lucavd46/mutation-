@@ -5,6 +5,28 @@ import { Present } from '../common/present';
 import { fromDbError, Problem } from '../common/problem';
 import { UUID_RE, V } from '../common/validate';
 import { authorInclude, garmentInclude, outfitInclude } from './includes';
+import { Access, notFoundOutfit } from '../social/access';
+import { NotificationsService } from '../social/notifications';
+import { Prisma } from '../generated/prisma/client';
+
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const RATIOS = ['9:16', '4:5', '1:1'];
+/** B-027 : le canvas est un petit objet de forme connue (pas de JSON arbitraire stocké). */
+export function parseCanvas(c: unknown, v: V) {
+  if (c === undefined || c === null) return undefined;
+  const ok = typeof c === 'object' && !Array.isArray(c) && JSON.stringify(c).length <= 1024;
+  const o = (ok ? c : {}) as Record<string, any>;
+  const bg = o.background ?? { kind: 'solid', color: '#121212' };
+  if (!ok || (o.schemaVersion ?? 1) !== 1 || !RATIOS.includes(o.aspectRatio ?? '9:16')
+    || typeof bg !== 'object' || bg.kind !== 'solid' || !HEX.test(String(bg.color))) { v.add('canvas', 'CANVAS_INVALID'); return undefined; }
+  const crop = o.crop && typeof o.crop === 'object' ? o.crop : null;
+  const c01 = (x: unknown, d: number) => (typeof x === 'number' && x >= 0 && x <= 1 ? x : d);
+  return {
+    schemaVersion: 1, aspectRatio: o.aspectRatio ?? '9:16', background: { kind: 'solid', color: String(bg.color).toUpperCase() },
+    ...(crop ? { crop: { x: c01(crop.x, 0), y: c01(crop.y, 0), w: c01(crop.w, 1), h: c01(crop.h, 1) } } : {}),
+    ...(typeof o.template === 'string' && /^[a-z0-9-]{1,30}$/.test(o.template) ? { template: o.template } : {}),
+  };
+}
 
 interface ItemIn { garmentId: string; x: number; y: number; scale: number; rotation: number; z: number }
 export interface OutfitIn { items: ItemIn[]; caption?: string; styleTags: string[]; mutationsEnabled: boolean; canvas?: unknown }
@@ -24,7 +46,7 @@ function decodeCursor(c?: string): { at: Date; id: string } | null {
 
 @Injectable()
 export class OutfitsService {
-  constructor(private readonly db: PrismaService, private readonly present: Present) {}
+  constructor(private readonly db: PrismaService, private readonly present: Present, private readonly access: Access, private readonly notes: NotificationsService) {}
 
   /** Lecture + validation de la forme (la règle D-002 est jugée par la base, MU0xx). */
   parse(body: any, needInherited: boolean): OutfitIn & { inheritedGarmentId?: string } {
@@ -45,18 +67,23 @@ export class OutfitsService {
       inheritedGarmentId = v.str('inheritedGarmentId', { pattern: UUID_RE });
       if (inheritedGarmentId && !items.some((i) => i.garmentId === inheritedGarmentId)) v.add('inheritedGarmentId', 'NOT_IN_ITEMS');
     }
+    const canvas = parseCanvas(body?.canvas, v);
     v.done();
-    return { items, caption, styleTags, mutationsEnabled: body.mutationsEnabled !== false, canvas: body.canvas, inheritedGarmentId };
+    return { items, caption, styleTags, mutationsEnabled: body.mutationsEnabled !== false, canvas, inheritedGarmentId };
   }
 
   async publish(authorId: string, input: OutfitIn & { inheritedGarmentId?: string }, parentId?: string) {
-    const garments = await this.db.garment.findMany({ where: { id: { in: input.items.map((i) => i.garmentId) } }, select: { id: true, status: true } });
-    const missing = input.items.filter((i) => !garments.some((g) => g.id === i.garmentId && g.status !== 'MODERATED'));
+    const garments = await this.db.garment.findMany({ where: { id: { in: input.items.map((i) => i.garmentId) } }, select: { id: true, status: true, source: true, ownerId: true } });
+    // Dressing privé : une pièce importée n'est utilisable que par son propriétaire, ou par héritage
+    // depuis une tenue parente qui la porte (la règle de transmission la rend alors publique dans la lignée).
+    const missing = input.items.filter((i) => !garments.some((g) => g.id === i.garmentId && g.status !== 'MODERATED'
+      && (g.source === 'CATALOG' || g.ownerId === authorId || (!!parentId && i.garmentId === input.inheritedGarmentId))));
     if (missing.length) throw new Problem(422, 'GARMENT_NOT_FOUND', 'Pièce introuvable', undefined, missing.map((m) => ({ field: 'items', code: m.garmentId })));
 
     let inheritedFromItemId: string | undefined;
     if (parentId && !UUID_RE.test(parentId)) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
     if (parentId) {
+      await this.access.visibleOutfit(parentId, authorId);
       const parent = await this.db.outfit.findUnique({ where: { id: parentId }, include: { items: true } });
       if (!parent || parent.deletedAt || parent.status === 'HIDDEN') throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
       const src = parent.items.find((i) => i.garmentId === input.inheritedGarmentId);
@@ -68,12 +95,14 @@ export class OutfitsService {
       .sort((a, b) => input.styleTags.indexOf(a.slug) - input.styleTags.indexOf(b.slug));
     const garmentSetHash = createHash('sha256').update([...input.items.map((i) => i.garmentId)].sort().join(',')).digest('hex');
 
+    const isPrivate = (await this.db.profile.findUnique({ where: { userId: authorId }, select: { isPrivate: true } }))?.isPrivate ?? false;
     let id: string | undefined;
     for (let attempt = 1; !id; attempt++) try {
       id = await this.db.$transaction(async (tx) => {
         const o = await tx.outfit.create({
           data: {
             authorId, parentId: parentId ?? null, caption: input.caption ?? null, garmentSetHash,
+            visibility: isPrivate ? 'FOLLOWERS' : 'PUBLIC',
             mutationPolicy: input.mutationsEnabled ? 'OPEN' : 'CLOSED',
             canvas: (input.canvas as object) ?? undefined,
             styleTags: { create: tags.map((t, i) => ({ styleTagId: t.id, isPrimary: i === 0 })) },
@@ -109,29 +138,46 @@ export class OutfitsService {
       if (attempt < 3 && /\b(40P01|40001)\b|deadlock/i.test(String((e as Error)?.message) + JSON.stringify((e as any)?.meta ?? {}))) continue;
       throw fromDbError(e) ?? e;
     }
+    if (parentId) {
+      const child = await this.db.outfit.findUnique({ where: { id }, select: { generation: true, parent: { select: { authorId: true } }, items: { where: { inheritedFromItemId: { not: null } }, select: { garment: { select: { name: true } } } } } });
+      await this.notes.notify({
+        recipientId: child?.parent?.authorId, actorId: authorId, type: 'OUTFIT_MUTATED', outfitId: id,
+        data: { generation: child?.generation, garmentName: child?.items[0]?.garment.name ?? null, parentId, lineageOutfitId: id },
+      });
+    }
     return this.get(id, authorId);
   }
 
-  private async myMutation(viewerId: string | undefined, outfitId: string) {
-    if (!viewerId) return null;
-    const m = await this.db.outfit.findFirst({ where: { parentId: outfitId, authorId: viewerId }, select: { id: true } });
-    return m?.id ?? null;
+  private async viewerFlags(viewerId: string | undefined, ids: string[]) {
+    if (!viewerId || !ids.length) return { likes: new Set<string>(), saves: new Set<string>(), mine: new Map<string, string>() };
+    const [likes, saves, mine] = await Promise.all([
+      this.db.like.findMany({ where: { userId: viewerId, outfitId: { in: ids } }, select: { outfitId: true } }),
+      this.db.save.findMany({ where: { userId: viewerId, outfitId: { in: ids } }, select: { outfitId: true } }),
+      this.db.outfit.findMany({ where: { authorId: viewerId, parentId: { in: ids } }, select: { id: true, parentId: true } }),
+    ]);
+    return { likes: new Set(likes.map((l) => l.outfitId)), saves: new Set(saves.map((l) => l.outfitId)), mine: new Map(mine.map((m) => [m.parentId!, m.id])) };
+  }
+
+  private viewerOf(f: Awaited<ReturnType<OutfitsService['viewerFlags']>>, viewerId: string | undefined, id: string) {
+    return { authenticated: !!viewerId, myMutationId: f.mine.get(id) ?? null, liked: f.likes.has(id), saved: f.saves.has(id) };
   }
 
   async get(id: string, viewerId?: string) {
-    if (!UUID_RE.test(id)) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
+    if (!UUID_RE.test(id)) throw notFoundOutfit();
     const o = await this.db.outfit.findUnique({ where: { id }, include: outfitInclude });
-    if (!o || o.status === 'HIDDEN' || (o.deletedAt && o.status !== 'GHOST')) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
-    if (o.visibility !== 'PUBLIC' && o.authorId !== viewerId) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
-    return this.present.outfit(o, { authenticated: !!viewerId, myMutationId: await this.myMutation(viewerId, id) });
+    if (!o || o.status === 'HIDDEN' || (o.deletedAt && o.status !== 'GHOST')) throw notFoundOutfit();
+    // Fantômes : squelette visible ; sinon mêmes règles que le fil (blocages, comptes privés).
+    if (o.status !== 'GHOST') await this.access.visibleOutfit(id, viewerId);
+    return this.present.outfit(o, this.viewerOf(await this.viewerFlags(viewerId, [id]), viewerId, id));
   }
 
-  private async page(where: object, cursor: string | undefined, limitRaw: string | undefined, viewerId?: string) {
+  /** Page de tenues visibles par `viewerId` (filtre de visibilité commun + `where` spécifique). */
+  async pageOf(where: Prisma.OutfitWhereInput, cursor: string | undefined, limitRaw: string | undefined, viewerId?: string) {
     const limit = Math.min(Math.max(Number(limitRaw) || 20, 1), 50);
     const c = decodeCursor(cursor);
     const rows = await this.db.outfit.findMany({
       where: {
-        AND: [where, { status: 'PUBLISHED', deletedAt: null },
+        AND: [where, await this.access.outfitWhere(viewerId),
           c ? { OR: [{ publishedAt: { lt: c.at } }, { publishedAt: c.at, id: { lt: c.id } }] } : {}],
       },
       include: outfitInclude,
@@ -140,40 +186,41 @@ export class OutfitsService {
     });
     const hasMore = rows.length > limit;
     const pageRows = rows.slice(0, limit);
-    const mine = viewerId && pageRows.length
-      ? await this.db.outfit.findMany({ where: { authorId: viewerId, parentId: { in: pageRows.map((r) => r.id) } }, select: { id: true, parentId: true } })
-      : [];
+    const f = await this.viewerFlags(viewerId, pageRows.map((r) => r.id));
     const last = pageRows[pageRows.length - 1];
     return {
-      data: pageRows.map((o) => this.present.outfit(o, { authenticated: !!viewerId, myMutationId: mine.find((m) => m.parentId === o.id)?.id ?? null })),
+      data: pageRows.map((o) => this.present.outfit(o, this.viewerOf(f, viewerId, o.id))),
       page: { nextCursor: hasMore && last ? encodeCursor(last.publishedAt, last.id) : null, hasMore },
     };
   }
 
-  async feed(cursor?: string, limit?: string, viewerId?: string) {
-    const p = await this.page({ visibility: 'PUBLIC' }, cursor, limit, viewerId);
+  /** Fil : `mode=following` = abonnements (+ mes tenues) ; défaut = tout, mes abonnements signalés. */
+  async feed(cursor?: string, limit?: string, viewerId?: string, mode?: string) {
+    const followees = await this.access.followeeIds(viewerId);
+    const where: Prisma.OutfitWhereInput = mode === 'following' && viewerId ? { authorId: { in: [...followees, viewerId] } } : {};
+    const p = await this.pageOf(where, cursor, limit, viewerId);
+    const fset = new Set(followees);
     return {
-      data: p.data.map((outfit, i) => ({ outfit, reason: outfit.isDemo ? 'discovery' : 'fresh', position: i })),
+      data: p.data.map((outfit, i) => ({ outfit, reason: outfit.author && fset.has(outfit.author.id) ? 'following' : outfit.isDemo ? 'discovery' : 'fresh', position: i })),
       page: p.page,
       feedRequestId: crypto.randomUUID(),
     };
   }
 
   children(id: string, cursor?: string, limit?: string, viewerId?: string) {
-    if (!UUID_RE.test(id)) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
-    return this.page({ parentId: id, visibility: 'PUBLIC' }, cursor, limit, viewerId);
+    if (!UUID_RE.test(id)) throw notFoundOutfit();
+    return this.pageOf({ parentId: id }, cursor, limit, viewerId);
   }
 
   byAuthor(authorId: string, cursor?: string, limit?: string, viewerId?: string) {
     if (!UUID_RE.test(authorId)) throw new Problem(404, 'USER_NOT_FOUND', 'Utilisateur introuvable');
-    // Ses propres tenues : toutes ; celles d'un autre : publiques seulement (comptes privés : V1).
-    return this.page(viewerId === authorId ? { authorId } : { authorId, visibility: 'PUBLIC' }, cursor, limit, viewerId);
+    return this.pageOf({ authorId }, cursor, limit, viewerId);
   }
 
-  private node(o: any) {
+  private node(o: any, hidden: Set<string> = new Set()) {
     const inh = o.items.find((i: any) => i.inheritedFromItemId);
     // Nœud masqué (modération) ou non public : squelette seul, la pièce héritée reste visible (contrat LineageNode).
-    const masked = o.status === 'HIDDEN' || o.visibility !== 'PUBLIC' || (o.deletedAt && o.status !== 'GHOST');
+    const masked = o.status === 'HIDDEN' || o.visibility !== 'PUBLIC' || (o.deletedAt && o.status !== 'GHOST') || hidden.has(o.authorId);
     return {
       id: o.id, parentId: o.parentId, generation: o.generation, visibility: o.visibility.toLowerCase(),
       author: masked ? null : this.present.author(o), thumbnail: null,
@@ -190,23 +237,41 @@ export class OutfitsService {
   }
 
   /** Fashion DNA : ascendance complète + descendance en largeur (fenêtre `depth`, au plus `limit` nœuds). */
-  async lineage(id: string, depthRaw?: string, limitRaw?: string) {
+  async lineage(id: string, depthRaw?: string, limitRaw?: string, cursor?: string, viewerId?: string) {
     if (!UUID_RE.test(id)) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
     const depth = Math.min(Math.max(Number(depthRaw) || 6, 1), 20);
     const limit = Math.min(Math.max(Number(limitRaw) || 200, 1), 500);
     const nodeInclude = { author: authorInclude, items: { include: { garment: { include: garmentInclude } } } } as const;
     const focus = await this.db.outfit.findUnique({ where: { id }, include: nodeInclude });
     if (!focus || focus.status === 'HIDDEN') throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
-    const ancestors = await this.db.outfit.findMany({ where: { id: { in: focus.path.slice(0, -1) } }, include: nodeInclude, orderBy: { generation: 'asc' } });
+    // B-026 : ascendance bornée — la racine + les MAX_ANCESTORS plus proches, le milieu replié (CollapsedRange).
+    const MAX_ANCESTORS = 20;
+    const upPath = focus.path.slice(0, -1);
+    const keep = upPath.length > MAX_ANCESTORS + 1 ? [upPath[0], ...upPath.slice(-MAX_ANCESTORS)] : upPath;
+    const collapsedAncestors = upPath.length > keep.length ? [{ fromGeneration: 1, toGeneration: upPath.length - MAX_ANCESTORS - 1, count: upPath.length - keep.length }] : [];
+    const ancestors = await this.db.outfit.findMany({ where: { id: { in: keep } }, include: nodeInclude, orderBy: { generation: 'asc' } });
+    const hidden = new Set(await this.access.blockedIds(viewerId));
+    // Curseur de descendance : (generation, published_at, id) du dernier nœud renvoyé.
+    let after: { g: number; at: Date; id: string } | null = null;
+    if (cursor) {
+      const [g, at, cid] = Buffer.from(cursor, 'base64url').toString().split('|');
+      const d = new Date(at);
+      if (!cid || !UUID_RE.test(cid) || Number.isNaN(d.getTime()) || !/^\d+$/.test(g)) throw new Problem(400, 'CURSOR_INVALID', 'Curseur invalide');
+      after = { g: Number(g), at: d, id: cid };
+    }
     // Sous-arbre : root_id + generation + path[g+1] = focus (index (root_id, generation), DATABASE.md §5.2).
     const ids = await this.db.$queryRaw<{ id: string }[]>`
       SELECT id FROM outfits
        WHERE root_id = ${focus.rootId}::uuid AND generation > ${focus.generation}
          AND generation <= ${focus.generation + depth}
          AND path[${focus.generation + 1}] = ${focus.id}::uuid AND status <> 'HIDDEN'
+         AND (${after === null}::boolean OR (generation, published_at, id) > (${after?.g ?? 0}::int, ${after?.at ?? new Date(0)}::timestamptz, ${after?.id ?? '00000000-0000-0000-0000-000000000000'}::uuid))
        ORDER BY generation, published_at, id LIMIT ${limit + 1}`;
     const hasMore = ids.length > limit;
-    const desc = await this.db.outfit.findMany({ where: { id: { in: ids.slice(0, limit).map((r) => r.id) } }, include: nodeInclude, orderBy: [{ generation: 'asc' }, { publishedAt: 'asc' }] });
+    const desc = await this.db.outfit.findMany({ where: { id: { in: ids.slice(0, limit).map((r) => r.id) } }, include: nodeInclude, orderBy: [{ generation: 'asc' }, { publishedAt: 'asc' }, { id: 'asc' }] });
+    const lastD = desc[desc.length - 1];
+    const nextCursor = hasMore && lastD ? Buffer.from(`${lastD.generation}|${lastD.publishedAt.toISOString()}|${lastD.id}`).toString('base64url') : null;
+    const node = (o: any) => this.node(o, hidden);
     const lin = await this.db.lineage.findUnique({ where: { rootOutfitId: focus.rootId } });
     const top = await this.db.$queryRaw<{ garment_id: string; gens: number; from_gen: number }[]>`
       SELECT i.garment_id, i.survival_generations AS gens, (o.generation - i.survival_generations + 1) AS from_gen
@@ -215,9 +280,9 @@ export class OutfitsService {
        ORDER BY i.survival_generations DESC, o.published_at LIMIT 1`;
     const topGarment = top[0] ? await this.db.garment.findUnique({ where: { id: top[0].garment_id }, include: garmentInclude }) : null;
     return {
-      focus: this.node(focus), rootId: focus.rootId, lineageCode: lin?.code ?? null,
-      ancestors: ancestors.map((a) => this.node(a)), collapsedAncestors: [],
-      descendants: { nodes: desc.map((d) => this.node(d)), page: { nextCursor: null, hasMore } },
+      focus: node(focus), rootId: focus.rootId, lineageCode: lin?.code ?? null,
+      ancestors: ancestors.map(node), collapsedAncestors,
+      descendants: { nodes: desc.map(node), page: { nextCursor, hasMore } },
       stats: {
         descendants: Math.max((lin?.nodeCount ?? 1) - 1, 0), maxGeneration: lin?.maxGeneration ?? 0,
         distinctStylists: lin?.stylistCount ?? 1, countries: lin?.countryCount ?? 0, branches: lin?.leafCount ?? 1,

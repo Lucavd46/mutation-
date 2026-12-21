@@ -30,13 +30,13 @@ export class OutfitsController {
   }
 
   @Public() @Get('outfits/:id/lineage')
-  lineage(@Param('id') id: string, @Query('depth') depth?: string, @Query('limit') limit?: string) {
-    return this.outfits.lineage(id, depth, limit);
+  lineage(@Param('id') id: string, @Query('depth') depth?: string, @Query('limit') limit?: string, @Query('cursor') cursor?: string, @CurrentUser() u?: AuthUser) {
+    return this.outfits.lineage(id, depth, limit, cursor, u?.id);
   }
 
   @Public() @Get('feed') @Header('cache-control', 'no-store')
-  feed(@Query('cursor') cursor?: string, @Query('limit') limit?: string, @CurrentUser() u?: AuthUser) {
-    return this.outfits.feed(cursor, limit, u?.id);
+  feed(@Query('cursor') cursor?: string, @Query('limit') limit?: string, @Query('mode') mode?: string, @CurrentUser() u?: AuthUser) {
+    return this.outfits.feed(cursor, limit, u?.id, mode);
   }
 
   @Get('me/outfits')
@@ -44,8 +44,4 @@ export class OutfitsController {
     return this.outfits.byAuthor(u.id, cursor, limit, u.id);
   }
 
-  @Public() @Get('users/:id/outfits')
-  byUser(@Param('id') id: string, @Query('cursor') cursor?: string, @Query('limit') limit?: string, @CurrentUser() u?: AuthUser) {
-    return this.outfits.byAuthor(id, cursor, limit, u?.id);
-  }
 }

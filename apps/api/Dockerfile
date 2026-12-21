@@ -4,7 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-RUN npx prisma generate && npm run build && npm prune --omit=dev
+# prisma.config.ts exige DATABASE_URL même pour `generate` : valeur fictive à la construction seulement.
+# Pas de `npm prune` : la CLI Prisma (devDependency) sert aux migrations au démarrage.
+RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate && npm run build
 
 FROM node:22-bookworm-slim
 WORKDIR /app

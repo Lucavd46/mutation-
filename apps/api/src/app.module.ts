@@ -9,6 +9,8 @@ import { Present } from './common/present';
 import { ProblemFilter } from './common/problem';
 import { OutfitsController } from './outfits/outfits.controller';
 import { OutfitsService } from './outfits/outfits.service';
+import { DailyDrops } from './outfits/daily-drops';
+import { Progress } from './outfits/progress';
 import { PrismaService } from './prisma.service';
 import { Access } from './social/access';
 import { NotificationsController, NotificationsService } from './social/notifications';
@@ -37,7 +39,7 @@ function jwtSecret(): string {
   imports: [JwtModule.register({ secret: jwtSecret(), signOptions: { algorithm: 'HS256', issuer: 'mutation-api' }, verifyOptions: { issuer: 'mutation-api' } })],
   controllers: [HealthController, AuthController, CatalogController, OutfitsController, SocialController, NotificationsController, WardrobeController],
   providers: [
-    PrismaService, Present, AuthService, OutfitsService, Access, NotificationsService, SocialService, WardrobeService,
+    PrismaService, Present, AuthService, OutfitsService, DailyDrops, Progress, Access, NotificationsService, SocialService, WardrobeService,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_FILTER, useClass: ProblemFilter },
   ],

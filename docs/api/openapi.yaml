@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.1.0
+  version: 0.2.0
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -9,15 +9,14 @@ info:
 
     Conventions transverses :
     - **Base** : `/v1`. Versioning majeur dans l'URL, évolutions additives uniquement dans une même version.
-    - **Identifiants** : UUIDv7 (triables par date) sérialisés en chaîne.
+    - **Identifiants** : UUID sérialisés en chaîne. Ne pas en déduire une date.
     - **Dates** : RFC 3339, UTC (`2026-12-18T09:00:00Z`).
     - **JSON** : `camelCase`, champs absents = non renseignés, `null` = explicitement vide.
-    - **Pagination** : par curseur opaque partout (`cursor`, `limit`) ; réponse `{ data, page: { nextCursor, hasMore } }`.
-      Un curseur est lié à la requête qui l'a produit (mêmes filtres) ; il expire au bout de 24 h (`410 cursor-expired`).
+    - **Pagination** : pour les listes paginées, transmettre le curseur opaque `page.nextCursor` avec les mêmes filtres
+      tant que `page.hasMore` vaut vrai. Un curseur mal formé provoque `400 CURSOR_INVALID`.
     - **Erreurs** : RFC 9457 `application/problem+json`, schéma unique `Problem`, champ `code` stable (SCREAMING_SNAKE_CASE)
       que le client utilise pour la traduction ; `type` = `/problems/{code-en-kebab}` (référence relative).
-    - **Idempotence** : `Idempotency-Key` (UUID) obligatoire sur les créations à effet de bord (publication, mutation,
-      upload, signalement). Même clé + même corps sous 24 h → même réponse rejouée.
+    - **Idempotence** : `Idempotency-Key` réservé pour le rejeu des créations. Au sprint 3, pas de rejeu garanti (D-032).
     - **Rate limiting** : en-têtes `RateLimit-Policy` / `RateLimit` (draft IETF) et `Retry-After` sur 429.
     - **Accessibilité/i18n** : `Accept-Language` (`fr`, `en`) pour les libellés renvoyés (catégories, tags de critique).
     - `x-release` sur une opération : `mvp` (défaut) ou `v1` (contrat figé, implémentation après le MVP → `501`).
@@ -46,6 +45,8 @@ tags:
     description: Compte courant, profil, réglages, RGPD, appareils push.
   - name: users
     description: Profils publics, abonnements, blocages.
+  - name: collections
+    description: Collections de tenues privées ou publiques.
   - name: catalog
     description: Catalogue de pièces (garments), marques, catégories, univers.
   - name: wardrobe
@@ -65,7 +66,7 @@ tags:
   - name: safety
     description: Signalements et blocages.
   - name: uploads
-    description: Uploads directs vers le stockage objet par URL présignée.
+    description: Import et consultation des photos du dressing (D-034).
   - name: notifications
     description: Centre de notifications in-app.
 
@@ -176,6 +177,7 @@ paths:
       description: |
         Le refresh token présenté est invalidé et un nouveau couple est émis. Réutilisation d'un refresh déjà
         consommé → révocation de toute la famille de jetons (`REFRESH_TOKEN_REUSED`, 401).
+        Une session expirée renvoie `401 TOKEN_EXPIRED`, un compte suspendu `403 ACCOUNT_SUSPENDED`.
       security: []
       requestBody:
         required: true
@@ -189,6 +191,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/AuthTokens' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
   /auth/logout:
@@ -334,9 +337,9 @@ paths:
           description: Profil mis à jour.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Profile' }
+              schema: { $ref: '#/components/schemas/PublicProfile' }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
         default: { $ref: '#/components/responses/Default' }
   /me/settings:
@@ -449,14 +452,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Default' }
   /me/drafts:
+    post:
+      tags: [me, outfits]
+      operationId: createMyDraft
+      summary: Créer un brouillon avec un identifiant attribué par le serveur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftUpsert' }
+      responses:
+        '201':
+          description: Brouillon créé. Limite de 50 par compte (422 `DRAFT_LIMIT`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        default: { $ref: '#/components/responses/Default' }
     get:
       tags: [me, outfits]
       operationId: listMyDrafts
       summary: Brouillons sauvegardés côté serveur (synchronisation multi-appareils)
       description: Le brouillon de référence reste local (Drift) ; le serveur n'en garde qu'une copie opaque.
-      parameters:
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: Page de brouillons, du plus récent au plus ancien.
@@ -470,7 +489,7 @@ paths:
       - name: draftId
         in: path
         required: true
-        description: Identifiant généré par le client (UUIDv7) ; sert aussi de `clientDraftId` à la publication.
+        description: Identifiant renvoyé lors de la création du brouillon.
         schema: { $ref: '#/components/schemas/Uuid' }
     get:
       tags: [me, outfits]
@@ -479,8 +498,6 @@ paths:
       responses:
         '200':
           description: Brouillon.
-          headers:
-            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
@@ -489,12 +506,8 @@ paths:
     put:
       tags: [me, outfits]
       operationId: upsertMyDraft
-      summary: Créer ou remplacer un brouillon serveur (idempotent par nature)
-      description: |
-        Aucune validation métier D-002 ici (un brouillon peut être incomplet) ; seules la taille (≤ 64 Kio) et la forme
-        sont vérifiées. Dernière écriture gagnante, sauf si `If-Match` est fourni (412 en cas de conflit).
-      parameters:
-        - $ref: '#/components/parameters/IfMatch'
+      summary: Remplacer un brouillon existant
+      description: Dernière écriture gagnante. Le serveur vérifie la forme et la taille de `payload` (32 768 caractères JSON maximum).
       requestBody:
         required: true
         content:
@@ -503,21 +516,20 @@ paths:
       responses:
         '200':
           description: Brouillon enregistré.
-          headers:
-            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Draft' }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '412': { $ref: '#/components/responses/PreconditionFailed' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
     delete:
       tags: [me, outfits]
       operationId: deleteMyDraft
       summary: Supprimer un brouillon serveur
       responses:
-        '204': { description: Supprimé (ou déjà absent). }
+        '204': { description: Supprimé. }
+        '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Default' }
   /me/saves:
@@ -541,16 +553,176 @@ paths:
       tags: [me, safety]
       operationId: listMyBlocks
       summary: Comptes bloqués
+      responses:
+        '200':
+          description: Liste des comptes bloqués.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/UserSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Default' }
+
+  /me/follow-requests:
+    get:
+      tags: [me, users]
+      operationId: listFollowRequests
+      summary: Lister les demandes reçues en attente
+      responses:
+        '200':
+          description: Demandes les plus récentes en premier.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FollowRequestList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Default' }
+  /me/follow-requests/{userId}/accept:
+    post:
+      tags: [me, users]
+      operationId: acceptFollowRequest
+      summary: Accepter une demande de suivi
+      description: Le paramètre `userId` désigne la personne qui a envoyé la demande.
       parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: Suivi accepté.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+  /me/follow-requests/{userId}/decline:
+    post:
+      tags: [me, users]
+      operationId: declineFollowRequest
+      summary: Refuser une demande de suivi
+      description: Le paramètre `userId` désigne la personne qui a envoyé la demande.
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: Demande refusée.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+
+  # ------------------------------------------------------------------ COLLECTIONS
+  /me/collections:
+    get:
+      tags: [me, collections]
+      operationId: listMyCollections
+      summary: Lister mes collections
+      responses:
+        '200':
+          description: Collections par date de modification décroissante.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CollectionList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Default' }
+    post:
+      tags: [me, collections]
+      operationId: createCollection
+      summary: Créer une collection privée par défaut
+      description: Titre unique par compte, sans distinction de casse (409 `COLLECTION_TITLE_TAKEN`). Maximum de 100 collections (422 `COLLECTION_LIMIT`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CollectionCreate' }
+      responses:
+        '201':
+          description: Collection créée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        default: { $ref: '#/components/responses/Default' }
+  /me/collections/{collectionId}:
+    parameters:
+      - $ref: '#/components/parameters/CollectionId'
+    patch:
+      tags: [me, collections]
+      operationId: updateCollection
+      summary: Modifier ma collection
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CollectionUpdate' }
+      responses:
+        '200':
+          description: Collection modifiée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Collection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Default' }
+    delete:
+      tags: [me, collections]
+      operationId: deleteCollection
+      summary: Supprimer ma collection
+      responses:
+        '204':
+          description: Collection supprimée. Les tenues restent publiées.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+  /me/collections/{collectionId}/outfits/{outfitId}:
+    parameters:
+      - $ref: '#/components/parameters/CollectionId'
+      - $ref: '#/components/parameters/OutfitId'
+    put:
+      tags: [me, collections]
+      operationId: addOutfitToCollection
+      summary: Ajouter une tenue à ma collection (idempotent)
+      responses:
+        '204':
+          description: Tenue présente dans la collection.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+    delete:
+      tags: [me, collections]
+      operationId: removeOutfitFromCollection
+      summary: Retirer une tenue de ma collection (idempotent)
+      responses:
+        '204':
+          description: Tenue absente de la collection.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+  /collections/{collectionId}:
+    get:
+      tags: [collections]
+      operationId: getCollection
+      summary: Consulter une collection et ses tenues visibles
+      description: Une collection privée est accessible uniquement à son propriétaire. Une collection inaccessible renvoie 404.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/CollectionId'
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: Page de comptes bloqués.
+          description: Collection et page de tenues.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/UserSummaryPage' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
+              schema: { $ref: '#/components/schemas/CollectionDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
 
   # ------------------------------------------------------------------ PROGRESS
@@ -559,6 +731,10 @@ paths:
       tags: [progress]
       operationId: getMyProgress
       summary: XP, niveau, plafond journalier, mission du jour, badges
+      description: |
+        L'XP du jour suit la date civile Europe/Paris et son plafond de 400 XP. Une publication
+        éligible valide la plus ancienne mission disponible, dans sa fenêtre de trois jours.
+        Les badges sont renvoyés dans l'ordre d'affichage.
       responses:
         '200':
           description: Progression.
@@ -684,7 +860,17 @@ paths:
       parameters:
         - $ref: '#/components/parameters/UserId'
       responses:
-        '204': { description: Suivi (ou déjà suivi). }
+        '200':
+          description: Suivi accepté ou demande en attente sur un compte privé.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, enum: [accepted, pending] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
@@ -878,31 +1064,23 @@ paths:
     get:
       tags: [wardrobe]
       operationId: listMyWardrobe
-      summary: Mes pièces uploadées
-      parameters:
-        - name: family
-          in: query
-          schema: { $ref: '#/components/schemas/GarmentFamily' }
-        - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
+      summary: Lister mes imports et mes favoris du catalogue
       responses:
         '200':
-          description: Page de pièces.
+          description: Dressing privé, par date d’ajout décroissante.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/GarmentPage' }
+              schema: { $ref: '#/components/schemas/Wardrobe' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Default' }
     post:
       tags: [wardrobe]
       operationId: createWardrobeGarment
-      summary: Créer une pièce de dressing à partir d'un upload détouré
+      summary: Ajouter une photo ou une pièce du catalogue au dressing
       description: |
-        L'upload (`purpose = garment_cutout`) doit être `ready`. La pièce naît `private` + `moderationStatus = pending` ;
-        elle devient `public` automatiquement quand elle apparaît dans une tenue publiée. Exige l'acceptation de la
-        licence CGU sur les visuels hérités (`acceptedContentLicense = true`, GAME_DESIGN §1.3).
-      parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        Pour une photo, fournir un upload `ready` et accepter la licence. La pièce reste privée et hors
+        catalogue. Seule sa photo devient visible aux tiers si une tenue publique publiée la contient (D-034).
+        Pour une pièce du catalogue, fournir son identifiant et éventuellement `owned`.
       requestBody:
         required: true
         content:
@@ -910,20 +1088,21 @@ paths:
             schema: { $ref: '#/components/schemas/WardrobeGarmentCreate' }
       responses:
         '201':
-          description: Pièce créée.
+          description: Pièce ajoutée.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Garment' }
+              schema: { $ref: '#/components/schemas/WardrobeItem' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
   /me/wardrobe/{garmentId}:
     patch:
       tags: [wardrobe]
       operationId: updateWardrobeGarment
-      summary: Modifier les métadonnées d'une de mes pièces
+      summary: Renommer une pièce importée
       parameters:
         - $ref: '#/components/parameters/GarmentId'
       requestBody:
@@ -933,30 +1112,45 @@ paths:
             schema: { $ref: '#/components/schemas/WardrobeGarmentUpdate' }
       responses:
         '200':
-          description: Pièce mise à jour.
+          description: Pièce modifiée.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Garment' }
-        '403': { $ref: '#/components/responses/Forbidden' }
+              schema: { $ref: '#/components/schemas/WardrobeItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
     delete:
       tags: [wardrobe]
       operationId: deleteWardrobeGarment
       summary: Retirer une pièce de mon dressing
-      description: |
-        `mode=hide` (défaut) : la pièce disparaît du dressing mais reste visible dans les tenues publiées (licence CGU).
-        `mode=withdraw_visual` : retrait du visuel partout → silhouette grise « pièce retirée par son auteur » dans tous les
-        descendants (job asynchrone).
+      description: Les tenues déjà publiées conservent leurs pièces.
       parameters:
         - $ref: '#/components/parameters/GarmentId'
-        - name: mode
-          in: query
-          schema: { type: string, enum: [hide, withdraw_visual], default: hide }
       responses:
-        '204': { description: Retirée. }
-        '403': { $ref: '#/components/responses/Forbidden' }
+        '204':
+          description: Pièce retirée.
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+  /users/{userId}/wardrobe:
+    get:
+      tags: [wardrobe]
+      operationId: getUserWardrobe
+      summary: Consulter son propre dressing par identifiant
+      description: Tout tiers reçoit une erreur 403 `WARDROBE_PRIVATE`.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: Dressing du propriétaire.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Wardrobe' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         default: { $ref: '#/components/responses/Default' }
 
   # ------------------------------------------------------------------ OUTFITS
@@ -967,9 +1161,8 @@ paths:
       summary: Publier une tenue originale (G0)
       description: |
         Valide la composition (D-002) et publie en une requête. Une tenue publiée est **immuable** (pièces figées).
-        Les brouillons ne sont jamais des tenues : ils vivent en local (Drift) et, en option, dans `/me/drafts`
-        (sauvegarde serveur, alignée sur le modèle `OutfitDraft` de 09). `clientDraftId` permet de supprimer le
-        brouillon serveur correspondant dans la même transaction.
+        Une pièce inconnue ou inaccessible produit `422 GARMENT_NOT_FOUND`. La suppression d'un
+        brouillon serveur après publication se fait via `DELETE /me/drafts/{draftId}`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -980,12 +1173,11 @@ paths:
       responses:
         '201':
           description: Tenue publiée.
-          headers:
-            ETag: { $ref: '#/components/headers/ETag' }
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Outfit' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
@@ -1172,16 +1364,24 @@ paths:
       description: |
         Crée la tenue enfant de `outfitId` (le parent). Règles serveur (D-002, GAME_DESIGN §1.3) — en cas d'échec,
         `422` avec un `code` parmi :
-        - `MUTATION_INHERITED_NOT_IN_PARENT` : `inheritedItemId` n'est pas une pièce du parent ;
+        - `MUTATION_INHERITED_NOT_IN_PARENT` : `inheritedGarmentId` n'est pas une pièce du parent ;
         - `MUTATION_INHERITED_NOT_PRINCIPAL` : la pièce héritée est un accessoire ;
-        - `MUTATION_TOO_MANY_INHERITED` : une autre pièce principale du parent est présente (`conflictingGarmentIds`) ;
-        - `MUTATION_INHERITED_MISSING` : la pièce héritée n'est pas dans `items` ;
+        - `MUTATION_TOO_MANY_INHERITED` : une autre pièce principale du parent est présente ;
+        - `MUTATION_INHERITED_MISSING` : la mutation ne conserve pas exactement une pièce ;
         - `OUTFIT_COMPOSITION_INVALID` : 3–6 principales (≥ 1 haut ou couche ext., ≥ 1 bas, ≥ 1 chaussure), 0–4 secondaires.
 
-        Autres refus : `403 MUTATION_DISABLED` / `MUTATION_NOT_ALLOWED` (parent privé, bloqué, fantôme sans pièce),
-        `409 MUTATION_ALREADY_EXISTS` (1 mutation publiée par utilisateur et par parent), `429 MUTATION_COOLDOWN`
-        (10 min après suppression). Les compteurs de lignée de l'arbre sont mis à jour de façon asynchrone
-        (cohérence à terme ≤ 1 min) ; `generation`, `rootId`, `parentId` sont immédiats.
+        Un `inheritedGarmentId` absent de `items` entraîne `400 VALIDATION_FAILED`.
+        Autres refus possibles : `403 MUTATION_NOT_ALLOWED`, `409 MUTATION_ALREADY_EXISTS`
+        (une mutation publiée par personne et par parent), `422 GARMENT_NOT_FOUND`.
+        Les compteurs de lignée sont mis à jour dans la transaction de publication (D-032).
+
+        Daily Drop (D-015) — la première mutation de la lignée contenant la pièce imposée durant la fenêtre
+        est inscrite automatiquement. Sur la racine en cours, `inheritedGarmentId` doit désigner cette pièce.
+        Inclure `dailyDropId` pour exiger une participation, même en mutant un descendant.
+        - `409 DAILY_DROP_CLOSED` si le Drop demandé est clos, absent ou ne correspond pas à la lignée.
+        - `422 DAILY_DROP_GARMENT_REQUIRED` si la pièce manque lors d'une participation explicite ou directe.
+        - `409 DAILY_DROP_ALREADY_ENTERED` pour une deuxième participation explicite ou directe.
+        Sans `dailyDropId`, une archive reste jouable hors concours.
       parameters:
         - $ref: '#/components/parameters/OutfitId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -1201,6 +1401,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Outfit' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -1237,45 +1438,23 @@ paths:
       operationId: getLineage
       summary: Fashion DNA autour d'une tenue (ascendance + descendance paginée)
       description: |
-        - `ancestors` : chemin complet G0 → parent (ordre croissant de génération). Au-delà de 50 générations, segments
-          repliés (`collapsedRange`) par blocs de 10 (GAME_DESIGN §1.4).
-        - `descendants` : parcours **en largeur** (génération par génération) sous la tenue focale, jusqu'à `depth`
-          générations, `limit` nœuds par page. Le curseur reprend le parcours là où il s'est arrêté.
-          À l'intérieur d'une génération, ordre = `sort`.
-        - Nœuds invisibles pour l'appelant (blocage, compte privé) : renvoyés avec `visibility` = `hidden` ou `locked`
-          et sans données personnelles, pour garder l'arbre connexe.
-        - `stats` : compteurs dénormalisés (cohérence à terme, `computedAt`).
+        L'ascendance et les statistiques portent sur la lignée. La page de descendants est triée par
+        génération, date de publication puis identifiant. Pour la page suivante, reprendre
+        `descendants.page.nextCursor` avec la même tenue et la même profondeur (B-026).
+        Un nœud verrouillé conserve la pièce héritée, avec un auteur nul et une liste de pièces vide.
       security:
         - bearerAuth: []
         - {}
       parameters:
         - $ref: '#/components/parameters/OutfitId'
-        - name: include
-          in: query
-          style: form
-          explode: false
-          schema:
-            type: array
-            items: { type: string, enum: [ancestors, descendants, stats] }
-            default: [ancestors, descendants, stats]
         - name: depth
           in: query
-          description: Nombre de générations de descendants à parcourir sous la tenue focale.
-          schema: { type: integer, minimum: 1, maximum: 10, default: 3 }
-        - name: sort
-          in: query
-          schema: { type: string, enum: [descendants, recent], default: descendants }
-        - name: k
-          in: query
-          description: |
-            Arbre fenêtré (UX_UI §6.3) : nombre maximal d'enfants renvoyés par nœud (les `k` de plus forte descendance,
-            plus tout enfant menant à un nœud de l'appelant). Les autres forment un cluster `+N` que le client déduit de
-            `childrenCount` − enfants reçus, et qu'il déplie via `GET /outfits/{id}/mutations?sort=descendants`.
-          schema: { type: integer, minimum: 1, maximum: 20, default: 3 }
+          description: Nombre de générations de descendants sous la tenue focale.
+          schema: { type: integer, minimum: 1, maximum: 20, default: 6 }
         - $ref: '#/components/parameters/Cursor'
         - name: limit
           in: query
-          schema: { type: integer, minimum: 1, maximum: 200, default: 60 }
+          schema: { type: integer, minimum: 1, maximum: 500, default: 200 }
       responses:
         '200':
           description: Lignée.
@@ -1320,25 +1499,26 @@ paths:
       operationId: getFeed
       summary: Fil vertical
       description: |
-        `for_you` : classement fourni par le module de recommandation (agent 10) — récence, mutations reçues, diversité,
-        plafond « même créateur ≤ 1 sur 10 ». `following` : chronologique inverse. `daily_drop` : descendants du Daily
-        Drop courant. Le curseur encode un instantané de classement (`feedRequestId`) : pas de doublon entre pages.
-        Recommandation client : charger `limit=8`, précharger la page suivante à 3 posts de la fin.
+        Les tenues visibles sont triées par date de publication décroissante. `following` regroupe
+        les abonnements acceptés et les tenues de l'appelant connecté. Sans session, le fil général
+        est renvoyé. `daily_drop` expose les participations visibles du Drop en cours.
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
-        - name: tab
+        - name: mode
           in: query
           schema: { type: string, enum: [for_you, following, daily_drop], default: for_you }
         - $ref: '#/components/parameters/Cursor'
-        - name: limit
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 20, default: 8 }
+        - $ref: '#/components/parameters/Limit'
       responses:
         '200':
           description: Page du fil.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/FeedPage' }
-        '410': { $ref: '#/components/responses/Gone' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
   /feed/impressions:
     post:
@@ -1362,14 +1542,17 @@ paths:
       tags: [daily-drop]
       operationId: getCurrentDailyDrop
       summary: Daily Drop en cours pour le marché de l'utilisateur
-      description: 'D-003 : tenue racine éditoriale dont la pièce imposée est la pièce à conserver ; participer = muter la racine.'
+      description: |
+        La fenêtre commence à 19 h Europe/Paris et se termine le lendemain à 19 h, borne exclue.
+        Pour participer, muter la racine ou un descendant avec la pièce imposée (D-015).
+        Le serveur renvoie `404 DAILY_DROP_NOT_FOUND` si aucun Drop actif n'est disponible.
       security:
         - bearerAuth: []
         - {}
       parameters:
         - name: market
           in: query
-          description: Marché (fuseau de référence). Déduit du compte si connecté.
+          description: Marché français uniquement.
           schema: { type: string, enum: [fr], default: fr }
       responses:
         '200':
@@ -1377,6 +1560,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DailyDrop' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
   /daily-drops:
@@ -1396,7 +1580,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DailyDropPage' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         default: { $ref: '#/components/responses/Default' }
   /daily-drops/{dailyDropId}:
     get:
@@ -1425,10 +1609,8 @@ paths:
     post:
       tags: [safety]
       operationId: createReport
-      summary: Signaler une tenue, un compte ou une pièce
-      description: Signalement en 2 taps (`reason` seul suffit). Un même signalant ne peut signaler la même cible qu'une fois par 24 h (réponse 202 idempotente).
-      parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+      summary: Signaler une tenue, un compte, une pièce ou une collection
+      description: Un seul signalement ouvert par personne et par cible. En cas de doublon, le serveur renvoie son identifiant et `duplicate` vaut vrai.
       requestBody:
         required: true
         content:
@@ -1441,10 +1623,12 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [reportId]
+                required: [reportId, duplicate]
                 properties:
+                  duplicate: { type: boolean }
                   reportId: { $ref: '#/components/schemas/Uuid' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
@@ -1454,15 +1638,8 @@ paths:
     post:
       tags: [uploads]
       operationId: createUpload
-      summary: Obtenir une URL présignée d'upload direct (PUT)
-      description: |
-        1. `POST /uploads` → URL présignée (validité 10 min, taille et type imposés par la signature).
-        2. Le client `PUT` le fichier directement sur le stockage objet avec les `headers` fournis.
-        3. `POST /uploads/{id}/complete` → le worker vérifie (magic bytes, dimensions, hash), génère les variantes
-           (WebP/AVIF), passe la modération automatique, puis `status = ready` ou `rejected`.
-        Formats : PNG/WebP (avec alpha) pour `garment_cutout` ; JPEG/WebP/PNG pour le reste. Taille max 8 Mo.
-      parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+      summary: Préparer un import privé de photo
+      description: Envoyer ensuite les octets à l’URL relative reçue avec les en-têtes indiqués et le jeton du propriétaire (D-034).
       requestBody:
         required: true
         content:
@@ -1470,44 +1647,75 @@ paths:
             schema: { $ref: '#/components/schemas/UploadCreate' }
       responses:
         '201':
-          description: Ticket d'upload.
+          description: Ticket d’import.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/UploadTicket' }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Default' }
+  /uploads/{uploadId}/content:
+    put:
+      tags: [uploads]
+      operationId: putUploadContent
+      summary: Envoyer une photo brute de 8 Mio maximum
+      description: Orientation EXIF appliquée, métadonnées supprimées, réduction à 1024 px au maximum et conversion en WebP sans détourage.
+      parameters:
+        - $ref: '#/components/parameters/UploadId'
+      requestBody:
+        required: true
+        content:
+          image/jpeg: {}
+          image/png: {}
+          image/webp: {}
+      responses:
+        '200':
+          description: Photo traitée.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Upload' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { description: Fichier trop volumineux. }
+        '415': { description: Format non pris en charge. }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         default: { $ref: '#/components/responses/Default' }
   /uploads/{uploadId}/complete:
     post:
       tags: [uploads]
       operationId: completeUpload
-      summary: Signaler la fin de l'upload et lancer le traitement
+      summary: Vérifier le résultat de l’import
+      description: Le traitement a lieu pendant le PUT. Cette opération lit le statut actuel.
       parameters:
         - $ref: '#/components/parameters/UploadId'
       responses:
-        '202':
-          description: Traitement lancé.
+        '201':
+          description: État de la photo.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Upload' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         default: { $ref: '#/components/responses/Default' }
-  /uploads/{uploadId}:
+  /media/{uploadId}:
     get:
       tags: [uploads]
-      operationId: getUpload
-      summary: État d'un upload (polling 1 s puis backoff, ≤ 30 s)
+      operationId: getUploadMedia
+      summary: Lire une photo du dressing au format WebP
+      description: Accès au propriétaire ou à tous si une tenue publique publiée utilise la pièce. Les autres accès renvoient 404.
+      security:
+        - bearerAuth: []
+        - {}
       parameters:
         - $ref: '#/components/parameters/UploadId'
       responses:
         '200':
-          description: Upload.
+          description: Image WebP.
           content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Upload' }
+            image/webp: {}
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
 
@@ -1604,8 +1812,8 @@ components:
     IdempotencyKey:
       name: Idempotency-Key
       in: header
-      required: true
-      description: UUID généré par le client, rejoué à l'identique en cas de nouvel essai réseau.
+      required: false
+      description: Réservé au rejeu des requêtes. Le serveur ignore cette valeur au sprint 3.
       schema: { type: string, format: uuid }
     IfMatch:
       name: If-Match
@@ -1613,6 +1821,11 @@ components:
       required: false
       description: ETag lu précédemment ; si différent → 412.
       schema: { type: string }
+    CollectionId:
+      name: collectionId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
     OutfitId:
       name: outfitId
       in: path
@@ -1641,7 +1854,7 @@ components:
 
   responses:
     BadRequest:
-      description: Requête mal formée ou paramètres invalides (`VALIDATION_FAILED`, détails dans `errors`).
+      description: Requête mal formée ou paramètres invalides (`CURSOR_INVALID` ou `VALIDATION_FAILED`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1652,13 +1865,11 @@ components:
                 title: Requête invalide
                 status: 400
                 code: VALIDATION_FAILED
-                detail: 2 champs invalides.
                 instance: /v1/outfits
                 traceId: 4bf92f3577b34da6a3ce929d0e0e4736
                 errors:
-                  - pointer: /items/0/transform/scale
-                    code: too_small
-                    message: Doit être ≥ 0.1
+                  - field: items[0].garmentId
+                    code: UUID
     Unauthorized:
       description: Jeton absent, expiré ou invalide (`AUTH_REQUIRED`, `TOKEN_EXPIRED`, `INVALID_CREDENTIALS`, `REFRESH_TOKEN_REUSED`).
       content:
@@ -1735,7 +1946,7 @@ components:
     Uuid:
       type: string
       format: uuid
-      description: UUIDv7.
+      description: UUID.
       examples: [01938f2a-7c1e-7d3a-9b1c-2f4e5a6b7c8d]
     Slug:
       type: string
@@ -1763,8 +1974,8 @@ components:
       enum: [black, white, grey, beige, brown, red, orange, yellow, green, khaki, blue, navy, purple, pink, silver, gold, multicolor]
     GarmentFamily:
       type: string
-      description: 'Familles D-002. `top`, `outer`, `bottom`, `shoes` = principales ; `accessory` = secondaire.'
-      enum: [top, outer, bottom, shoes, accessory]
+      description: 'Seule la famille ACCESSORY est secondaire (D-002).'
+      enum: [TOP, OUTERWEAR, BOTTOM, FOOTWEAR, ACCESSORY]
     PageInfo:
       type: object
       required: [hasMore]
@@ -1800,23 +2011,23 @@ components:
           description: Détail champ par champ (validation).
           items:
             type: object
-            required: [pointer, code]
+            required: [field, code]
             properties:
-              pointer:
+              field:
                 type: string
-                description: 'JSON Pointer (RFC 6901) dans le corps, ou `?param` pour la query.'
+                description: Chemin du champ invalide, par exemple `items[0].garmentId`.
               code: { type: string }
               message: { type: string }
         conflictingGarmentIds:
           type: array
-          description: Présent pour `MUTATION_TOO_MANY_INHERITED`.
+          description: Facultatif pour `MUTATION_TOO_MANY_INHERITED`.
           items: { $ref: '#/components/schemas/Uuid' }
       additionalProperties: true
 
     # ---------------------------------------------------------- media
     ImageAsset:
       type: object
-      description: Image servie par CDN. Variantes pré-générées par le worker ; le client choisit selon la densité d'écran.
+      description: Chemins à résoudre par rapport à l’origine de l’API.
       required: [id, width, height, variants]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
@@ -1827,21 +2038,18 @@ components:
         blurHash: { type: string, maxLength: 64 }
         variants:
           type: object
-          description: URLs immuables (nom de fichier versionné, cache 1 an).
+          description: Les variantes peuvent partager la même image.
           required: [thumb, medium]
           properties:
             thumb:
               type: string
-              format: uri
-              description: '256 px de large.'
+              format: uri-reference
             medium:
               type: string
-              format: uri
-              description: '720 px de large.'
+              format: uri-reference
             large:
               type: string
-              format: uri
-              description: '1080 px de large.'
+              format: uri-reference
 
     # ---------------------------------------------------------- auth
     RegisterRequest:
@@ -1948,23 +2156,40 @@ components:
       type: object
       minProperties: 1
       properties:
-        handle: { $ref: '#/components/schemas/Handle' }
-        displayName: { type: string, maxLength: 40 }
+        displayName: { type: string, minLength: 1, maxLength: 40 }
         bio: { type: string, maxLength: 160 }
-        avatarUploadId: { type: [string, 'null'], format: uuid }
-        bannerUploadId: { type: [string, 'null'], format: uuid }
-        city: { type: [string, 'null'], maxLength: 60 }
-        universes:
-          type: array
-          maxItems: 5
-          uniqueItems: true
-          items: { $ref: '#/components/schemas/Slug' }
+        isPrivate:
+          type: boolean
+          description: Le passage en public accepte les demandes en attente et rend les tenues publiées publiques.
     PublicProfile:
       type: object
-      required: [user, profile, stats]
+      required: [user, profile, stats, viewer, isPrivate]
       properties:
         user: { $ref: '#/components/schemas/UserSummary' }
-        profile: { $ref: '#/components/schemas/Profile' }
+        viewer:
+          type: object
+          required: [isSelf, follow, canSeeContent]
+          properties:
+            isSelf: { type: boolean }
+            follow: { type: string, enum: [none, pending, accepted] }
+            canSeeContent: { type: boolean }
+        profile:
+          type: object
+          required: [bio, pinnedTitle, styleDna]
+          properties:
+            bio: { type: [string, 'null'], maxLength: 160 }
+            pinnedTitle: { type: [string, 'null'] }
+            styleDna:
+              type: array
+              description: Les six univers les plus fréquents des pièces publiées, avec leurs parts arrondies. Liste vide si le profil est masqué.
+              maxItems: 6
+              items:
+                type: object
+                required: [universe, name, percent]
+                properties:
+                  universe: { $ref: '#/components/schemas/Slug' }
+                  name: { type: string }
+                  percent: { type: integer, minimum: 0, maximum: 100 }
         stats:
           type: object
           required: [followers, following, outfits, rootsStarted]
@@ -2019,10 +2244,17 @@ components:
             reduceMotion: { type: boolean }
     Me:
       type: object
-      required: [user, profile, settings, email, emailVerified, isMinor, createdAt]
+      required: [user, profile, stats, settings, email, emailVerified, isMinor, createdAt]
       properties:
         user: { $ref: '#/components/schemas/UserSummary' }
         profile: { $ref: '#/components/schemas/Profile' }
+        stats:
+          type: object
+          required: [outfits, mutations, xp]
+          properties:
+            outfits: { type: integer, minimum: 0 }
+            mutations: { type: integer, minimum: 0 }
+            xp: { type: integer, minimum: 0 }
         settings: { $ref: '#/components/schemas/Settings' }
         email: { type: string, format: email }
         emailVerified: { type: boolean }
@@ -2032,6 +2264,56 @@ components:
           items: { type: string, enum: [user, official, moderator, admin] }
         pendingDeletionAt: { type: [string, 'null'], format: date-time }
         createdAt: { type: string, format: date-time }
+    FollowRequestList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [user, createdAt]
+            properties:
+              user: { $ref: '#/components/schemas/UserSummary' }
+              createdAt: { type: string, format: date-time }
+    CollectionUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 60, pattern: '\S' }
+        description: { type: string, maxLength: 200 }
+        visibility: { type: string, enum: [private, public] }
+    CollectionCreate:
+      allOf:
+        - $ref: '#/components/schemas/CollectionUpdate'
+        - type: object
+          required: [title]
+          properties:
+            visibility: { type: string, default: private }
+    Collection:
+      type: object
+      required: [id, title, description, visibility, itemsCount, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        title: { type: string, minLength: 1, maxLength: 60 }
+        description: { type: [string, 'null'], maxLength: 200 }
+        visibility: { type: string, enum: [private, public] }
+        itemsCount: { type: integer, minimum: 0 }
+        updatedAt: { type: string, format: date-time }
+    CollectionList:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items: { $ref: '#/components/schemas/Collection' }
+    CollectionDetail:
+      type: object
+      required: [collection, outfits]
+      properties:
+        collection: { $ref: '#/components/schemas/Collection' }
+        outfits: { $ref: '#/components/schemas/OutfitPage' }
     UserSummaryPage:
       type: object
       required: [data, page]
@@ -2139,7 +2421,7 @@ components:
         createdAt: { type: string, format: date-time }
     GarmentSummary:
       type: object
-      required: [id, name, category, family, isPrincipal, image]
+      required: [id, name, category, family, isPrincipal, image, isPrivate]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         name: { type: string }
@@ -2149,6 +2431,9 @@ components:
         brandName: { type: [string, 'null'] }
         image: { $ref: '#/components/schemas/ImageAsset' }
         isWithdrawn: { type: boolean }
+        isPrivate:
+          type: boolean
+          description: Pièce importée depuis un dressing, réutilisable par un tiers uniquement par héritage.
     GarmentPage:
       type: object
       required: [data, page]
@@ -2157,49 +2442,54 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Garment' }
         page: { $ref: '#/components/schemas/PageInfo' }
-    WardrobeGarmentCreate:
+    Wardrobe:
       type: object
-      required: [uploadId, name, category, acceptedContentLicense]
+      required: [data]
       properties:
-        uploadId: { $ref: '#/components/schemas/Uuid' }
-        name: { type: string, minLength: 2, maxLength: 80 }
-        category: { $ref: '#/components/schemas/Slug' }
-        brandName: { type: string, maxLength: 60 }
-        modelName: { type: string, maxLength: 80 }
-        colors:
+        data:
           type: array
-          maxItems: 3
-          items: { $ref: '#/components/schemas/ColorName' }
-        universes:
-          type: array
-          maxItems: 3
-          items: { $ref: '#/components/schemas/Slug' }
-        acceptedContentLicense:
-          type: boolean
-          const: true
-          description: L'utilisateur certifie être l'auteur de la photo et accorde la licence d'usage dans les descendants.
+          maxItems: 300
+          items: { $ref: '#/components/schemas/WardrobeItem' }
+    WardrobeItem:
+      allOf:
+        - $ref: '#/components/schemas/GarmentSummary'
+        - type: object
+          required: [owned, addedAt]
+          properties:
+            owned: { type: boolean }
+            addedAt: { type: string, format: date-time }
+    WardrobeGarmentCreate:
+      oneOf:
+        - type: object
+          required: [garmentId]
+          properties:
+            garmentId: { $ref: '#/components/schemas/Uuid' }
+            owned: { type: boolean, default: false }
+        - type: object
+          required: [uploadId, name, category, acceptedContentLicense]
+          properties:
+            uploadId: { $ref: '#/components/schemas/Uuid' }
+            name: { type: string, minLength: 2, maxLength: 80 }
+            category: { $ref: '#/components/schemas/Slug' }
+            colors:
+              type: array
+              maxItems: 3
+              items: { type: string, pattern: '^[a-z-]{2,20}$' }
+            acceptedContentLicense:
+              type: boolean
+              const: true
+              description: L'utilisateur certifie être l'auteur de la photo et accorde la licence d'usage dans les descendants.
     WardrobeGarmentUpdate:
       type: object
-      minProperties: 1
+      required: [name]
       properties:
         name: { type: string, minLength: 2, maxLength: 80 }
-        category: { $ref: '#/components/schemas/Slug' }
-        brandName: { type: [string, 'null'], maxLength: 60 }
-        modelName: { type: [string, 'null'], maxLength: 80 }
-        colors:
-          type: array
-          maxItems: 3
-          items: { $ref: '#/components/schemas/ColorName' }
-        universes:
-          type: array
-          maxItems: 3
-          items: { $ref: '#/components/schemas/Slug' }
 
     # ---------------------------------------------------------- canvas & outfits
     Transform:
       type: object
       description: |
-        Transformation d'une pièce dans le repère logique du canvas (9:16, origine en haut à gauche).
+        Transformation d'une pièce dans le repère logique du canvas (origine en haut à gauche).
         `x`, `y` = centre de la pièce en fraction de la largeur/hauteur du canvas. `scale` relatif à la largeur
         native normalisée (1 = la pièce occupe 50 % de la largeur du canvas). `rotation` en degrés, sens horaire.
       required: [x, y, scale, rotation, z]
@@ -2211,7 +2501,7 @@ components:
         z:
           type: integer
           minimum: 0
-          maximum: 99
+          maximum: 100
           description: 'Ordre d''empilement, unique par tenue.'
         flipX: { type: boolean, default: false }
     Canvas:
@@ -2219,18 +2509,25 @@ components:
       required: [schemaVersion, aspectRatio, background]
       properties:
         schemaVersion: { type: integer, const: 1 }
-        aspectRatio: { type: string, const: '9:16' }
+        aspectRatio: { type: string, enum: ['9:16', '4:5', '1:1'], default: '9:16' }
         background:
           type: object
-          required: [kind]
+          required: [kind, color]
           properties:
-            kind: { type: string, enum: [solid, texture] }
-            color: { type: string, pattern: '^#[0-9A-F]{6}$' }
-            textureId: { $ref: '#/components/schemas/Slug' }
-        shadow: { type: boolean, default: true }
+            kind: { type: string, const: solid }
+            color: { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+        template: { type: string, pattern: '^[a-z0-9-]{1,30}$' }
+        crop:
+          type: object
+          description: Rectangle de recadrage en coordonnées normalisées.
+          properties:
+            x: { type: number, minimum: 0, maximum: 1, default: 0 }
+            y: { type: number, minimum: 0, maximum: 1, default: 0 }
+            w: { type: number, minimum: 0, maximum: 1, default: 1 }
+            h: { type: number, minimum: 0, maximum: 1, default: 1 }
     OutfitItemInput:
       type: object
-      required: [garmentId, transform]
+      required: [garmentId]
       properties:
         garmentId: { $ref: '#/components/schemas/Uuid' }
         transform: { $ref: '#/components/schemas/Transform' }
@@ -2260,10 +2557,8 @@ components:
       enum: [published, hidden, ghost]
     OutfitVisibility:
       type: string
-      description: |
-        `visible` = normal ; `ghost` = supprimée/modérée mais conservée pour la connexité de l'arbre ;
-        `locked` = compte privé non suivi (génération et pièce héritée seulement) ; `hidden` = masquée pour l'appelant (blocage).
-      enum: [visible, ghost, locked, hidden]
+      description: Audience de la tenue. L'état du nœud de lignée est porté par `status`.
+      enum: [public, followers]
     OutfitCounters:
       type: object
       required: [likes, saves, children, descendants]
@@ -2280,7 +2575,7 @@ components:
         descendants:
           type: integer
           minimum: 0
-          description: 'Tous niveaux, fantômes compris (asynchrone).'
+          description: 'Tous niveaux, fantômes compris.'
         maxDepthBelow: { type: integer, minimum: 0 }
     OutfitViewerState:
       type: object
@@ -2323,7 +2618,7 @@ components:
           maxItems: 3
           items: { $ref: '#/components/schemas/Slug' }
         cover:
-          description: Rendu 9:16 composé par le client à la publication. null pour un fantôme.
+          description: En l’absence de couverture, reconstituer la tenue à partir de `items` et `canvas`.
           oneOf:
             - $ref: '#/components/schemas/ImageAsset'
             - type: 'null'
@@ -2350,7 +2645,7 @@ components:
         publishedAt: { type: [string, 'null'], format: date-time }
     OutfitCreate:
       type: object
-      required: [items, canvas, coverUploadId]
+      required: [items]
       properties:
         items:
           type: array
@@ -2368,11 +2663,11 @@ components:
         coverUploadId:
           type: string
           format: uuid
-          description: Rendu 9:16 du canvas généré par le client (upload `outfit_render` à l'état `ready`).
+          description: Réservé au rendu de couverture. Facultatif au sprint 3 (D-032).
         clientDraftId:
           type: string
           format: uuid
-          description: Identifiant du brouillon (local et, s'il existe, serveur `/me/drafts`) à supprimer après publication.
+          description: Identifiant de corrélation réservé au brouillon client. Aucune suppression automatique au sprint 3.
     OutfitUpdate:
       type: object
       minProperties: 1
@@ -2392,6 +2687,9 @@ components:
           properties:
             inheritedGarmentId:
               description: '`Garment.id` de la pièce principale du parent conservée. Doit figurer dans `items`.'
+              $ref: '#/components/schemas/Uuid'
+            dailyDropId:
+              description: Si fourni, la mutation doit être inscrite au Daily Drop indiqué, sinon la publication est refusée.
               $ref: '#/components/schemas/Uuid'
     DraftUpsert:
       type: object
@@ -2467,12 +2765,24 @@ components:
     # ---------------------------------------------------------- lineage
     LineageNode:
       type: object
-      required: [id, generation, visibility, childrenCount, descendantsCount]
+      required: [id, generation, visibility, status, pieces, childrenCount, descendantsCount]
       properties:
+        freeLayout: { type: boolean, description: 'Utiliser les placements du studio dans un cadre 9:16.' }
         id: { $ref: '#/components/schemas/Uuid' }
         parentId: { type: [string, 'null'], format: uuid }
         generation: { type: integer, minimum: 0 }
         visibility: { $ref: '#/components/schemas/OutfitVisibility' }
+        status: { type: string, enum: [published, ghost, locked] }
+        pieces:
+          type: array
+          description: Pièces ordonnées par profondeur pour composer la vignette. Liste vide pour un nœud verrouillé.
+          items:
+            type: object
+            required: [garment, isInherited, transform]
+            properties:
+              garment: { $ref: '#/components/schemas/GarmentSummary' }
+              isInherited: { type: boolean }
+              transform: { $ref: '#/components/schemas/Transform' }
         author:
           oneOf:
             - $ref: '#/components/schemas/UserSummary'
@@ -2594,21 +2904,28 @@ components:
     # ---------------------------------------------------------- daily drop
     DailyDrop:
       type: object
-      required: [id, date, market, startsAt, endsAt, status, rootOutfit, imposedGarment, participantsCount]
+      required: [id, date, market, startsAt, endsAt, serverNow, status, rootOutfit, imposedGarment, participantsCount, myParticipationOutfitId]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         date: { type: string, format: date }
         market: { type: string, enum: [fr] }
         title: { type: string, maxLength: 80 }
+        serverNow:
+          type: string
+          format: date-time
+          description: Heure du serveur à la lecture. Calculer le temps restant avec `endsAt` et cette valeur.
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
-        status: { type: string, enum: [scheduled, live, closed] }
+        status: { type: string, enum: [live, closed] }
         rootOutfit: { $ref: '#/components/schemas/Outfit' }
         imposedGarment: { $ref: '#/components/schemas/GarmentSummary' }
-        participantsCount: { type: integer, minimum: 0 }
+        participantsCount:
+          type: integer
+          minimum: 0
+          description: Nombre de participations visibles par cet appelant.
         myParticipationOutfitId: { type: [string, 'null'], format: uuid }
         recap:
-          description: Disponible une fois `closed` (branche la plus longue, pièce survivante).
+          description: Récapitulatif réservé à une version ultérieure, nul au sprint 3.
           oneOf:
             - $ref: '#/components/schemas/LineageStats'
             - type: 'null'
@@ -2652,7 +2969,10 @@ components:
         xp: { type: integer, minimum: 0 }
         level: { type: integer, minimum: 1, maximum: 50 }
         rank: { $ref: '#/components/schemas/Rank' }
-        xpForNextLevel: { type: integer, minimum: 0 }
+        xpForNextLevel:
+          type: integer
+          minimum: 0
+          description: Seuil cumulé d’XP du niveau suivant. Vaut 0 au niveau 50.
         xpToday: { type: integer, minimum: 0 }
         xpDailyCap: { type: integer, const: 400 }
         returnBonusRemaining:
@@ -2699,54 +3019,42 @@ components:
       type: object
       required: [targetType, targetId, reason]
       properties:
-        targetType: { type: string, enum: [outfit, user, garment] }
+        targetType: { type: string, enum: [outfit, user, garment, collection] }
         targetId: { $ref: '#/components/schemas/Uuid' }
         reason:
           type: string
-          enum: [nudity, hate, harassment, violence, self_harm, minor_safety, spam, ip_infringement, impersonation, other]
+          enum: [nudity, hate, harassment, self_harm, self-harm, minor_safety, minor-safety, spam, ip_infringement, ip-infringement, impersonation, other]
         details: { type: string, maxLength: 500 }
 
     # ---------------------------------------------------------- uploads
-    UploadPurpose:
-      type: string
-      enum: [garment_cutout, outfit_render, avatar, banner, lineage_export]
     UploadCreate:
       type: object
-      required: [purpose, contentType, contentLength, sha256]
+      required: [kind, mimeType]
       properties:
-        purpose: { $ref: '#/components/schemas/UploadPurpose' }
-        contentType: { type: string, enum: [image/png, image/webp, image/jpeg] }
-        contentLength: { type: integer, minimum: 1, maximum: 8388608 }
-        sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
-        width: { type: integer, minimum: 1, maximum: 4096 }
-        height: { type: integer, minimum: 1, maximum: 4096 }
+        kind: { type: string, const: garment_cutout }
+        mimeType: { type: string, enum: [image/png, image/webp, image/jpeg] }
+        bytes: { type: integer, minimum: 1, maximum: 8388608 }
     UploadTicket:
       type: object
       required: [upload, method, url, headers, expiresAt]
       properties:
         upload: { $ref: '#/components/schemas/Upload' }
         method: { type: string, const: PUT }
-        url: { type: string, format: uri }
+        url: { type: string, format: uri-reference }
         headers:
           type: object
-          additionalProperties: { type: string }
-          description: En-têtes à renvoyer tels quels (Content-Type, Content-Length, x-amz-checksum-sha256…).
+          required: [content-type]
+          properties:
+            content-type: { type: string, enum: [image/png, image/webp, image/jpeg] }
         expiresAt: { type: string, format: date-time }
     Upload:
       type: object
-      required: [id, purpose, status, createdAt]
+      required: [id, status, width, height]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
-        purpose: { $ref: '#/components/schemas/UploadPurpose' }
-        status: { type: string, enum: [pending_upload, processing, ready, rejected, expired] }
-        rejectionCode:
-          type: [string, 'null']
-          enum: [UPLOAD_TOO_LARGE, UPLOAD_BAD_FORMAT, UPLOAD_CHECKSUM_MISMATCH, UPLOAD_NO_ALPHA, UPLOAD_MODERATION_REJECTED, null]
-        image:
-          oneOf:
-            - $ref: '#/components/schemas/ImageAsset'
-            - type: 'null'
-        createdAt: { type: string, format: date-time }
+        status: { type: string, enum: [pending, processing, ready, rejected] }
+        width: { type: [integer, 'null'], minimum: 1, maximum: 1024 }
+        height: { type: [integer, 'null'], minimum: 1, maximum: 1024 }
 
     # ---------------------------------------------------------- notifications
     NotificationType:
@@ -2776,6 +3084,10 @@ components:
         data:
           type: object
           description: 'Paramètres de rendu localisé côté client (ex. `{ "generation": 7, "garmentName": "Baggy noir" }`).'
+          properties:
+            lineageOutfitId:
+              description: Tenue à ouvrir dans la lignée ciblée par la notification.
+              $ref: '#/components/schemas/Uuid'
           additionalProperties: true
         deepLink: { type: string, examples: ['mutation://outfits/01938f2a-7c1e-7d3a-9b1c-2f4e5a6b7c8d/lineage'] }
     NotificationPage:

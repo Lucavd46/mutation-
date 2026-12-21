@@ -284,7 +284,7 @@ class OutfitGrid extends StatelessWidget {
                         child: Container(
                           decoration: BoxDecoration(border: Border.all(color: MuColors.line)),
                           child: Stack(children: [
-                            Positioned.fill(child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true)),
+                            Positioned.fill(top: 32, bottom: 30, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false)),
                             Positioned(left: 8, top: 6, child: Text(genLabel(o.generation), style: MuText.d3.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx))),
                             if (o.lineageCode != null) Positioned(left: 8, bottom: 6, child: MuTag(o.lineageCode!, color: MuColors.cobalt)),
                           ]),

@@ -57,6 +57,40 @@ beforeAll(async () => {
 });
 afterAll(async () => { await app?.close(); });
 
+it('Pour toi : priorise les abonnements et l’ADN réel sans déplacer la nouveauté ni changer les pages', async () => {
+  const viewer = await register('lecteur');
+  const followed = await register('suivi');
+  const other = await register('autre');
+  const y2k = ['Baby tee argenté', 'Jean taille basse délavé', 'Baskets plateformes blanches'];
+  const neutral = ['T-shirt heavyweight blanc', 'Jean baggy brut', 'Baskets basses blanches'];
+  const publish = async (token: string, names: string[]) => {
+    const r = await call('POST', '/outfits', { items: names.map((name, i) => at(pick(name), i)) }, token);
+    expect(r.status).toBe(201);
+    return r.body.id;
+  };
+  await publish(viewer.token, y2k);
+  await call('PUT', `/users/${followed.id}/follow`, undefined, viewer.token);
+  const sub = await publish(followed.token, neutral);
+  const match = await publish(other.token, y2k);
+  const older = await publish(other.token, neutral);
+  const newer = await publish(other.token, neutral);
+  const latest = await publish(other.token, neutral);
+  const feed = async (query: string, token?: string) => (await call('GET', '/feed?limit=5' + query, undefined, token)).body;
+  const ids = (page: any) => page.data.map((row: any) => row.outfit.id);
+  const anon = await feed('');
+  expect(ids(anon)).toEqual([latest, newer, older, match, sub]);
+  const page = await feed('&mode=for_you', viewer.token);
+  expect(ids(page)).toEqual([latest, sub, match, newer, older]);
+  expect(ids(await feed('', viewer.token))).toEqual(ids(page));
+  expect(page.data.map((row: any) => row.position)).toEqual([0, 1, 2, 3, 4]);
+  expect(page.data[1].reason).toBe('following');
+  expect(page.data[2].reason).toBe('universe_match');
+  expect(page.page).toEqual(anon.page);
+  const next = await feed('&cursor=' + page.page.nextCursor, viewer.token);
+  expect(ids(next).some((id: string) => ids(page).includes(id))).toBe(false);
+  expect(ids(await feed('&mode=following', viewer.token))[0]).toBe(sub);
+});
+
 describe('parcours Luca → Enzo → Yuki', () => {
   let luca: any, enzo: any, yuki: any, piece: any, secret: any, g0: any, g1: any, g2: any, coll: any;
   const PANTS = 'Cargo beige';

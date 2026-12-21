@@ -33,21 +33,30 @@ class FlatLay extends ConsumerWidget {
       final w = c.maxWidth, h = c.maxHeight;
       final pl = placements;
       if (pl != null && pl.isNotEmpty) {
+        // Même repère 9:16 que dans le studio, y compris dans une vignette carrée.
+        final bounds = Size(w, h);
+        final fitted = applyBoxFit(BoxFit.contain, const Size(9, 16), bounds);
+        final frame = Alignment.center.inscribe(fitted.destination, Offset.zero & bounds);
         final byId = {for (final p in pieces) p.garment.id: p};
         return Stack(clipBehavior: Clip.hardEdge, children: [
           const Positioned.fill(child: FlatLayBackground()),
           if (marks) const Positioned.fill(child: _Marks()),
-          for (final t in [...pl]..sort((a, b) => a.z.compareTo(b.z)))
-            Positioned.fromRect(
-              rect: rectFor(t, Size(w, h)),
-              child: Transform.rotate(
-                angle: t.rotation * 3.141592653589793 / 180,
-                child: Builder(builder: (_) {
-                  final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
-                  return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact);
-                }),
-              ),
-            ),
+          Positioned.fromRect(
+            rect: frame,
+            child: ClipRect(child: Stack(children: [
+              for (final t in [...pl]..sort((a, b) => a.z.compareTo(b.z)))
+                Positioned.fromRect(
+                  rect: rectFor(t, frame.size),
+                  child: Transform.rotate(
+                    angle: t.rotation * 3.141592653589793 / 180,
+                    child: Builder(builder: (_) {
+                      final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
+                      return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact);
+                    }),
+                  ),
+                ),
+            ])),
+          ),
         ]);
       }
       final tops = pieces.where((p) => p.garment.family == Family.top || p.garment.family == Family.outerwear).toList()

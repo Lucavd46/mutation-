@@ -1,4 +1,10 @@
-# PROGRESS — état réel au 18/12/2026
+# PROGRESS — 21/12/2026
+
+## Sprint 3 · lot 4
+
+La PR #4 complète la PR #3. Le fil, le studio ADN, le Daily Drop et la progression sont implémentés. Le catalogue contient 79 pièces sur les 200 visées. Voir `NEXT_SESSION.md` pour la vérification et les limites.
+
+## Historique du 18/12/2026
 
 Phase 1 (conception) : 10 livrables sur 10 terminés et relus par le CTO. Phases 2 à 6 : 0 %, volontairement (attente du choix de DA).
 

@@ -38,6 +38,7 @@ const MU_MAP: Record<string, [number, string, string]> = {
   MU024: [422, 'MUTATION_TOO_MANY_INHERITED', 'Une seule pièce principale du parent peut survivre'],
   MU030: [409, 'OUTFIT_IMMUTABLE', 'Une tenue publiée est immuable'],
   MU031: [409, 'OUTFIT_IMMUTABLE', 'Une tenue publiée est immuable'],
+  MU040: [409, 'DAILY_DROP_CLOSED', 'Cette participation n’est plus possible'],
   MU099: [500, 'INTERNAL_ERROR', 'Erreur interne'],
 };
 
@@ -66,6 +67,9 @@ export function fromDbError(err: unknown): Problem | null {
   // Inscriptions simultanées : la contrainte d'unicité tranche (P2002 / 23505).
   if (/users_email_key|\(`?email`?\)/.test(text) && /P2002|23505|Unique/i.test(text)) return new Problem(409, 'EMAIL_TAKEN', 'Cet e-mail est déjà utilisé');
   if (/profiles_handle_key|\(`?handle`?\)/.test(text) && /P2002|23505|Unique/i.test(text)) return new Problem(409, 'HANDLE_TAKEN', 'Ce pseudo est déjà pris');
+  if (text.includes('challenge_entries_pkey')) {
+    return new Problem(409, 'DAILY_DROP_ALREADY_ENTERED', 'Tu as déjà participé à ce Drop');
+  }
   if (text.includes('outfits_one_mutation_per_parent_uq')) {
     return new Problem(409, 'MUTATION_ALREADY_EXISTS', 'Tu as déjà muté cette tenue');
   }

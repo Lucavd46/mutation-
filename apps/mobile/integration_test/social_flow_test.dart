@@ -186,7 +186,11 @@ void main() {
     final tree = (await dio.get('/outfits/$g0/lineage')).data;
     expect([for (final n in tree['descendants']['nodes'] as List) [n['id'], n['parentId'], n['inheritedGarment']?['id']]], [[g1['id'], g0, pants], [g2, g1['id'], pants]]);
     await shot(t, '07-arbre-g0-g1-g2');
-    debugPrint('ÉTAPE 5 notifications + arbre OK');
+    await tapKey(t, 'dna.poster');
+    await pumpUntil(t, find.byKey(const Key('dna.save')));
+    await shot(t, '07b-poster');
+    await goBack(t);
+    debugPrint('ÉTAPE 5 notifications + arbre + poster OK');
     await goBack(t);
 
     // --- Relance de l'application : session, notifications lues et abonnés persistés
@@ -199,5 +203,17 @@ void main() {
     expect(find.text('@LUCA_$run'.toUpperCase()), findsOneWidget);
     await shot(t, '08-profil-apres-relance');
     debugPrint('ÉTAPE 6 persistance après relance OK');
+
+    await tapKey(t, 'profile.progress');
+    final progress = (await dio.get('/me/progress', options: as(lucaTok))).data;
+    expect(progress['xp'], greaterThan(0));
+    await pumpUntil(t, find.text("${progress['xp']} XP"));
+    await shot(t, '09-progression');
+    await goBack(t);
+    await tapKey(t, 'nav.0');
+    await tapKey(t, 'feed.drop');
+    await pumpUntil(t, find.byKey(const Key('drop.enter')));
+    await shot(t, '10-daily-drop');
+    debugPrint('ÉTAPE 7 progression et défi du jour OK');
   });
 }

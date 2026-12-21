@@ -8,6 +8,8 @@ import { authorInclude, garmentInclude, outfitInclude } from './includes';
 import { Access, notFoundOutfit } from '../social/access';
 import { NotificationsService } from '../social/notifications';
 import { Prisma } from '../generated/prisma/client';
+import { DailyDrops } from './daily-drops';
+import { Progress } from './progress';
 
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const RATIOS = ['9:16', '4:5', '1:1'];
@@ -29,7 +31,7 @@ export function parseCanvas(c: unknown, v: V) {
 }
 
 interface ItemIn { garmentId: string; x: number; y: number; scale: number; rotation: number; z: number }
-export interface OutfitIn { items: ItemIn[]; caption?: string; styleTags: string[]; mutationsEnabled: boolean; canvas?: unknown }
+export interface OutfitIn { items: ItemIn[]; caption?: string; styleTags: string[]; mutationsEnabled: boolean; canvas?: unknown; dailyDropId?: string }
 
 const num = (v: unknown, min: number, max: number, dflt: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : dflt;
@@ -46,7 +48,8 @@ function decodeCursor(c?: string): { at: Date; id: string } | null {
 
 @Injectable()
 export class OutfitsService {
-  constructor(private readonly db: PrismaService, private readonly present: Present, private readonly access: Access, private readonly notes: NotificationsService) {}
+  constructor(private readonly db: PrismaService, private readonly present: Present, private readonly access: Access,
+    private readonly notes: NotificationsService, private readonly drops: DailyDrops, private readonly progress: Progress) {}
 
   /** Lecture + validation de la forme (la règle D-002 est jugée par la base, MU0xx). */
   parse(body: any, needInherited: boolean): OutfitIn & { inheritedGarmentId?: string } {
@@ -68,8 +71,10 @@ export class OutfitsService {
       if (inheritedGarmentId && !items.some((i) => i.garmentId === inheritedGarmentId)) v.add('inheritedGarmentId', 'NOT_IN_ITEMS');
     }
     const canvas = parseCanvas(body?.canvas, v);
+    const dailyDropId = v.str('dailyDropId', { pattern: UUID_RE, optional: true })?.toLowerCase();
+    if (dailyDropId && !needInherited) v.add('dailyDropId', 'MUTATION_REQUIRED');
     v.done();
-    return { items, caption, styleTags, mutationsEnabled: body.mutationsEnabled !== false, canvas, inheritedGarmentId };
+    return { items, caption, styleTags, mutationsEnabled: body.mutationsEnabled !== false, canvas, inheritedGarmentId, dailyDropId };
   }
 
   async publish(authorId: string, input: OutfitIn & { inheritedGarmentId?: string }, parentId?: string) {
@@ -81,6 +86,7 @@ export class OutfitsService {
     if (missing.length) throw new Problem(422, 'GARMENT_NOT_FOUND', 'Pièce introuvable', undefined, missing.map((m) => ({ field: 'items', code: m.garmentId })));
 
     let inheritedFromItemId: string | undefined;
+    let parentRoot: string | undefined;
     if (parentId && !UUID_RE.test(parentId)) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
     if (parentId) {
       await this.access.visibleOutfit(parentId, authorId);
@@ -90,18 +96,24 @@ export class OutfitsService {
       if (!src) throw new Problem(422, 'MUTATION_INHERITED_NOT_IN_PARENT', 'La pièce gardée ne vient pas de la tenue d\'origine');
       if (!src.isMain) throw new Problem(422, 'MUTATION_INHERITED_NOT_PRINCIPAL', 'Seule une pièce principale peut être gardée');
       inheritedFromItemId = src.id;
+      parentRoot = parent.rootId;
     }
     const tags = (input.styleTags.length ? await this.db.styleTag.findMany({ where: { slug: { in: input.styleTags } } }) : [])
       .sort((a, b) => input.styleTags.indexOf(a.slug) - input.styleTags.indexOf(b.slug));
     const garmentSetHash = createHash('sha256').update([...input.items.map((i) => i.garmentId)].sort().join(',')).digest('hex');
 
-    const isPrivate = (await this.db.profile.findUnique({ where: { userId: authorId }, select: { isPrivate: true } }))?.isPrivate ?? false;
     let id: string | undefined;
     for (let attempt = 1; !id; attempt++) try {
       id = await this.db.$transaction(async (tx) => {
+        const { isPrivate } = await this.progress.lock(tx, authorId);
+        const challengeId = parentId && parentRoot
+          ? await this.drops.entry(tx, authorId, parentRoot, parentId.toLowerCase(), input.items.map(i => i.garmentId),
+            input.inheritedGarmentId, input.dailyDropId)
+          : undefined;
         const o = await tx.outfit.create({
           data: {
             authorId, parentId: parentId ?? null, caption: input.caption ?? null, garmentSetHash,
+            origin: challengeId ? 'DAILY_DROP' : 'ORGANIC',
             visibility: isPrivate ? 'FOLLOWERS' : 'PUBLIC',
             mutationPolicy: input.mutationsEnabled ? 'OPEN' : 'CLOSED',
             canvas: (input.canvas as object) ?? undefined,
@@ -131,6 +143,8 @@ export class OutfitsService {
               FROM outfits WHERE root_id = ${o.rootId}::uuid
             ) s WHERE l.root_outfit_id = ${o.rootId}::uuid`;
         }
+        if (challengeId) await tx.challengeEntry.create({ data: { challengeId, userId: authorId, outfitId: o.id } });
+        await this.progress.publish(tx, authorId, o.id, !!parentId, garmentSetHash, challengeId);
         return o.id;
       });
     } catch (e) {
@@ -194,14 +208,49 @@ export class OutfitsService {
     };
   }
 
-  /** Fil : `mode=following` = abonnements (+ mes tenues) ; défaut = tout, mes abonnements signalés. */
+  /** ADN de style calculé : répartition des univers des pièces publiées (sans stockage dénormalisé). */
+  async styleDna(userId: string) {
+    const rows = await this.db.$queryRaw<{ slug: string; name: string; n: number }[]>`
+      SELECT st.slug, st.name_fr AS name, count(*)::int n
+        FROM outfit_items i
+        JOIN outfits o ON o.id = i.outfit_id
+        JOIN garment_style_tags gst ON gst.garment_id = i.garment_id
+        JOIN style_tags st ON st.id = gst.style_tag_id
+       WHERE o.author_id = ${userId}::uuid AND o.status = 'PUBLISHED' AND o.deleted_at IS NULL
+       GROUP BY st.slug, st.name_fr ORDER BY n DESC, st.slug LIMIT 6`;
+    const total = rows.reduce((s, r) => s + r.n, 0) || 1;
+    return rows.map((r) => ({ universe: r.slug, name: r.name, percent: Math.round((r.n * 100) / total) }));
+  }
+
+  /** La pagination reste chronologique. Seul l'ordre interne des pages « Pour toi » varie. */
   async feed(cursor?: string, limit?: string, viewerId?: string, mode?: string) {
     const followees = await this.access.followeeIds(viewerId);
     const where: Prisma.OutfitWhereInput = mode === 'following' && viewerId ? { authorId: { in: [...followees, viewerId] } } : {};
-    const p = await this.pageOf(where, cursor, limit, viewerId);
+    if (mode === 'daily_drop') where.challengeEntry = { challengeId: (await this.drops.current(viewerId)).id };
+    const personalize = !!viewerId && (!mode || mode === 'for_you');
+    const [p, dna] = await Promise.all([
+      this.pageOf(where, cursor, limit, viewerId),
+      personalize ? this.styleDna(viewerId) : [],
+    ]);
     const fset = new Set(followees);
+    const weights = new Map(dna.map(d => [d.universe, d.percent]));
+    const ranked = p.data.map((outfit, index) => {
+      const following = !!outfit.author && fset.has(outfit.author.id);
+      // Même source que l'ADN du profil, sans se fier aux tags saisis par l'auteur.
+      // La moyenne évite de privilégier mécaniquement les looks à dix pièces.
+      let affinity = 0;
+      if (weights.size && outfit.author?.id !== viewerId) {
+        const tags: string[] = outfit.items.flatMap(i => i.garment.universes);
+        affinity = tags.reduce((sum, tag) => sum + (weights.get(tag) ?? 0), 0) / (tags.length || 1);
+      }
+      const reason = following ? 'following' : affinity ? 'universe_match' : outfit.isDemo ? 'discovery' : 'fresh';
+      const score = !cursor && index === 0 ? Infinity : (following ? 101 : 0) + affinity;
+      return { outfit, reason, score };
+    });
+    // Tri stable : à égalité, conserver l'ordre published_at puis id, sans toucher au curseur.
+    if (personalize) ranked.sort((a, b) => b.score - a.score);
     return {
-      data: p.data.map((outfit, i) => ({ outfit, reason: outfit.author && fset.has(outfit.author.id) ? 'following' : outfit.isDemo ? 'discovery' : 'fresh', position: i })),
+      data: ranked.map(({ outfit, reason }, position) => ({ outfit, reason, position })),
       page: p.page,
       feedRequestId: crypto.randomUUID(),
     };
@@ -229,6 +278,7 @@ export class OutfitsService {
       childrenCount: o.childrenCount, descendantsCount: o.descendantsCount,
       status: masked ? 'locked' : o.status.toLowerCase(), publishedAt: o.publishedAt.toISOString(),
       // Extension additive (pas de rendu de couverture au MVP) : pièces du nœud pour la vignette.
+      freeLayout: !masked && o.canvas?.template != null,
       pieces: masked ? [] : [...o.items].sort((a: any, b: any) => a.zIndex - b.zIndex).map((i: any) => ({
         garment: this.present.garment(i.garment), isInherited: !!i.inheritedFromItemId,
         transform: { x: i.posX, y: i.posY, scale: i.scale, rotation: i.rotationDeg, z: i.zIndex },

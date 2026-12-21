@@ -188,19 +188,7 @@ export class SocialService {
     };
   }
 
-  /** ADN de style calculé : répartition des univers des pièces publiées (sans stockage dénormalisé). */
-  async styleDna(userId: string) {
-    const rows = await this.db.$queryRaw<{ slug: string; name: string; n: number }[]>`
-      SELECT st.slug, st.name_fr AS name, count(*)::int n
-        FROM outfit_items i
-        JOIN outfits o ON o.id = i.outfit_id
-        JOIN garment_style_tags gst ON gst.garment_id = i.garment_id
-        JOIN style_tags st ON st.id = gst.style_tag_id
-       WHERE o.author_id = ${userId}::uuid AND o.status = 'PUBLISHED' AND o.deleted_at IS NULL
-       GROUP BY st.slug, st.name_fr ORDER BY n DESC, st.slug LIMIT 6`;
-    const total = rows.reduce((s, r) => s + r.n, 0) || 1;
-    return rows.map((r) => ({ universe: r.slug, name: r.name, percent: Math.round((r.n * 100) / total) }));
-  }
+  styleDna(userId: string) { return this.outfits.styleDna(userId); }
 
   byId(viewerId: string | undefined, id: string) { return this.publicProfile(viewerId, id); }
 

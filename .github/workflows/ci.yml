@@ -73,6 +73,19 @@ jobs:
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
 
+      - name: APK de test Wi-Fi privé (Android ARM64 uniquement)
+        env:
+          ORG_GRADLE_PROJECT_allowCleartext: 'true'
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk mutation-test-lan-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation-lan-arm64-${{ github.sha }}
+          path: apps/mobile/mutation-test-lan-arm64.apk
+          if-no-files-found: error
+          retention-days: 14
+
   docker:
     name: Image Docker de l'API (test local)
     runs-on: ubuntu-latest
@@ -148,6 +161,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Instantané de l'AVD créé."
+      - name: Recevoir les captures sur la boucle locale du runner
+        run: nohup python3 scripts/collect_shots.py > /tmp/mutation-shots.log 2>&1 &
       - name: Parcours de bout en bout sur émulateur (alpha + social Luca → Enzo → Yuki)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -161,7 +176,17 @@ jobs:
           working-directory: apps/mobile
           script: |
             flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
-            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
+            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --dart-define=SHOTS_ON_RUNNER=true --reporter expanded
+      - name: Vérifier les onze PNG du parcours
+        run: |
+          test "$(find apps/mobile/shots -name '*.png' -type f | wc -l)" -eq 11
+          file apps/mobile/shots/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation-captures-${{ github.sha }}
+          path: apps/mobile/shots/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Journal de l'API
         if: always()
         run: tail -n 200 apps/api/api.log || true

@@ -7,9 +7,11 @@ import 'core/theme.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/welcome_screen.dart';
 import 'features/builder/builder_screen.dart';
+import 'features/drop/drop_screen.dart';
 import 'features/feed/feed_screen.dart';
 import 'features/lineage/lineage_screen.dart';
 import 'features/profile/profile_screen.dart';
+import 'features/progression/progress_screen.dart';
 import 'features/social/social_screens.dart';
 import 'features/wardrobe/wardrobe_screen.dart';
 
@@ -41,7 +43,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       const authPages = {'/welcome', '/login', '/register'};
       // D-022 : le fil et l'arbre sont ouverts aux invités ; le compte n'est demandé qu'au moment de créer ou muter.
       if (loc == '/splash') return loggedIn ? '/' : '/welcome';
-      if (!loggedIn && (loc.startsWith('/mutate/') || loc == '/saves' || loc == '/wardrobe')) return '/register';
+      if (!loggedIn && (loc.startsWith('/mutate/') || loc == '/saves' || loc == '/wardrobe' || loc == '/progress')) return '/register';
       if (loggedIn && authPages.contains(loc)) return '/';
       return null;
     },
@@ -51,7 +53,17 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(path: '/', builder: (_, _) => const HomeShell()),
-      GoRoute(path: '/mutate/:id', builder: (_, s) => BuilderScreen(parentId: s.pathParameters['id'])),
+      GoRoute(path: '/drop', builder: (_, _) => const DropScreen()),
+      GoRoute(path: '/drop/entries', builder: (_, _) => Scaffold(
+        appBar: AppBar(title: const Text('PARTICIPATIONS', style: MuText.mono)),
+        body: const SafeArea(child: FeedScreen(dailyDrop: true)),
+      )),
+      GoRoute(path: '/progress', builder: (_, _) => const ProgressScreen()),
+      GoRoute(path: '/mutate/:id', builder: (_, s) => BuilderScreen(
+        parentId: s.pathParameters['id'],
+        dailyDropId: s.uri.queryParameters['dailyDropId'],
+        imposedId: s.uri.queryParameters['imposedId'],
+      )),
       GoRoute(path: '/lineage/:id', builder: (_, s) => LineageScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/user/:id', builder: (_, s) => UserProfileScreen(userId: s.pathParameters['id']!)),
       GoRoute(path: '/saves', builder: (_, _) => const SavesScreen()),

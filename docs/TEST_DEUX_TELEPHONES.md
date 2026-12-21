@@ -29,7 +29,9 @@ Autoriser le port 3000 dans le pare-feu du PC (réseau privé uniquement). Depui
 
 ## 3. Installer l'APK de test
 
-L'APK de test réseau local autorise le HTTP en clair (B-019 : l'APK normal le refuse). Il est construit avec :
+Dans la PR #4, ouvrir **Checks → CI → Summary** et télécharger l’artefact privé `mutation-lan-arm64-…`. Extraire `mutation-test-lan-arm64.apk` et installer la même version sur les deux appareils Android ARM64. Utiliser uniquement des comptes fictifs sur un réseau de confiance. La version `mutation-apk-…` exige HTTPS.
+
+Pour une compilation locale, l'APK de test réseau local autorise le HTTP en clair (B-019 : l'APK normal le refuse). Il est construit avec :
 
 ```bash
 cd apps/mobile
@@ -45,7 +47,7 @@ Copier `build/app/outputs/flutter-apk/app-release.apk` sur les deux téléphones
 ## 5. Scénario conseillé (celui du test automatique `integration_test/social_flow_test.dart`)
 
 1. Téléphone 1 : créer le compte de Luca, importer une pièce (Profil → DRESSING → IMPORTER UNE PIÈCE), publier une tenue G0 avec cette pièce et un pantalon.
-2. Téléphone 2 : créer le compte d'Enzo, toucher le pseudo de Luca → SUIVRE, puis J'AIME, GARDER, PLUS → collection, puis MUTATE en gardant uniquement le pantalon → G1.
+2. Téléphone 2 : créer le compte d'Enzo, toucher le pseudo de Luca → SUIVRE, puis J'AIME, GARDER, PLUS → collection, puis MUTER en gardant uniquement le pantalon → G1.
 3. Téléphone 1 : onglet ALERTES (badge de non-lus) → toucher « a muté ta tenue » → l'arbre s'ouvre sur G1.
 4. Vérifier que le dressing de Luca n'apparaît pas chez Enzo et que la veste importée non publiée reste invisible.
 5. Fermer et rouvrir l'app : la session, les tenues, les abonnés et les notifications lues sont conservés.
@@ -55,3 +57,11 @@ Copier `build/app/outputs/flutter-apk/app-release.apk` sur les deux téléphones
 - Pas de notifications push : le badge se met à jour toutes les 45 s et au retour dans l'app.
 - Le détourage automatique n'est pas disponible : la photo est recadrée sur le téléphone.
 - Les photos importées sont stockées sur le PC (volume `uploads`), pas sur un service externe.
+
+
+## 6. Vérifier le lot 4
+
+1. Sur le premier téléphone, ouvrir l’ADN de G1. Comparer les générations et vérifier que le pantalon est le même dans le passeport et le replay. Exporter le poster du look dans Téléchargements et contrôler le PNG vertical.
+2. Sur le second, ouvrir le Daily Drop dans le fil. Publier une mutation avec la pièce imposée, puis revenir au défi. Le bouton doit ouvrir la participation existante.
+3. Sur le premier, consulter les participations visibles du jour. Sur le second, ouvrir **Profil → Progression** deux fois et vérifier que les XP et les badges ne sont pas crédités une seconde fois.
+4. Le défi change à 19 h en heure de Paris. Après la clôture, la tenue est accessible par les archives. Une tentative de validation depuis un ancien écran doit indiquer que le défi est terminé.

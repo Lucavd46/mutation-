@@ -274,7 +274,7 @@ class Api {
 
   Future<Lineage> lineage(String outfitId, {String? cursor}) => _wrap(() async {
         final r = await _dio.get('/outfits/$outfitId/lineage', queryParameters: {
-          'depth': 12, 'limit': 30, if (cursor != null) 'cursor': cursor,
+          'depth': 12, 'limit': 30, 'cursor': ?cursor,
         });
         return Lineage.fromJson(r.data as Map<String, dynamic>);
       });

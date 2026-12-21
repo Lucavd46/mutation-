@@ -373,6 +373,7 @@ class _NodeCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: FlatLay(
+                  placements: node.placements,
                   pieces: node.pieces,
                   compact: true,
                   marks: false,
@@ -466,7 +467,7 @@ Future<void> _openNode(
                   style: MuText.mono.copyWith(color: MuColors.acc),
                 ),
               const SizedBox(height: 10),
-              SizedBox(height: 260, child: FlatLay(pieces: o.pieces)),
+              SizedBox(height: 260, child: FlatLay(placements: o.placements, pieces: o.pieces)),
               if ((o.caption ?? '').isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

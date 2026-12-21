@@ -8,8 +8,9 @@ import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 import '../social/outfit_actions.dart';
 
-/// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTATE.
-/// Deux modes : POUR TOI (tout) et ABONNEMENTS. Rechargé après chaque publication (B-022).
+/// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTER.
+/// Modes POUR TOI, ABONNEMENTS et participations du Daily Drop.
+/// Rechargé après chaque publication (B-022).
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key, this.dailyDrop = false});
   final bool dailyDrop;
@@ -77,10 +78,13 @@ class _FeedState extends ConsumerState<FeedScreen> {
                   ),
                 ),
               ),
-            TextButton(
-              key: const Key('feed.drop'),
-              onPressed: () => context.push('/drop'),
-              child: Text('DAILY DROP', style: MuText.mono.copyWith(color: MuColors.acc)),
+            Expanded(
+              child: TextButton(
+                key: const Key('feed.drop'),
+                onPressed: () => context.push('/drop'),
+                child: FittedBox(fit: BoxFit.scaleDown,
+                  child: Text('DAILY DROP', style: MuText.mono.copyWith(color: MuColors.acc))),
+              ),
             ),
           ]),
         ),
@@ -153,21 +157,21 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: bounds.maxHeight * 0.42),
                   child: SingleChildScrollView(child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                  InkWell(
-                    key: Key('feed.author.${o.id}'),
-                    onTap: o.author == null ? null : () => context.push('/user/${o.author!.id}'),
-                    child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2, maxLines: 1, overflow: TextOverflow.ellipsis))),
-                  ),
-                  if (o.inheritedFrom != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text('mute @${o.inheritedFrom!.handle} · garde ${o.inherited?.garment.name.toLowerCase() ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.mono.copyWith(color: MuColors.acc)),
-                    ),
-                  if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                  const SizedBox(height: 6),
-                  Text('${o.children} MUTATION${o.children > 1 ? 'S' : ''} · ${o.descendants} DESCENDANT${o.descendants > 1 ? 'S' : ''}', style: MuText.monoSm),
-                ]),
+                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      InkWell(
+                        key: Key('feed.author.${o.id}'),
+                        onTap: o.author == null ? null : () => context.push('/user/${o.author!.id}'),
+                        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2, maxLines: 1, overflow: TextOverflow.ellipsis))),
+                      ),
+                      if (o.inheritedFrom != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text('mute @${o.inheritedFrom!.handle} · garde ${o.inherited?.garment.name.toLowerCase() ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.mono.copyWith(color: MuColors.acc)),
+                        ),
+                      if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                      const SizedBox(height: 6),
+                      Text('${o.children} MUTATION${o.children > 1 ? 'S' : ''} · ${o.descendants} DESCENDANT${o.descendants > 1 ? 'S' : ''}', style: MuText.monoSm),
+                    ]),
                   ),
                 ),
               ]);

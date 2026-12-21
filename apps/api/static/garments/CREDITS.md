@@ -1,11 +1,11 @@
 # Crédits photo — pièces détourées
 
-Toutes les photos de pièces de ce dossier viennent du **Clothing dataset** (Alexey Grigorev et contributeurs), publié sous licence **CC0 1.0 Universal** (domaine public : usage commercial et modification autorisés, attribution non obligatoire mais faite ici).
+Sauf les trois photos de Wikimedia Commons identifiées dans le tableau, les photos viennent du **Clothing dataset** (Alexey Grigorev et contributeurs), publié sous licence **CC0 1.0 Universal** (domaine public : usage commercial et modification autorisés, attribution non obligatoire mais faite ici).
 
 - Source : https://github.com/alexeygrigorev/clothing-dataset (fichier `images/<uuid>.jpg`, classes dans `images.csv`)
 - Licence : https://creativecommons.org/publicdomain/zero/1.0/
-- Modifications pour MUTATION : détourage automatique (rembg, modèles `birefnet-general-lite` ou `isnet-general-use`, licences MIT/Apache ; **pas** BRIA RMBG), recadrage carré 800×800 pièce centrée ~86 %, nettoyage des bords, WebP qualité 82 ; retouches manuelles listées ci-dessous.
-- Règle D-005 : chaque photo a été inspectée ; aucune marque, logo ni texte de marque visible. Les étiquettes et logos présents sur l'original ont été effacés.
+- Modifications pour MUTATION : détourage automatique (rembg ou exécution ONNX directe, modèles `birefnet-general-lite` ou `isnet-general-use`, licences MIT/Apache ; **pas** BRIA RMBG), recadrage carré 800×800 pièce centrée ~86 %, nettoyage des bords, WebP qualité 82 ; retouches manuelles listées ci-dessous.
+- Règle D-005 : chaque photo a été inspectée ; aucune marque, logo ni texte de marque visible. Les éventuelles retouches sont détaillées dans le tableau.
 - Données de démonstration : ces pièces sont génériques et fictives (is_demo).
 
 | id de pièce | fichier | fichier source (dataset) | classe source | auteur | licence | retouches |
@@ -56,6 +56,34 @@ Toutes les photos de pièces de ce dossier viennent du **Clothing dataset** (Ale
 | `trail_khaki` | `trail_khaki.webp` | `images/6911b9c4-e3f6-4ff0-9451-610dce3c6ebf.jpg` | Shoes | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | logos de languette effacés ; recoloré : mesh gris → kaki, empiècements orange → noir (cage et col), texture conservée |
 | `glasses_oval_tint` | `glasses_oval_tint.webp` | [File:Sunglasses with dark blue lenses, England, 1860-1900 Wellcome L0059062.jpg](https://commons.wikimedia.org/wiki/File:Sunglasses_with_dark_blue_lenses,_England,_1860-1900_Wellcome_L0059062.jpg) (Wikimedia Commons) | Commons | Science Museum, London (Wellcome Collection) | CC BY 4.0 | numéro d’inventaire écrit sur le verre effacé ; verres bleus recolorés rose fumé (dégradé et reflets conservés), verres rendus légèrement translucides |
 | `backpack_black` | `backpack_black.webp` | [File:3100122-7000-Ascender_13_black-D-00.tif](https://commons.wikimedia.org/wiki/File:3100122-7000-Ascender_13_black-D-00.tif) (Wikimedia Commons) | Commons | Jassebosse | CC BY-SA 4.0 (version modifiée partagée sous la même licence) | logo et nom de marque effacés (remplissage par diffusion), recoloré noir mat (texture ripstop conservée) ; pièce proche : sac à dos technique (pas de rabat roll-top) |
+| `hoodie_white_fleece` | `hoodie_white_fleece.webp` | `images/3975a9b1-ef23-4688-95f8-3500c1850c1b.jpg` | Hoodie | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `hoodie_mint` | `hoodie_mint.webp` | `images/f9870e0c-7906-4c63-87fe-fc12b8cd8d38.jpg` | Hoodie | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `hoodie_pastel` | `hoodie_pastel.webp` | `images/93b4efc3-7c1b-4b4d-898f-a10106e39a67.jpg` | Hoodie | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `hoodie_plum` | `hoodie_plum.webp` | `images/4f92ab1e-87fb-4d81-b3fe-469d1630f3df.jpg` | Hoodie | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `hoodie_blue_marl` | `hoodie_blue_marl.webp` | `images/d5964c78-8b77-4622-80f3-66e0c6c5e90e.jpg` | Hoodie | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `puffer_blue_light` | `puffer_blue_light.webp` | `images/2057e208-3431-4fc7-91e6-b1b5dee502fb.jpg` | Outwear | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_stars` | `short_stars.webp` | `images/6a8c7882-05af-49d4-9db7-cc50782b77f7.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_track_pink` | `short_track_pink.webp` | `images/268d1b4b-4700-4468-aa52-eacf32a3e2bd.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_denim_ice` | `short_denim_ice.webp` | `images/bf67fd60-a8ce-431e-949a-0d841957de4f.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_cuffed_indigo` | `short_cuffed_indigo.webp` | `images/be4e12cd-1a81-4ddb-93f3-5f29a24b7eb6.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_plaid_navy` | `short_plaid_navy.webp` | `images/d619091d-fc8d-4730-9f3c-2a042e876272.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_belt_sage` | `short_belt_sage.webp` | `images/09918182-4fc3-4b92-9221-f895fba13e83.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_denim_stone` | `short_denim_stone.webp` | `images/f996759a-f3ae-4faa-9829-48b21c4914fe.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_chino_blue` | `short_chino_blue.webp` | `images/6a43a320-606e-40d4-ad6c-1f93ad0bbca7.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `jacket_ivory_trim` | `jacket_ivory_trim.webp` | `images/f90b7ea7-3288-410c-b577-4c21f01f31d3.jpg` | Outwear | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `parka_black_hood` | `parka_black_hood.webp` | `images/2bf88e34-cc8b-48fd-85d5-9632f21e79f0.jpg` | Outwear | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `vest_quilted_navy` | `vest_quilted_navy.webp` | `images/01e42413-5514-46d0-8e44-8060d5410dee.jpg` | Outwear | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_denim_frayed` | `short_denim_frayed.webp` | `images/777c856d-c9ca-4ffb-b4e9-8dbee17ceba7.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_palm` | `short_palm.webp` | `images/3e203f7a-5b90-4b27-9303-a5634a80f015.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_black_frayed` | `short_black_frayed.webp` | `images/6075b4a5-5b1a-4ce0-aea0-9dbfbca7c35c.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_check_blue` | `short_check_blue.webp` | `images/6eb9a1b8-8dca-495c-b05c-271e1b4a395c.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_oxblood` | `short_oxblood.webp` | `images/eacba3b9-6dd3-43bf-8596-4ae5991db26e.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `short_ecru_high` | `short_ecru_high.webp` | `images/028223d5-e408-4b02-b1a1-2cc641fb9500.jpg` | Shorts | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `knit_sand_roll` | `knit_sand_roll.webp` | `images/9e19f45b-b7d4-4988-948b-0bcda7d83df7.jpg` | Longsleeve | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `knit_navy_textured` | `knit_navy_textured.webp` | `images/2153199f-0a48-4334-bb12-51e07486b5c0.jpg` | Longsleeve | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `knit_v_blue` | `knit_v_blue.webp` | `images/82fb6d56-3878-40db-a274-2b4ed916a115.jpg` | Longsleeve | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `knit_pink_stripe` | `knit_pink_stripe.webp` | `images/19c31480-4d55-472e-ae52-a2df4e33c7ea.jpg` | Longsleeve | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
+| `knit_cocoa_stripe` | `knit_cocoa_stripe.webp` | `images/ea1a27dd-f340-4f24-ba49-4ec1ef5d20ee.jpg` | Longsleeve | Clothing dataset (A. Grigorev et contributeurs) | CC0 1.0 | IS-Net |
 
 ## Pièces restées en illustration (SVG, `assets/garments/`)
 

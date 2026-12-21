@@ -208,15 +208,49 @@ export class OutfitsService {
     };
   }
 
-  /** Fil : `mode=following` = abonnements (+ mes tenues) ; défaut = tout, mes abonnements signalés. */
+  /** ADN de style calculé : répartition des univers des pièces publiées (sans stockage dénormalisé). */
+  async styleDna(userId: string) {
+    const rows = await this.db.$queryRaw<{ slug: string; name: string; n: number }[]>`
+      SELECT st.slug, st.name_fr AS name, count(*)::int n
+        FROM outfit_items i
+        JOIN outfits o ON o.id = i.outfit_id
+        JOIN garment_style_tags gst ON gst.garment_id = i.garment_id
+        JOIN style_tags st ON st.id = gst.style_tag_id
+       WHERE o.author_id = ${userId}::uuid AND o.status = 'PUBLISHED' AND o.deleted_at IS NULL
+       GROUP BY st.slug, st.name_fr ORDER BY n DESC, st.slug LIMIT 6`;
+    const total = rows.reduce((s, r) => s + r.n, 0) || 1;
+    return rows.map((r) => ({ universe: r.slug, name: r.name, percent: Math.round((r.n * 100) / total) }));
+  }
+
+  /** La pagination reste chronologique. Seul l'ordre interne des pages « Pour toi » varie. */
   async feed(cursor?: string, limit?: string, viewerId?: string, mode?: string) {
     const followees = await this.access.followeeIds(viewerId);
     const where: Prisma.OutfitWhereInput = mode === 'following' && viewerId ? { authorId: { in: [...followees, viewerId] } } : {};
     if (mode === 'daily_drop') where.challengeEntry = { challengeId: (await this.drops.current(viewerId)).id };
-    const p = await this.pageOf(where, cursor, limit, viewerId);
+    const personalize = !!viewerId && (!mode || mode === 'for_you');
+    const [p, dna] = await Promise.all([
+      this.pageOf(where, cursor, limit, viewerId),
+      personalize ? this.styleDna(viewerId) : [],
+    ]);
     const fset = new Set(followees);
+    const weights = new Map(dna.map(d => [d.universe, d.percent]));
+    const ranked = p.data.map((outfit, index) => {
+      const following = !!outfit.author && fset.has(outfit.author.id);
+      // Même source que l'ADN du profil, sans se fier aux tags saisis par l'auteur.
+      // La moyenne évite de privilégier mécaniquement les looks à dix pièces.
+      let affinity = 0;
+      if (weights.size && outfit.author?.id !== viewerId) {
+        const tags: string[] = outfit.items.flatMap(i => i.garment.universes);
+        affinity = tags.reduce((sum, tag) => sum + (weights.get(tag) ?? 0), 0) / (tags.length || 1);
+      }
+      const reason = following ? 'following' : affinity ? 'universe_match' : outfit.isDemo ? 'discovery' : 'fresh';
+      const score = !cursor && index === 0 ? Infinity : (following ? 101 : 0) + affinity;
+      return { outfit, reason, score };
+    });
+    // Tri stable : à égalité, conserver l'ordre published_at puis id, sans toucher au curseur.
+    if (personalize) ranked.sort((a, b) => b.score - a.score);
     return {
-      data: p.data.map((outfit, i) => ({ outfit, reason: outfit.author && fset.has(outfit.author.id) ? 'following' : outfit.isDemo ? 'discovery' : 'fresh', position: i })),
+      data: ranked.map(({ outfit, reason }, position) => ({ outfit, reason, position })),
       page: p.page,
       feedRequestId: crypto.randomUUID(),
     };
@@ -244,6 +278,7 @@ export class OutfitsService {
       childrenCount: o.childrenCount, descendantsCount: o.descendantsCount,
       status: masked ? 'locked' : o.status.toLowerCase(), publishedAt: o.publishedAt.toISOString(),
       // Extension additive (pas de rendu de couverture au MVP) : pièces du nœud pour la vignette.
+      freeLayout: !masked && o.canvas?.template != null,
       pieces: masked ? [] : [...o.items].sort((a: any, b: any) => a.zIndex - b.zIndex).map((i: any) => ({
         garment: this.present.garment(i.garment), isInherited: !!i.inheritedFromItemId,
         transform: { x: i.posX, y: i.posY, scale: i.scale, rotation: i.rotationDeg, z: i.zIndex },

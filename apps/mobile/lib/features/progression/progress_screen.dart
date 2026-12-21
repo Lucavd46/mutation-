@@ -203,8 +203,7 @@ class _Meter extends StatelessWidget {
       minHeight: 6,
       backgroundColor: MuColors.s3,
       color: MuColors.acc,
-      semanticsLabel: label,
-      semanticsValue: '$value sur $target',
+      semanticsLabel: '$label, $value sur $target',
     ),
   );
 }

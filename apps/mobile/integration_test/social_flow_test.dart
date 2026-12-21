@@ -186,7 +186,11 @@ void main() {
     final tree = (await dio.get('/outfits/$g0/lineage')).data;
     expect([for (final n in tree['descendants']['nodes'] as List) [n['id'], n['parentId'], n['inheritedGarment']?['id']]], [[g1['id'], g0, pants], [g2, g1['id'], pants]]);
     await shot(t, '07-arbre-g0-g1-g2');
-    debugPrint('ÉTAPE 5 notifications + arbre OK');
+    await tapKey(t, 'dna.poster');
+    await pumpUntil(t, find.byKey(const Key('dna.save')));
+    await shot(t, '07b-poster');
+    await goBack(t);
+    debugPrint('ÉTAPE 5 notifications + arbre + poster OK');
     await goBack(t);
 
     // --- Relance de l'application : session, notifications lues et abonnés persistés

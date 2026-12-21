@@ -1,5 +1,5 @@
 /**
- * Seed MVP : catalogue maison (51 pièces, photos CC0 détourées ou illustrations maison) +
+ * Seed MVP : catalogue maison (photos CC0 et Commons, illustrations maison) +
  * DONNÉES DE DÉMONSTRATION marquées is_demo (utilisateurs fictifs, lignées du prototype E).
  * Idempotent : ne recrée rien de ce qui existe déjà.
  */
@@ -8,6 +8,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../prisma.service';
+
+const commons = {
+  'glasses_shield.webp': ['PUBLIC_DOMAIN', 'Irisfz, Wikimedia Commons, domaine public'],
+  'glasses_oval_tint.webp': ['CC_BY_4_0', 'Science Museum, London (Wellcome Collection), CC BY 4.0'],
+  'backpack_black.webp': ['CC_BY_SA_4_0', 'Jassebosse, CC BY-SA 4.0 (modification sous la même licence)'],
+} as const;
 
 const FAMILY: Record<string, 'TOP' | 'OUTERWEAR' | 'BOTTOM' | 'FOOTWEAR' | 'ACCESSORY'> = {
   haut: 'TOP', couche: 'OUTERWEAR', bas: 'BOTTOM', chaussures: 'FOOTWEAR', secondaire: 'ACCESSORY',
@@ -34,16 +40,22 @@ export async function seed(db: PrismaService, opts: { demo: boolean } = { demo: 
       where: { storageKey: key }, update: {},
       create: { kind: 'GARMENT_CUTOUT', status: 'READY', storageKey: key, mimeType: p.file.endsWith('.png') ? 'image/png' : 'image/webp', width: p.file.endsWith('.png') ? 600 : 800, height: p.file.endsWith('.png') ? 600 : 800, readyAt: new Date() },
     });
+    const attribution = commons[p.file as keyof typeof commons];
+    const licenseSource = attribution?.[0] ?? (p.file.endsWith('.png') ? 'IN_HOUSE' : 'PUBLIC_DOMAIN');
+    const licenseRef = p.file.endsWith('.png') ? 'Illustration maison MUTATION'
+      : (attribution?.[1] ?? 'Clothing dataset (A. Grigorev), CC0 1.0') + ' — voir static/garments/CREDITS.md';
     let g = await db.garment.findFirst({ where: { imageUploadId: up.id } });
     if (!g) {
       g = await db.garment.create({
         data: {
           source: 'CATALOG', categoryId: cats[p.cat], name: p.name, colorPrimary: p.hex, colors: p.colors, fit: p.fit, seasonTag: p.season,
-          imageUploadId: up.id, licenseSource: p.file.endsWith('.png') ? 'IN_HOUSE' : 'PUBLIC_DOMAIN',
-          licenseRef: p.file.endsWith('.png') ? 'Illustration maison MUTATION' : 'Clothing dataset (A. Grigorev), CC0 1.0 — voir static/garments/CREDITS.md',
+          imageUploadId: up.id, licenseSource, licenseRef,
           styleTags: { create: p.universes.filter((u: string) => tags[u]).map((u: string) => ({ styleTagId: tags[u] })) },
         },
       });
+    }
+    if (attribution && (g.licenseSource !== licenseSource || g.licenseRef !== licenseRef)) {
+      await db.garment.update({ where: { id: g.id }, data: { licenseSource, licenseRef } });
     }
     garmentId[p.slug] = g.id;
   }

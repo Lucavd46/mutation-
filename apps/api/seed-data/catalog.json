@@ -1041,6 +1041,495 @@
    "season": "hiver",
    "popularity": 43,
    "file": "scarf_football.png"
+  },
+  {
+   "slug": "hoodie_white_fleece",
+   "name": "Hoodie polaire blanc zippé",
+   "cat": "hoodie",
+   "colors": [
+    "blanc"
+   ],
+   "hex": "#E4E0DB",
+   "universes": [
+    "minimal",
+    "gorpcore"
+   ],
+   "fit": "ample",
+   "season": "hiver",
+   "popularity": 0,
+   "file": "hoodie_white_fleece.webp"
+  },
+  {
+   "slug": "hoodie_mint",
+   "name": "Hoodie vert menthe",
+   "cat": "hoodie",
+   "colors": [
+    "vert"
+   ],
+   "hex": "#ACCFBA",
+   "universes": [
+    "streetwear",
+    "minimal"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "hoodie_mint.webp"
+  },
+  {
+   "slug": "hoodie_pastel",
+   "name": "Hoodie tie-dye pastel",
+   "cat": "hoodie",
+   "colors": [
+    "rose",
+    "vert",
+    "blanc"
+   ],
+   "hex": "#EAC3B9",
+   "universes": [
+    "y2k",
+    "skate"
+   ],
+   "fit": "ample",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "hoodie_pastel.webp"
+  },
+  {
+   "slug": "hoodie_plum",
+   "name": "Hoodie prune à cordon blanc",
+   "cat": "hoodie",
+   "colors": [
+    "violet",
+    "blanc"
+   ],
+   "hex": "#784376",
+   "universes": [
+    "streetwear",
+    "oldschool"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "hoodie_plum.webp"
+  },
+  {
+   "slug": "hoodie_blue_marl",
+   "name": "Hoodie zippé bleu chiné",
+   "cat": "hoodie",
+   "colors": [
+    "bleu clair",
+    "gris"
+   ],
+   "hex": "#93A3AD",
+   "universes": [
+    "minimal",
+    "skate"
+   ],
+   "fit": "ample",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "hoodie_blue_marl.webp"
+  },
+  {
+   "slug": "puffer_blue_light",
+   "name": "Doudoune légère bleu glacier",
+   "cat": "veste",
+   "colors": [
+    "bleu"
+   ],
+   "hex": "#3F6691",
+   "universes": [
+    "gorpcore",
+    "techwear"
+   ],
+   "fit": "regular",
+   "season": "hiver",
+   "popularity": 0,
+   "file": "puffer_blue_light.webp"
+  },
+  {
+   "slug": "short_stars",
+   "name": "Short noir étoilé",
+   "cat": "short",
+   "colors": [
+    "noir",
+    "blanc"
+   ],
+   "hex": "#302E34",
+   "universes": [
+    "y2k",
+    "opium"
+   ],
+   "fit": "court",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_stars.webp"
+  },
+  {
+   "slug": "short_track_pink",
+   "name": "Short de piste rose à passepoil blanc",
+   "cat": "short",
+   "colors": [
+    "rose",
+    "blanc"
+   ],
+   "hex": "#DD5784",
+   "universes": [
+    "oldschool",
+    "y2k"
+   ],
+   "fit": "court",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_track_pink.webp"
+  },
+  {
+   "slug": "short_denim_ice",
+   "name": "Short en jean bleu glacé",
+   "cat": "short",
+   "colors": [
+    "bleu clair"
+   ],
+   "hex": "#C3C7CD",
+   "universes": [
+    "minimal",
+    "y2k"
+   ],
+   "fit": "court",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_denim_ice.webp"
+  },
+  {
+   "slug": "short_cuffed_indigo",
+   "name": "Short en jean indigo à revers",
+   "cat": "short",
+   "colors": [
+    "indigo brut"
+   ],
+   "hex": "#26455A",
+   "universes": [
+    "streetwear",
+    "workwear"
+   ],
+   "fit": "court",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_cuffed_indigo.webp"
+  },
+  {
+   "slug": "short_plaid_navy",
+   "name": "Short à carreaux marine et crème",
+   "cat": "short",
+   "colors": [
+    "marine",
+    "crème"
+   ],
+   "hex": "#333344",
+   "universes": [
+    "skate",
+    "oldschool"
+   ],
+   "fit": "ample",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_plaid_navy.webp"
+  },
+  {
+   "slug": "short_belt_sage",
+   "name": "Bermuda sauge à ceinture œillets",
+   "cat": "short",
+   "colors": [
+    "kaki",
+    "noir"
+   ],
+   "hex": "#687A74",
+   "universes": [
+    "workwear",
+    "y2k"
+   ],
+   "fit": "droite",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_belt_sage.webp"
+  },
+  {
+   "slug": "short_denim_stone",
+   "name": "Short en jean gris délavé à revers",
+   "cat": "short",
+   "colors": [
+    "gris"
+   ],
+   "hex": "#BAB6AF",
+   "universes": [
+    "archive",
+    "minimal"
+   ],
+   "fit": "droite",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_denim_stone.webp"
+  },
+  {
+   "slug": "short_chino_blue",
+   "name": "Bermuda chino bleu vif",
+   "cat": "short",
+   "colors": [
+    "bleu"
+   ],
+   "hex": "#35679C",
+   "universes": [
+    "skate",
+    "streetwear"
+   ],
+   "fit": "droite",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_chino_blue.webp"
+  },
+  {
+   "slug": "jacket_ivory_trim",
+   "name": "Veste ivoire à liserés noirs",
+   "cat": "veste",
+   "colors": [
+    "écru",
+    "noir"
+   ],
+   "hex": "#DFD1C9",
+   "universes": [
+    "gorpcore",
+    "y2k"
+   ],
+   "fit": "ajustée",
+   "season": "hiver",
+   "popularity": 0,
+   "file": "jacket_ivory_trim.webp"
+  },
+  {
+   "slug": "parka_black_hood",
+   "name": "Parka noire à capuche bordée",
+   "cat": "manteau",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#282A2B",
+   "universes": [
+    "streetwear",
+    "archive"
+   ],
+   "fit": "longue",
+   "season": "hiver",
+   "popularity": 0,
+   "file": "parka_black_hood.webp"
+  },
+  {
+   "slug": "vest_quilted_navy",
+   "name": "Doudoune sans manches marine",
+   "cat": "veste",
+   "colors": [
+    "marine"
+   ],
+   "hex": "#202938",
+   "universes": [
+    "gorpcore",
+    "minimal"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "vest_quilted_navy.webp"
+  },
+  {
+   "slug": "short_denim_frayed",
+   "name": "Short en jean bleu à bords francs",
+   "cat": "short",
+   "colors": [
+    "bleu"
+   ],
+   "hex": "#636E80",
+   "universes": [
+    "skate",
+    "archive"
+   ],
+   "fit": "court",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_denim_frayed.webp"
+  },
+  {
+   "slug": "short_palm",
+   "name": "Short de bain à palmiers bleus",
+   "cat": "short",
+   "colors": [
+    "bleu",
+    "vert"
+   ],
+   "hex": "#354976",
+   "universes": [
+    "oldschool",
+    "skate"
+   ],
+   "fit": "ample",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_palm.webp"
+  },
+  {
+   "slug": "short_black_frayed",
+   "name": "Short noir effiloché",
+   "cat": "short",
+   "colors": [
+    "noir"
+   ],
+   "hex": "#222125",
+   "universes": [
+    "opium",
+    "y2k"
+   ],
+   "fit": "court",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_black_frayed.webp"
+  },
+  {
+   "slug": "short_check_blue",
+   "name": "Bermuda à carreaux bleu électrique",
+   "cat": "short",
+   "colors": [
+    "bleu",
+    "blanc"
+   ],
+   "hex": "#294591",
+   "universes": [
+    "skate",
+    "oldschool"
+   ],
+   "fit": "ample",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_check_blue.webp"
+  },
+  {
+   "slug": "short_oxblood",
+   "name": "Bermuda large rouge brique",
+   "cat": "short",
+   "colors": [
+    "rouge"
+   ],
+   "hex": "#96353E",
+   "universes": [
+    "streetwear",
+    "workwear"
+   ],
+   "fit": "baggy",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_oxblood.webp"
+  },
+  {
+   "slug": "short_ecru_high",
+   "name": "Short écru taille haute à boutons",
+   "cat": "short",
+   "colors": [
+    "écru"
+   ],
+   "hex": "#DDCFB8",
+   "universes": [
+    "minimal",
+    "archive"
+   ],
+   "fit": "court",
+   "season": "été",
+   "popularity": 0,
+   "file": "short_ecru_high.webp"
+  },
+  {
+   "slug": "knit_sand_roll",
+   "name": "Col roulé sable à côtes obliques",
+   "cat": "pull",
+   "colors": [
+    "beige"
+   ],
+   "hex": "#BFA690",
+   "universes": [
+    "minimal",
+    "luxe"
+   ],
+   "fit": "ajustée",
+   "season": "hiver",
+   "popularity": 0,
+   "file": "knit_sand_roll.webp"
+  },
+  {
+   "slug": "knit_navy_textured",
+   "name": "Pull texturé marine",
+   "cat": "pull",
+   "colors": [
+    "marine"
+   ],
+   "hex": "#172948",
+   "universes": [
+    "minimal",
+    "japan"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "knit_navy_textured.webp"
+  },
+  {
+   "slug": "knit_v_blue",
+   "name": "Pull col V bleu à torsades",
+   "cat": "pull",
+   "colors": [
+    "bleu"
+   ],
+   "hex": "#385877",
+   "universes": [
+    "oldschool",
+    "archive"
+   ],
+   "fit": "ample",
+   "season": "hiver",
+   "popularity": 0,
+   "file": "knit_v_blue.webp"
+  },
+  {
+   "slug": "knit_pink_stripe",
+   "name": "Pull rayé rose et blanc",
+   "cat": "pull",
+   "colors": [
+    "rose",
+    "blanc"
+   ],
+   "hex": "#DB8298",
+   "universes": [
+    "y2k",
+    "oldschool"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "knit_pink_stripe.webp"
+  },
+  {
+   "slug": "knit_cocoa_stripe",
+   "name": "Pull cacao à fines rayures",
+   "cat": "pull",
+   "colors": [
+    "marron",
+    "noir"
+   ],
+   "hex": "#483334",
+   "universes": [
+    "minimal",
+    "archive"
+   ],
+   "fit": "regular",
+   "season": "mi-saison",
+   "popularity": 0,
+   "file": "knit_cocoa_stripe.webp"
   }
  ],
  "users": [

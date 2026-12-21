@@ -257,6 +257,7 @@ class _CompareState extends State<_Compare> {
       ),
     );
     Widget look(LineageNode node) => FlatLay(
+      placements: node.placements,
       pieces: [
         for (final p in node.pieces)
           Piece(
@@ -362,7 +363,7 @@ class _Passport extends StatelessWidget {
                 SizedBox(
                   width: 76,
                   height: 100,
-                  child: FlatLay(pieces: n.pieces, compact: true, marks: false),
+                  child: FlatLay(placements: n.placements, pieces: n.pieces, compact: true, marks: false),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -573,16 +574,24 @@ class _PosterState extends ConsumerState<_Poster> {
       // Wait for the same image providers as FlatLay before capturing the frame.
       final api = ref.read(apiProvider);
       var missing = false;
-      final urls = widget.node.pieces.map((p) => p.garment.imagePath)
-          .whereType<String>().map(api.imageUrl);
+      final urls = widget.node.pieces
+          .map((p) => p.garment.imagePath)
+          .whereType<String>()
+          .map(api.imageUrl);
       await Future.wait([
         for (final url in urls)
-          precacheImage(NetworkImage(url, headers: Api.imageHeaders(url)), context,
-            onError: (error, stack) => missing = true),
+          precacheImage(
+            NetworkImage(url, headers: Api.imageHeaders(url)),
+            context,
+            onError: (error, stack) => missing = true,
+          ),
       ]).timeout(const Duration(seconds: 15));
       if (!mounted) return;
       if (missing) {
-        showError(context, 'Image manquante. Recharge la lignée puis réessaie.');
+        showError(
+          context,
+          'Image manquante. Recharge la lignée puis réessaie.',
+        );
         return;
       }
       await WidgetsBinding.instance.endOfFrame;
@@ -651,6 +660,7 @@ class _PosterState extends ConsumerState<_Poster> {
                             const SizedBox(height: 12),
                             Expanded(
                               child: FlatLay(
+                                placements: node.placements,
                                 pieces: node.pieces,
                                 compact: true,
                               ),

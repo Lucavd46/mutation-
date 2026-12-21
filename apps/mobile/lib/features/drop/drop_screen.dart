@@ -169,7 +169,8 @@ class _ClockState extends State<_Clock> with WidgetsBindingObserver {
     if (!d.live && !pending) return const MuTag('Terminé');
     return Semantics(
       excludeSemantics: true,
-      label: '${pending ? 'Début' : 'Fin'} dans ${left.inHours} heures et ${left.inMinutes % 60} minutes',
+      label:
+          '${pending ? 'Début' : 'Fin'} dans ${left.inHours} heures et ${left.inMinutes % 60} minutes',
       child: Text(
         '${pending ? 'DÉBUT' : 'FIN'} DANS $time',
         style: MuText.mono.copyWith(color: MuColors.acc),
@@ -185,106 +186,109 @@ class _Challenge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = drop;
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-      children: [
-        Wrap(
-          spacing: 10,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            MuTag(d.date),
-            _Clock(drop: d, onEnd: onEnd),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Semantics(
-          header: true,
-          child: Text(d.title.toUpperCase(), style: MuText.d2),
-        ),
-        const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              flex: 5,
-              child: Semantics(
-                image: true,
-                label:
-                    'Tenue de départ. ${d.root.pieces.map((p) => p.garment.name).join(', ')}',
-                child: AspectRatio(
-                  aspectRatio: 9 / 16,
-                  child: FlatLay(
-                    pieces: [
-                      for (final p in d.root.pieces)
-                        Piece(
-                          garment: p.garment,
-                          isInherited: p.garment.id == d.garment.id,
-                        ),
-                    ],
-                    placements: d.root.placements,
-                    compact: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MuTag(d.date),
+              _Clock(drop: d, onEnd: onEnd),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Semantics(
+            header: true,
+            child: Text(d.title.toUpperCase(), style: MuText.d2),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: Semantics(
+                  image: true,
+                  label:
+                      'Tenue de départ. ${d.root.pieces.map((p) => p.garment.name).join(', ')}',
+                  child: AspectRatio(
+                    aspectRatio: 9 / 16,
+                    child: FlatLay(
+                      pieces: [
+                        for (final p in d.root.pieces)
+                          Piece(
+                            garment: p.garment,
+                            isInherited: p.garment.id == d.garment.id,
+                          ),
+                      ],
+                      placements: d.root.placements,
+                      compact: true,
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              flex: 6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const MuTag('À garder', color: MuColors.acc, filled: true),
-                  const SizedBox(height: 10),
-                  Text(d.garment.name, style: MuText.h1),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'Garde cette pièce et change le reste. Une participation par personne.',
-                    style: MuText.sm,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    '${d.count} PARTICIPATION${d.count > 1 ? 'S' : ''}',
-                    style: MuText.mono,
-                  ),
-                ],
+              const SizedBox(width: 16),
+              Expanded(
+                flex: 6,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const MuTag('À garder', color: MuColors.acc, filled: true),
+                    const SizedBox(height: 10),
+                    Text(d.garment.name, style: MuText.h1),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Garde cette pièce et change le reste. Une participation par personne.',
+                      style: MuText.sm,
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      '${d.count} PARTICIPATION${d.count > 1 ? 'S' : ''}',
+                      style: MuText.mono,
+                    ),
+                  ],
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          if (d.entry != null)
+            MuButton(
+              'Ma tenue',
+              key: const Key('drop.mine'),
+              icon: Icons.check,
+              onPressed: () => context.push('/lineage/${d.entry}'),
+            )
+          else if (d.live)
+            MuButton(
+              'Participer',
+              key: const Key('drop.enter'),
+              onPressed: () {
+                if (d.live) {
+                  context.push(d.builderRoute);
+                } else {
+                  onEnd();
+                }
+              },
+            ),
+          if (d.live) ...[
+            const SizedBox(height: 8),
+            MuButton(
+              'Participations',
+              primary: false,
+              onPressed: () => context.push('/drop/entries'),
             ),
           ],
-        ),
-        const SizedBox(height: 20),
-        if (d.entry != null)
-          MuButton(
-            'Ma tenue',
-            key: const Key('drop.mine'),
-            icon: Icons.check,
-            onPressed: () => context.push('/lineage/${d.entry}'),
-          )
-        else if (d.live)
-          MuButton(
-            'Participer',
-            key: const Key('drop.enter'),
-            onPressed: () {
-              if (d.live) {
-                context.push(d.builderRoute);
-              } else {
-                onEnd();
-              }
-            },
-          ),
-        if (d.live) ...[
           const SizedBox(height: 8),
-          MuButton(
-            'Participations',
-            primary: false,
-            onPressed: () => context.push('/drop/entries'),
+          TextButton(
+            onPressed: () => context.push('/lineage/${d.root.id}'),
+            child: const Text('VOIR LA LIGNÉE', style: MuText.mono),
           ),
         ],
-        const SizedBox(height: 8),
-        TextButton(
-          onPressed: () => context.push('/lineage/${d.root.id}'),
-          child: const Text('VOIR LA LIGNÉE', style: MuText.mono),
-        ),
-      ],
+      ),
     );
   }
 }

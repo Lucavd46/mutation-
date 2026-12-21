@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## [0.5.0-alpha.2] — 2026-12-21 · sprint 3, lot 4
+
+- Le fil préserve le cadrage 9:16 et personnalise les suggestions avec les abonnements et l’ADN de style.
+- Le studio ADN propose une comparaison, un passeport, un replay SURVIVOR et un poster PNG vertical. L’arbre charge la suite par curseur.
+- Le serveur gère le Daily Drop, ses archives, les XP, une mission quotidienne et trois badges.
+- Le catalogue passe à 79 pièces. Les licences des trois photos Commons sont rectifiées au réensemencement.
+- Deux migrations Prisma et un nouveau seed sont nécessaires. Le guide de test Wi-Fi distingue les deux APK.
+
 ## [0.5.0-alpha] — 2026-12-21 · sprint 3 « Social & création » (première livraison)
 ### Ajouté
 - API : abonnements (comptes privés avec demandes), likes, favoris, collections privées par défaut, réactions prédéfinies (1 à 3 tags, synthèse anonyme), profils publics avec ADN de style calculé, notifications internes persistantes (non-lus, regroupement, lien vers la lignée), blocage bilatéral, signalement sans doublon, dressing privé avec import de photo (EXIF et GPS retirés, WebP), brouillons du Fit Builder, fil « abonnements ». 14 nouveaux tests d'intégration (33 au total).

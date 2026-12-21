@@ -1,0 +1,29 @@
+image|slug|name|cat|colors|hex|universes|fit|season
+3975a9b1-ef23-4688-95f8-3500c1850c1b|hoodie_white_fleece|Hoodie polaire blanc zippé|hoodie|blanc|#E4E0DB|minimal,gorpcore|ample|hiver
+f9870e0c-7906-4c63-87fe-fc12b8cd8d38|hoodie_mint|Hoodie vert menthe|hoodie|vert|#ACCFBA|streetwear,minimal|regular|mi-saison
+93b4efc3-7c1b-4b4d-898f-a10106e39a67|hoodie_pastel|Hoodie tie-dye pastel|hoodie|rose,vert,blanc|#EAC3B9|y2k,skate|ample|mi-saison
+4f92ab1e-87fb-4d81-b3fe-469d1630f3df|hoodie_plum|Hoodie prune à cordon blanc|hoodie|violet,blanc|#784376|streetwear,oldschool|regular|mi-saison
+d5964c78-8b77-4622-80f3-66e0c6c5e90e|hoodie_blue_marl|Hoodie zippé bleu chiné|hoodie|bleu clair,gris|#93A3AD|minimal,skate|ample|mi-saison
+2057e208-3431-4fc7-91e6-b1b5dee502fb|puffer_blue_light|Doudoune légère bleu glacier|veste|bleu|#3F6691|gorpcore,techwear|regular|hiver
+6a8c7882-05af-49d4-9db7-cc50782b77f7|short_stars|Short noir étoilé|short|noir,blanc|#302E34|y2k,opium|court|été
+268d1b4b-4700-4468-aa52-eacf32a3e2bd|short_track_pink|Short de piste rose à passepoil blanc|short|rose,blanc|#DD5784|oldschool,y2k|court|été
+bf67fd60-a8ce-431e-949a-0d841957de4f|short_denim_ice|Short en jean bleu glacé|short|bleu clair|#C3C7CD|minimal,y2k|court|été
+be4e12cd-1a81-4ddb-93f3-5f29a24b7eb6|short_cuffed_indigo|Short en jean indigo à revers|short|indigo brut|#26455A|streetwear,workwear|court|été
+d619091d-fc8d-4730-9f3c-2a042e876272|short_plaid_navy|Short à carreaux marine et crème|short|marine,crème|#333344|skate,oldschool|ample|été
+09918182-4fc3-4b92-9221-f895fba13e83|short_belt_sage|Bermuda sauge à ceinture œillets|short|kaki,noir|#687A74|workwear,y2k|droite|été
+f996759a-f3ae-4faa-9829-48b21c4914fe|short_denim_stone|Short en jean gris délavé à revers|short|gris|#BAB6AF|archive,minimal|droite|été
+6a43a320-606e-40d4-ad6c-1f93ad0bbca7|short_chino_blue|Bermuda chino bleu vif|short|bleu|#35679C|skate,streetwear|droite|été
+f90b7ea7-3288-410c-b577-4c21f01f31d3|jacket_ivory_trim|Veste ivoire à liserés noirs|veste|écru,noir|#DFD1C9|gorpcore,y2k|ajustée|hiver
+2bf88e34-cc8b-48fd-85d5-9632f21e79f0|parka_black_hood|Parka noire à capuche bordée|manteau|noir|#282A2B|streetwear,archive|longue|hiver
+01e42413-5514-46d0-8e44-8060d5410dee|vest_quilted_navy|Doudoune sans manches marine|veste|marine|#202938|gorpcore,minimal|regular|mi-saison
+777c856d-c9ca-4ffb-b4e9-8dbee17ceba7|short_denim_frayed|Short en jean bleu à bords francs|short|bleu|#636E80|skate,archive|court|été
+3e203f7a-5b90-4b27-9303-a5634a80f015|short_palm|Short de bain à palmiers bleus|short|bleu,vert|#354976|oldschool,skate|ample|été
+6075b4a5-5b1a-4ce0-aea0-9dbfbca7c35c|short_black_frayed|Short noir effiloché|short|noir|#222125|opium,y2k|court|été
+6eb9a1b8-8dca-495c-b05c-271e1b4a395c|short_check_blue|Bermuda à carreaux bleu électrique|short|bleu,blanc|#294591|skate,oldschool|ample|été
+eacba3b9-6dd3-43bf-8596-4ae5991db26e|short_oxblood|Bermuda large rouge brique|short|rouge|#96353E|streetwear,workwear|baggy|été
+028223d5-e408-4b02-b1a1-2cc641fb9500|short_ecru_high|Short écru taille haute à boutons|short|écru|#DDCFB8|minimal,archive|court|été
+9e19f45b-b7d4-4988-948b-0bcda7d83df7|knit_sand_roll|Col roulé sable à côtes obliques|pull|beige|#BFA690|minimal,luxe|ajustée|hiver
+2153199f-0a48-4334-bb12-51e07486b5c0|knit_navy_textured|Pull texturé marine|pull|marine|#172948|minimal,japan|regular|mi-saison
+82fb6d56-3878-40db-a274-2b4ed916a115|knit_v_blue|Pull col V bleu à torsades|pull|bleu|#385877|oldschool,archive|ample|hiver
+19c31480-4d55-472e-ae52-a2df4e33c7ea|knit_pink_stripe|Pull rayé rose et blanc|pull|rose,blanc|#DB8298|y2k,oldschool|regular|mi-saison
+ea1a27dd-f340-4f24-ba49-4ec1ef5d20ee|knit_cocoa_stripe|Pull cacao à fines rayures|pull|marron,noir|#483334|minimal,archive|regular|mi-saison

@@ -62,6 +62,18 @@ class Piece {
   final String? itemId;
 }
 
+List<Placement>? _placements(bool freeLayout, List<Piece> pieces) => freeLayout
+      ? [
+          for (final p in pieces)
+            Placement(
+              garment: p.garment,
+              x: (p.transform?['x'] as num? ?? 0.5).toDouble(), y: (p.transform?['y'] as num? ?? 0.5).toDouble(),
+              scale: (p.transform?['scale'] as num? ?? 1).toDouble(), rotation: (p.transform?['rotation'] as num? ?? 0).toDouble(),
+              z: (p.transform?['z'] as num? ?? 0).toInt(),
+            ),
+        ]
+      : null;
+
 class Outfit {
   Outfit({
     required this.id, required this.author, required this.caption, required this.pieces, required this.parentId,
@@ -74,17 +86,7 @@ class Outfit {
   bool liked, saved;
   /// Composée librement dans le Fit Builder (sprint 3) : rendu avec les transformations enregistrées.
   final bool freeLayout;
-  List<Placement>? get placements => freeLayout
-      ? [
-          for (final p in pieces)
-            Placement(
-              garment: p.garment,
-              x: (p.transform?['x'] as num? ?? 0.5).toDouble(), y: (p.transform?['y'] as num? ?? 0.5).toDouble(),
-              scale: (p.transform?['scale'] as num? ?? 1).toDouble(), rotation: (p.transform?['rotation'] as num? ?? 0).toDouble(),
-              z: (p.transform?['z'] as num? ?? 0).toInt(),
-            ),
-        ]
-      : null;
+  List<Placement>? get placements => _placements(freeLayout, pieces);
   final String id, rootId;
   final String? parentId, lineageCode, caption, myMutationId, cannotMutateReason;
   final UserSummary? author;
@@ -136,8 +138,9 @@ class Outfit {
 
 class LineageNode {
   LineageNode({required this.id, required this.parentId, required this.generation, required this.author, required this.inherited,
-      required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false});
-  final bool locked;
+      required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false, this.freeLayout = false});
+  final bool locked, freeLayout;
+  List<Placement>? get placements => _placements(freeLayout, pieces);
   bool get visible => !locked && pieces.isNotEmpty && !pieces.any((p) => p.garment.isPrivate);
   final String id;
   final String? parentId;
@@ -147,6 +150,7 @@ class LineageNode {
   final List<Piece> pieces;
 
   factory LineageNode.fromJson(Map<String, dynamic> j) => LineageNode(
+        freeLayout: j['freeLayout'] == true,
         locked: j['status'] == 'locked' || j['status'] == 'hidden' || (j['visibility'] ?? 'public') != 'public',
         id: j['id'] as String,
         parentId: j['parentId'] as String?,

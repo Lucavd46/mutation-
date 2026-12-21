@@ -141,7 +141,10 @@ class LineageNode {
       required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false, this.freeLayout = false});
   final bool locked, freeLayout;
   List<Placement>? get placements => _placements(freeLayout, pieces);
-  bool get visible => !locked && pieces.isNotEmpty && !pieces.any((p) => p.garment.isPrivate);
+  // D-034 : une tenue publique peut contenir une pièce du dressing privé.
+  // Le serveur masque les pièces des nœuds non accessibles.
+  bool get visible => !locked && pieces.isNotEmpty;
+  bool get exportable => visible && !pieces.any((p) => p.garment.isPrivate);
   final String id;
   final String? parentId;
   final int generation, survivalStreak, children, descendants;

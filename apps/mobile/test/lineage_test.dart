@@ -18,6 +18,7 @@ Map<String, dynamic> _node(
   String? parent,
   String status = 'published',
   bool inherited = true,
+  bool importedTop = false,
 }) {
   final garment = {
     'id': 'j1',
@@ -41,6 +42,7 @@ Map<String, dynamic> _node(
           'name': 'Tee $id',
           'category': 'tshirt',
           'family': 'TOP',
+          'isPrivate': importedTop,
         },
       },
     ],
@@ -72,6 +74,18 @@ class _FakeApi extends Api {
 
 void main() {
   setUpAll(loadFonts);
+
+  test('Une pièce importée ne masque pas une tenue publiée ni la transmission de la veste publique', () {
+    final root = _node('a', 0, importedTop: true);
+    final public = LineageNode.fromJson(root);
+    final locked = LineageNode.fromJson({...root, 'status': 'locked'});
+    final child = LineageNode.fromJson(_node('b', 1, parent: 'a'));
+    expect(public.visible, isTrue);
+    expect(public.exportable, isFalse);
+    expect(locked.visible, isFalse);
+    expect(transmissions([public, child]).single.span, 'G0 → G1');
+    expect(transmissions([locked, child]), isEmpty);
+  });
 
   test('Pagination et doublons entre pages', () {
     final page = mergeLineage(_page(true), _page(false));

@@ -132,7 +132,7 @@ class DnaTools extends StatelessWidget {
                 ),
               ),
             ],
-            if (current != null)
+            if (current != null && current.exportable)
               action(
                 'poster',
                 'Poster',

@@ -58,16 +58,34 @@ Future<void> pickGarment(WidgetTester t, Map g) async {
 /// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
 Future<void> shot(WidgetTester t, String name) async {
   const dir = String.fromEnvironment('SHOTS_DIR');
-  if (dir.isEmpty) return;
+  const runner = bool.fromEnvironment('SHOTS_ON_RUNNER');
+  if (dir.isEmpty && !runner) return;
   await t.pump(const Duration(milliseconds: 300));
   await t.runAsync(() async {
-    await Directory(dir).create(recursive: true);
     final view = t.binding.renderViews.first;
     final layer = view.debugLayer! as OffsetLayer;
     // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
     final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: 0.5);
     final png = await img.toByteData(format: ui.ImageByteFormat.png);
     img.dispose();
-    await File('$dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
+    if (png == null) throw TestFailure('Capture vide pour $name');
+    final bytes = png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+    if (runner) {
+      // Adresse de boucle locale de la machine hôte vue par l’émulateur.
+      final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+      try {
+        final request = await client.putUrl(Uri.http('10.0.2.2:37658', '/$name.png'));
+        request.contentLength = bytes.length;
+        request.add(bytes);
+        final response = await request.close().timeout(const Duration(seconds: 15));
+        await response.drain<void>();
+        expect(response.statusCode, HttpStatus.created, reason: name);
+      } finally {
+        client.close(force: true);
+      }
+    } else {
+      await Directory(dir).create(recursive: true);
+      await File('$dir/$name.png').writeAsBytes(bytes);
+    }
   });
 }

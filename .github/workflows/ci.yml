@@ -161,6 +161,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Instantané de l'AVD créé."
+      - name: Recevoir les captures sur la boucle locale du runner
+        run: nohup python3 scripts/collect_shots.py > /tmp/mutation-shots.log 2>&1 &
       - name: Parcours de bout en bout sur émulateur (alpha + social Luca → Enzo → Yuki)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -174,9 +176,11 @@ jobs:
           working-directory: apps/mobile
           script: |
             flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
-            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --dart-define=SHOTS_DIR=/data/user/0/app.mutation.mutation/files/shots --reporter expanded
-            mkdir -p shots
-            adb exec-out run-as app.mutation.mutation tar -cf - -C files/shots . | tar -xf - -C shots
+            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --dart-define=SHOTS_ON_RUNNER=true --reporter expanded
+      - name: Vérifier les onze PNG du parcours
+        run: |
+          test "$(find apps/mobile/shots -name '*.png' -type f | wc -l)" -eq 11
+          file apps/mobile/shots/*.png
       - uses: actions/upload-artifact@v4
         with:
           name: mutation-captures-${{ github.sha }}

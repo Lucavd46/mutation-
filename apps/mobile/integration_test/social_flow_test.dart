@@ -199,5 +199,17 @@ void main() {
     expect(find.text('@LUCA_$run'.toUpperCase()), findsOneWidget);
     await shot(t, '08-profil-apres-relance');
     debugPrint('ÉTAPE 6 persistance après relance OK');
+
+    await tapKey(t, 'profile.progress');
+    final progress = (await dio.get('/me/progress', options: as(lucaTok))).data;
+    expect(progress['xp'], greaterThan(0));
+    await pumpUntil(t, find.text("${progress['xp']} XP"));
+    await shot(t, '09-progression');
+    await goBack(t);
+    await tapKey(t, 'nav.0');
+    await tapKey(t, 'feed.drop');
+    await pumpUntil(t, find.byKey(const Key('drop.enter')));
+    await shot(t, '10-daily-drop');
+    debugPrint('ÉTAPE 7 progression et défi du jour OK');
   });
 }

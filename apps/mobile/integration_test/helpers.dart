@@ -61,11 +61,13 @@ Future<void> shot(WidgetTester t, String name) async {
   if (dir.isEmpty) return;
   await t.pump(const Duration(milliseconds: 300));
   await t.runAsync(() async {
+    await Directory(dir).create(recursive: true);
     final view = t.binding.renderViews.first;
     final layer = view.debugLayer! as OffsetLayer;
     // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
     final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: 0.5);
     final png = await img.toByteData(format: ui.ImageByteFormat.png);
+    img.dispose();
     await File('$dir/$name.png').writeAsBytes(png!.buffer.asUint8List());
   });
 }

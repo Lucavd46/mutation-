@@ -73,6 +73,19 @@ jobs:
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
 
+      - name: APK de test Wi-Fi privé (Android ARM64 uniquement)
+        env:
+          ORG_GRADLE_PROJECT_allowCleartext: 'true'
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          cp build/app/outputs/flutter-apk/app-release.apk mutation-test-lan-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation-lan-arm64-${{ github.sha }}
+          path: apps/mobile/mutation-test-lan-arm64.apk
+          if-no-files-found: error
+          retention-days: 14
+
   docker:
     name: Image Docker de l'API (test local)
     runs-on: ubuntu-latest
@@ -161,7 +174,15 @@ jobs:
           working-directory: apps/mobile
           script: |
             flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
-            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
+            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --dart-define=SHOTS_DIR=/data/user/0/app.mutation.mutation/files/shots --reporter expanded
+            mkdir -p shots
+            adb exec-out run-as app.mutation.mutation tar -cf - -C files/shots . | tar -xf - -C shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation-captures-${{ github.sha }}
+          path: apps/mobile/shots/*.png
+          if-no-files-found: error
+          retention-days: 14
       - name: Journal de l'API
         if: always()
         run: tail -n 200 apps/api/api.log || true

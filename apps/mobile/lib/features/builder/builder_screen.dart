@@ -258,6 +258,19 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
     }
   }
 
+  Future<void> _search(List<Garment> source, RuleCheck rc) async {
+    final picked = await showModalBottomSheet<Garment>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: MuColors.s1,
+      shape: const RoundedRectangleBorder(),
+      builder: (_) => _GarmentSearch(source: source, wardrobe: _wardrobeTab, rules: rc),
+    );
+    if (!mounted) return;
+    if (picked != null) _toggle(picked, rc);
+  }
+
   // ---------- Interface ----------
 
   @override
@@ -285,7 +298,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
     final screenH = MediaQuery.sizeOf(context).height;
     final regionH = (screenH * 0.36).clamp(150.0, 380.0);
     final sel = _canvas.selected;
-    return Column(children: [
+    final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
+    final available = source.asData?.value;
+    final studio = Column(children: [
       SizedBox(
         height: regionH,
         child: Column(children: [
@@ -335,18 +350,23 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       ),
       if (sel != null) _pieceToolbar(sel),
       _RulesBar(rc: rc),
-      _FamilyTabs(
-        value: _wardrobeTab ? null : _tab,
-        onChanged: (f) => setState(() {
-          _tab = f;
-          _wardrobeTab = false;
-        }),
-        counts: {for (final f in Family.values) f: _selected.where((g) => g.family == f && !g.isPrivate).length},
-        wardrobeCount: _selected.where((g) => g.isPrivate).length,
-        onWardrobe: () => setState(() => _wardrobeTab = true),
-      ),
+      Row(children: [
+        Expanded(child: _FamilyTabs(
+          value: _wardrobeTab ? null : _tab,
+          onChanged: (f) => setState(() {
+            _tab = f;
+            _wardrobeTab = false;
+          }),
+          counts: {for (final f in Family.values) f: _selected.where((g) => g.family == f && !g.isPrivate).length},
+          wardrobeCount: _selected.where((g) => g.isPrivate).length,
+          onWardrobe: () => setState(() => _wardrobeTab = true),
+        )),
+        _ToolBtn(Icons.search, _wardrobeTab ? 'Rechercher dans mon dressing' : 'Rechercher dans le catalogue',
+            key: const Key('builder.search'),
+            onPressed: available == null || available.isEmpty ? null : () => _search(available, rc)),
+      ]),
       Expanded(
-        child: (_wardrobeTab ? ref.watch(wardrobeProvider) : catalog).when(
+        child: source.when(
           loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
           error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(e.toString(), style: MuText.sm, textAlign: TextAlign.center))),
           data: (all) {
@@ -389,6 +409,13 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
         ]),
       ),
     ]);
+    // Le clavier peut réduire le Scaffold parent, y compris derrière la recherche.
+    // Garder les gestes et le cadrage du studio, et permettre de rejoindre la légende.
+    return LayoutBuilder(builder: (_, bounds) {
+      final minHeight = regionH + (sel == null ? 310 : 370);
+      if (bounds.maxHeight >= minHeight) return studio;
+      return SingleChildScrollView(child: SizedBox(height: minHeight, child: studio));
+    });
   }
 
   /// Canvas 9:16 : un doigt déplace la pièce, deux doigts règlent taille et rotation.
@@ -686,6 +713,103 @@ class _RulesBar extends StatelessWidget {
             Text('${ok ? '✓' : '·'} ${label.toUpperCase()}', style: MuText.monoSm.copyWith(color: ok ? MuColors.acc : MuColors.tx3)),
         ]),
       );
+}
+
+/// Comparaison locale, y compris les accents décomposés et les noms avec tiret.
+String _searchKey(String text) => text.toLowerCase()
+    .replaceAll(RegExp(r'[àáâäãå]'), 'a')
+    .replaceAll(RegExp(r'[éèêë]'), 'e')
+    .replaceAll(RegExp(r'[íîïì]'), 'i')
+    .replaceAll(RegExp(r'[òóôöõ]'), 'o')
+    .replaceAll(RegExp(r'[úùûü]'), 'u')
+    .replaceAll('ç', 'c').replaceAll('œ', 'oe').replaceAll('æ', 'ae').replaceAll('ÿ', 'y')
+    .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
+    .replaceAll(RegExp(r"[\s\-_’']+"), '');
+
+class _GarmentSearch extends StatefulWidget {
+  const _GarmentSearch({required this.source, required this.wardrobe, required this.rules});
+  final List<Garment> source;
+  final bool wardrobe;
+  final RuleCheck rules;
+  @override
+  State<_GarmentSearch> createState() => _GarmentSearchState();
+}
+
+class _GarmentSearchState extends State<_GarmentSearch> {
+  final _text = TextEditingController();
+  late final _index = {
+    for (final g in widget.source) g: (_searchKey(g.name), _searchKey(g.category), _searchKey(familyLabel(g.family))),
+  };
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = _searchKey(_text.text);
+    final matches = [
+      for (final item in _index.entries)
+        if (item.value.$1.contains(query) || item.value.$2.contains(query) || item.value.$3.contains(query)) item.key,
+    ];
+    final forbidden = widget.rules.forbidden;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: FractionallySizedBox(
+          heightFactor: 0.9,
+          child: Column(children: [
+            Row(children: [
+              _ToolBtn(Icons.arrow_back, 'Fermer la recherche', key: const Key('search.close'),
+                  onPressed: () => Navigator.pop(context)),
+              Expanded(child: TextField(
+                key: const Key('search.query'),
+                controller: _text,
+                autofocus: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: widget.wardrobe ? 'Mon dressing' : 'Catalogue',
+                  hintText: 'Nom ou catégorie',
+                  isDense: true,
+                ),
+              )),
+              _ToolBtn(Icons.clear, 'Effacer la recherche', key: const Key('search.clear'),
+                  onPressed: _text.text.isEmpty ? null : () => setState(_text.clear)),
+            ]),
+            const SizedBox(height: 8),
+            Expanded(child: matches.isEmpty
+                ? const Center(child: Text('Aucune pièce trouvée', style: MuText.body))
+                : ListView.builder(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                    itemCount: matches.length,
+                    itemBuilder: (_, i) {
+                      final g = matches[i];
+                      final selected = widget.rules.pieces.any((p) => p.id == g.id);
+                      final kept = g.id == widget.rules.kept?.id;
+                      final blocked = forbidden.contains(g.id);
+                      return ListTile(
+                        key: Key('search.garment.${g.id}'),
+                        enabled: !blocked && !kept,
+                        leading: SizedBox.square(dimension: 52, child: _Thumb(garment: g)),
+                        title: Text(g.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                        subtitle: Text(kept ? 'Héritée' : blocked ? 'Déjà dans la tenue d’origine' : familyLabel(g.family)),
+                        trailing: Icon(kept || blocked ? Icons.lock_outline : selected ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                            semanticLabel: kept || blocked ? 'Verrouillée' : selected ? 'Retirer' : 'Ajouter'),
+                        onTap: kept || blocked ? null : () => Navigator.pop(context, g),
+                      );
+                    },
+                  )),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 class _FamilyTabs extends StatelessWidget {

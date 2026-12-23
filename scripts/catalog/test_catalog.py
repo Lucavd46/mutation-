@@ -12,6 +12,7 @@ class CatalogTests(unittest.TestCase):
     def test_seed_assets(self):
         data = json.loads(CATALOG.read_bytes())
         pieces = data["pieces"]
+        self.assertEqual(len(pieces), 200)
         by_slug = {p["slug"]: p for p in pieces}
         self.assertEqual(len(by_slug), len(pieces))
         files = {p["file"] for p in pieces}
@@ -23,9 +24,12 @@ class CatalogTests(unittest.TestCase):
                 self.assertIn(slug, by_slug)
 
     def test_reviewed_batch(self):
-        with Path(__file__).with_name("sprint3.psv").open(encoding="utf-8") as file:
-            rows = list(csv.DictReader(file, delimiter="|"))
-        self.assertEqual(len(rows), 28)
+        rows = []
+        for name, count in (("sprint3.psv", 28), ("sprint3_200.psv", 121)):
+            with Path(__file__).with_name(name).open(encoding="utf-8") as file:
+                batch = list(csv.DictReader(file, delimiter="|"))
+            self.assertEqual(len(batch), count)
+            rows.extend(batch)
         self.assertEqual(len({r["image"] for r in rows}), len(rows))
         self.assertEqual(len({r["slug"] for r in rows}), len(rows))
         pieces = json.loads(CATALOG.read_bytes())["pieces"]

@@ -1,4 +1,9 @@
 # CHANGELOG
+## Sprint 3 · Catalogue et recherche
+
+- Ajout de 121 photos CC0 pour atteindre 200 pièces. Pagination par curseur pour les clients de l’API.
+- Recherche locale par nom ou catégorie, avec ou sans accents. Le dressing privé et le catalogue restent séparés.
+- Le test Android recherche un pull, le sélectionne et vérifie sa présence dans la tenue publiée.
 
 ## [0.5.0-alpha.2] — 2026-12-21 · sprint 3, lot 4
 

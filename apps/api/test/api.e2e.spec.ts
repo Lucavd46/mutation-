@@ -49,6 +49,28 @@ describe('système', () => {
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ status: 'ok', db: 'ok' });
   });
+  it('rend le catalogue complet sur deux pages sans doublon et garde les filtres', async () => {
+    const first = (await call('GET', '/catalog/garments')).body;
+    expect(first.data).toHaveLength(100);
+    expect(first.page.hasMore).toBe(true);
+    const last = (await call('GET', '/catalog/garments?cursor=' + first.page.nextCursor)).body;
+    expect(last.page).toEqual({ hasMore: false, nextCursor: null });
+    const combined = [...first.data, ...last.data];
+    expect(combined.map(g => g.id)).toEqual(Object.keys(G));
+    expect(new Set(combined.map(g => g.id)).size).toBe(200);
+    const shoes = (await call('GET', '/catalog/garments?family=FOOTWEAR&limit=3')).body;
+    expect(shoes.data).toHaveLength(3);
+    const page = (await call('GET', '/catalog/garments?family=FOOTWEAR&limit=3&cursor=' + shoes.page.nextCursor)).body;
+    expect([...shoes.data, ...page.data].map(g => g.id)).toEqual(
+      combined.filter(g => g.family === 'FOOTWEAR').slice(0, 6).map(g => g.id));
+  });
+
+  it('rejette une limite ou un curseur incorrect', async () => {
+    for (const q of ['limit=201', 'limit=0', 'limit=1.5', 'cursor=incorrect']) {
+      expect((await call('GET', '/catalog/garments?' + q)).status).toBe(400);
+    }
+  });
+
   it('sert les photos du catalogue', async () => {
     const g: any = Object.values(G)[0];
     const res = await app.inject({ method: 'GET', url: g.image.variants.medium });

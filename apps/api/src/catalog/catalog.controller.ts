@@ -1,4 +1,6 @@
 import { Controller, Get, Query } from '@nestjs/common';
+import { badRequest } from '../common/problem';
+import { UUID_RE } from '../common/validate';
 import { Public } from '../auth/auth.guard';
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
@@ -22,9 +24,17 @@ export class CatalogController {
     return { data: tags.map((t) => ({ slug: t.slug, label: t.nameFr })) };
   }
 
-  /** Catalogue complet (≈ 50 pièces au MVP) : pagination simple par limite, filtres family/category/q. */
+  /** Le studio charge jusqu’à 200 pièces. Un curseur permet de continuer sur les pages suivantes. */
   @Public() @Get('garments')
-  async garments(@Query('family') family?: string, @Query('category') category?: string, @Query('q') q?: string, @Query('limit') limit?: string) {
+  async garments(@Query('family') family?: string, @Query('category') category?: string, @Query('q') q?: string, @Query('limit') limit?: string, @Query('cursor') cursor?: string) {
+    if (limit !== undefined && (!/^[1-9][0-9]{0,2}$/.test(limit) || Number(limit) > 200)) {
+      throw badRequest([{ field: 'limit', code: 'OUT_OF_RANGE' }]);
+    }
+    const size = Number(limit ?? 100);
+    const id = typeof cursor === 'string' ? Buffer.from(cursor, 'base64url').toString('utf8') : '';
+    if (cursor !== undefined && (!UUID_RE.test(id) || Buffer.from(id).toString('base64url') !== cursor)) {
+      throw badRequest([{ field: 'cursor', code: 'INVALID_CURSOR' }]);
+    }
     const fam = family?.toUpperCase();
     const rows = await this.db.garment.findMany({
       where: {
@@ -36,9 +46,12 @@ export class CatalogController {
         ...(q ? { name: { contains: q, mode: 'insensitive' as const } } : {}),
       },
       include: garmentInclude,
-      orderBy: [{ category: { sortOrder: 'asc' } }, { usesCount: 'desc' }, { name: 'asc' }],
-      take: Math.min(Math.max(Number(limit) || 100, 1), 200),
+      orderBy: [{ category: { sortOrder: 'asc' } }, { usesCount: 'desc' }, { name: 'asc' }, { id: 'asc' }],
+      ...(id ? { cursor: { id }, skip: 1 } : {}),
+      take: size + 1,
     });
-    return { data: rows.map((g) => this.present.garment(g)), page: { nextCursor: null, hasMore: false } };
+    const hasMore = rows.length > size;
+    const nextCursor = hasMore ? Buffer.from(rows[size - 1].id).toString('base64url') : null;
+    return { data: rows.slice(0, size).map((g) => this.present.garment(g)), page: { nextCursor, hasMore } };
   }
 }

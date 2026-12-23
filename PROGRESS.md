@@ -2,7 +2,7 @@
 
 ## Sprint 3 · lot 4
 
-La PR #4 complète la PR #3. Le fil, le studio ADN, le Daily Drop et la progression sont implémentés. Le catalogue contient 79 pièces sur les 200 visées. Voir `NEXT_SESSION.md` pour la vérification et les limites.
+La PR #4 complète la PR #3. Le fil, le studio ADN, le Daily Drop et la progression sont implémentés. La branche `codex/sprint-3-catalogue-200` atteint 200 pièces et ajoute la recherche au studio. Voir `NEXT_SESSION.md` pour la vérification et les limites.
 
 ## Historique du 18/12/2026
 

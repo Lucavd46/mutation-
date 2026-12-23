@@ -20,6 +20,9 @@ void main() {
   testWidgets('compte → publication → mutation entre utilisateurs → arbre', (t) async {
     expect((await api.get('/health')).data['db'], 'ok', reason: 'API $kDefaultApiBaseUrl injoignable');
     final catalog = [for (final g in (await api.get('/catalog/garments', queryParameters: {'limit': 200})).data['data'] as List) g as Map];
+    expect(catalog, hasLength(200));
+    expect(catalog.map((g) => g['id']).toSet(), hasLength(200));
+    final searched = catalog.singleWhere((g) => g['name'] == 'Pull côtelé caramel');
     Map firstOf(String fam, [Set<String> exclude = const {}]) => catalog.firstWhere((g) => g['family'] == fam && !exclude.contains(g['id']));
 
     await t.pumpWidget(const ProviderScope(child: MutationApp()));
@@ -39,7 +42,12 @@ void main() {
 
     // 2. Publication d'une tenue racine depuis le Fit Builder
     await tapKey(t, 'nav.1');
-    for (final fam in ['TOP', 'BOTTOM', 'FOOTWEAR']) {
+    await pumpUntil(t, find.byKey(Key("garment.${firstOf('TOP')['id']}")));
+    await tapKey(t, 'builder.search');
+    await typeKey(t, 'search.query', 'cotele caramel');
+    await tapKey(t, "search.garment.${searched['id']}");
+    await pumpUntil(t, find.byKey(Key("canvas.${searched['id']}")));
+    for (final fam in ['BOTTOM', 'FOOTWEAR']) {
       await pickGarment(t, firstOf(fam));
     }
     await typeKey(t, 'builder.caption', 'Racine e2e $run');
@@ -51,6 +59,8 @@ void main() {
     final mine = (await api.get('/me/outfits', options: auth)).data['data'] as List;
     expect(mine, hasLength(1));
     expect(mine.first['generation'], 0);
+    expect([for (final item in mine.first['items'] as List) item['garment']['id']], contains(searched['id']));
+    debugPrint('Catalogue : 200 pièces distinctes, recherche sans accents et publication du pull vérifiées.');
     expect(mine.first['caption'], 'Racine e2e $run');
     await goBack(t);
     await t.pump(const Duration(milliseconds: 500));

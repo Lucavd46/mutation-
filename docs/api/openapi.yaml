@@ -915,55 +915,26 @@ paths:
       operationId: searchGarments
       summary: Rechercher des pièces du catalogue
       description: |
-        Retourne les pièces `in_house` / `licensed` publiques et, si `includeMine=true`, les pièces du dressing de
-        l'appelant. Objectif p95 < 500 ms. Les filtres multi-valués sont en OU au sein d'un filtre, en ET entre filtres.
+        Catalogue actif public. Le dressing privé est disponible séparément sur /me/wardrobe.
+        Ordre par catégorie, popularité décroissante, nom puis identifiant. Conserver les mêmes
+        filtres pour la page suivante. Le studio demande 200 pièces.
       security:
-        - bearerAuth: []
         - {}
       parameters:
         - name: q
           in: query
-          description: Texte libre (nom, marque, modèle). Recherche trigramme + plein texte.
-          schema: { type: string, minLength: 2, maxLength: 80 }
+          description: Recherche partielle dans le nom, sans distinction de casse.
+          schema: { type: string }
         - name: family
           in: query
-          style: form
-          explode: false
-          schema: { type: array, items: { $ref: '#/components/schemas/GarmentFamily' }, maxItems: 5 }
+          schema: { $ref: '#/components/schemas/GarmentFamily' }
         - name: category
           in: query
-          style: form
-          explode: false
-          schema: { type: array, items: { $ref: '#/components/schemas/Slug' }, maxItems: 18 }
-        - name: brand
-          in: query
-          style: form
-          explode: false
-          schema: { type: array, items: { $ref: '#/components/schemas/Slug' }, maxItems: 10 }
-        - name: color
-          in: query
-          style: form
-          explode: false
-          schema: { type: array, items: { $ref: '#/components/schemas/ColorName' }, maxItems: 6 }
-        - name: universe
-          in: query
-          style: form
-          explode: false
-          schema: { type: array, items: { $ref: '#/components/schemas/Slug' }, maxItems: 13 }
-        - name: fit
-          in: query
-          schema: { type: string, enum: [slim, regular, relaxed, oversized, baggy, cropped] }
-        - name: season
-          in: query
-          schema: { type: string, enum: [spring_summer, fall_winter, all_season] }
-        - name: includeMine
-          in: query
-          schema: { type: boolean, default: false }
-        - name: sort
-          in: query
-          schema: { type: string, enum: [relevance, popular, new], default: relevance }
+          schema: { $ref: '#/components/schemas/Slug' }
         - $ref: '#/components/parameters/Cursor'
-        - $ref: '#/components/parameters/Limit'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 100 }
       responses:
         '200':
           description: Page de pièces.

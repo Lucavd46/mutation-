@@ -8,6 +8,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mutation/app.dart';
 import 'package:mutation/core/config.dart';
+import 'package:mutation/core/session.dart';
 
 import 'helpers.dart';
 
@@ -18,6 +19,7 @@ void main() {
   final handle = 'e2e_$run';
 
   testWidgets('compte → publication → mutation entre utilisateurs → arbre', (t) async {
+    phoneOnLinux(t);
     expect((await api.get('/health')).data['db'], 'ok', reason: 'API $kDefaultApiBaseUrl injoignable');
     final catalog = [for (final g in (await api.get('/catalog/garments', queryParameters: {'limit': 200})).data['data'] as List) g as Map];
     expect(catalog, hasLength(200));
@@ -25,7 +27,7 @@ void main() {
     final searched = catalog.singleWhere((g) => g['name'] == 'Pull côtelé caramel');
     Map firstOf(String fam, [Set<String> exclude = const {}]) => catalog.firstWhere((g) => g['family'] == fam && !exclude.contains(g['id']));
 
-    await t.pumpWidget(const ProviderScope(child: MutationApp()));
+    await t.pumpWidget(const ProviderScope(retry: networkRetry, child: MutationApp()));
 
     // 1. Création de compte
     await tapKey(t, 'welcome.register');

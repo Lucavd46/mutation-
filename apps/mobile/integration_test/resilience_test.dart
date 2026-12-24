@@ -81,9 +81,7 @@ void main() {
 
   testWidgets('trois comptes, trois générations, réseau instable', timeout: Timeout.none, (t) async {
     expect((await dio.get('/health')).data['db'], 'ok', reason: 'API $kDefaultApiBaseUrl injoignable');
-    t.view.physicalSize = const Size(1080, 2340);
-    t.view.devicePixelRatio = 2.625;
-    addTearDown(t.view.reset);
+    phoneOnLinux(t);
     final relay = await _Relay.start(kDefaultApiBaseUrl);
     addTearDown(relay.stop);
     final store = TokenStore();
@@ -91,7 +89,7 @@ void main() {
     addTearDown(() => store.write('baseUrl', null));
     Future<void> launch() => t.pumpWidget(KeyedSubtree(
       key: UniqueKey(),
-      child: ProviderScope(overrides: [tokenStoreProvider.overrideWithValue(store)], child: const MutationApp()),
+      child: ProviderScope(retry: networkRetry, overrides: [tokenStoreProvider.overrideWithValue(store)], child: const MutationApp()),
     ));
 
     final catalog = [for (final g in (await dio.get('/catalog/garments', queryParameters: {'limit': 200})).data['data'] as List) g as Map];
@@ -266,17 +264,20 @@ void main() {
     await pumpUntil(t, find.text('@$chloe'.toUpperCase()));
     debugPrint('ÉTAPE 5 relance hors ligne, session conservée');
 
-    // ============ Rotation : aucun débordement sur les onglets ============
-    t.view.physicalSize = const Size(2340, 1080);
-    for (final tab in ['nav.0', 'nav.1', 'nav.3', 'nav.2']) {
-      await tapKey(t, tab);
-      await t.pump(const Duration(milliseconds: 600));
-      final e = t.takeException();
-      debugPrint(e == null ? 'PAYSAGE $tab : aucune erreur' : 'PAYSAGE $tab : ${'$e'.split('\n').first}');
-      await shot(t, "9${{'nav.0': 4, 'nav.1': 5, 'nav.3': 6, 'nav.2': 7}[tab]}-paysage-${tab.replaceAll('.', '-')}");
+    // ============ Rotation (vue simulée, Linux seulement) ============
+    if (Platform.isLinux) {
+      final portrait = t.view.physicalSize;
+      t.view.physicalSize = portrait.flipped;
+      for (final (i, tab) in ['nav.0', 'nav.1', 'nav.3', 'nav.2'].indexed) {
+        await tapKey(t, tab);
+        await t.pump(const Duration(milliseconds: 600));
+        final e = t.takeException();
+        debugPrint(e == null ? 'PAYSAGE $tab : aucune erreur' : 'PAYSAGE $tab : ${'$e'.split('\n').first}');
+        await shot(t, '9${i + 4}-paysage-nav-${tab.substring(4)}');
+      }
+      t.view.physicalSize = portrait;
+      await t.pump(const Duration(milliseconds: 500));
     }
-    t.view.physicalSize = const Size(1080, 2340);
-    await t.pump(const Duration(milliseconds: 500));
     expect(relay.seen.where((s) => s == 'POST /v1/outfits').length, 2, reason: 'une requête par publication acceptée');
   });
 }

@@ -6,6 +6,18 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Sous Linux seulement (sur Android, l'écran réel compte) : impose un téléphone, avec ses barres système,
+/// pour retrouver les mêmes éléments hors écran que sur l'émulateur. SCREEN_FORMAT=petit → 360 × 640 dp.
+void phoneOnLinux(WidgetTester t) {
+  if (!Platform.isLinux) return;
+  const small = String.fromEnvironment('SCREEN_FORMAT') == 'petit';
+  const dpr = small ? 2.0 : 2.625, top = small ? 24.0 : 34.0;
+  t.view.devicePixelRatio = dpr;
+  t.view.physicalSize = small ? const Size(720, 1280) : const Size(1080, 2340);
+  t.view.padding = t.view.viewPadding = const FakeViewPadding(top: top * dpr, bottom: 48 * dpr);
+  addTearDown(t.view.reset);
+}
+
 Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 30)}) async {
   final end = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(end)) {

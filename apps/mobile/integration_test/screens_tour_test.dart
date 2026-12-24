@@ -234,7 +234,7 @@ void main() {
       final store = TokenStore();
       Future<void> launch() => t.pumpWidget(KeyedSubtree(
         key: UniqueKey(),
-        child: ProviderScope(
+        child: ProviderScope(retry: networkRetry, 
           overrides: [
             tokenStoreProvider.overrideWithValue(store),
             wardrobePickerProvider.overrideWithValue((_) async => Uint8List.fromList(photo)),

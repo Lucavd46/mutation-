@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
 import { badRequest, Problem } from '../common/problem';
 import { UUID_RE, V } from '../common/validate';
-import { AuthUser, CurrentUser, Public } from '../auth/auth.guard';
+import { AuthUser, CurrentUser, ExpiredAsGuest, Public } from '../auth/auth.guard';
 import { garmentInclude } from '../outfits/includes';
 import { Access } from './access';
 import { eraseFiles, releaseImported, UPLOAD_DIR } from './imported';
@@ -260,7 +260,7 @@ export class WardrobeController {
   @RateLimit('upload', 30, 10 * 60_000, 'user') @Post('uploads') @HttpCode(201) upload(@CurrentUser() u: AuthUser, @Body() b: any) { return this.w.createUpload(u.id, b); }
   @RateLimit('upload-content', 30, 10 * 60_000, 'user') @Put('uploads/:id/content') content(@CurrentUser() u: AuthUser, @Param('id') id: string, @Req() req: FastifyRequest) { return this.w.putContent(u.id, id, req.body, req.headers['content-type']); }
   @Post('uploads/:id/complete') complete(@CurrentUser() u: AuthUser, @Param('id') id: string) { return this.w.complete(u.id, id); }
-  @Public() @Get('media/:id') media(@Param('id') id: string, @Res() res: FastifyReply, @CurrentUser() u?: AuthUser) { return this.w.media(u?.id, id, res); }
+  @Public() @ExpiredAsGuest() @Get('media/:id') media(@Param('id') id: string, @Res() res: FastifyReply, @CurrentUser() u?: AuthUser) { return this.w.media(u?.id, id, res); }
 
   @Get('me/wardrobe') wardrobe(@CurrentUser() u: AuthUser) { return this.w.wardrobe(u.id); }
   @Post('me/wardrobe') @HttpCode(201) add(@CurrentUser() u: AuthUser, @Body() b: any) { return this.w.addToWardrobe(u.id, b); }

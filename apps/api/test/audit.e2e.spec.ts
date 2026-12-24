@@ -197,6 +197,8 @@ describe('session et statut du compte', () => {
       for (const url of ['/feed', '/catalog/garments', `/users/${u.id}`]) expect((await call('GET', url, token)).body.code).toBe('TOKEN_EXPIRED');
     }
     expect((await call('GET', '/health', expired)).status).toBe(200);
+    // Photos : jamais 401 (une image publique ne doit pas disparaître quand le jeton expire).
+    expect((await call('GET', '/media/00000000-0000-4000-8000-000000000000', expired)).status).toBe(404);
     expect((await call('POST', '/auth/login', expired, { email: u.email, password: 'mot-de-passe-solide' })).status).toBe(200);
     expect((await call('GET', '/feed')).status).toBe(200);
     expect((await call('GET', '/feed?mode=following')).status).toBe(401);

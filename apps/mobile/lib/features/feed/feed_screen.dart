@@ -228,8 +228,14 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                 if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
               ])),
             ))),
-            const SizedBox(width: 10),
-            SingleChildScrollView(reverse: true, child:
+            const SizedBox(width: 74),
+          ])),
+        ]),
+      ),
+      // Sur toute la hauteur, et non sous les repères : sur un petit écran, le cœur était coupé en deux.
+      Align(alignment: Alignment.bottomRight, child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 4, 12, 12),
+        child: SingleChildScrollView(reverse: true, child:
               Column(mainAxisSize: MainAxisSize.min, children: [
                 RailButton(key: Key('feed.like.${o.id}'), label: '${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', semantic: 'J\'aime, ${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, toggle: true, onTap: () => toggleLike(context, ref, o, rebuild)),
                 const SizedBox(height: 8),
@@ -261,10 +267,8 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                   },
                 ),
               ]),
-            ),
-          ])),
-        ]),
-      ),
+        ),
+      )),
     ]);
   }
 }

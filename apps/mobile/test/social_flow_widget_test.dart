@@ -432,6 +432,10 @@ void main() {
       await t.enterText(_k('login.password'), 'mot-de-passe');
       await _tap(t, 'login.submit');
       expect(t.takeException(), isNull, reason: 'fil');
+      if (text == 1 && size.height >= 640) {
+        final like = t.getRect(_k('feed.like.o1')), tabs = t.getRect(_k('feed.drop'));
+        expect(like.top, greaterThanOrEqualTo(tabs.bottom), reason: 'cœur coupé en haut du fil');
+      }
       final builderErrors = t.takeException(); // le studio est vérifié dans ses propres tests
       expect(builderErrors, isNull);
       final router = _container(t).read(routerProvider);

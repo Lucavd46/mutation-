@@ -110,6 +110,7 @@ jobs:
     name: Image Docker de l'API (test local)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env: { JWT_SECRET: '' } # comme chez luca : le secret est créé par l'image
     steps:
       - uses: actions/checkout@v4
       - name: Construire et démarrer la pile locale

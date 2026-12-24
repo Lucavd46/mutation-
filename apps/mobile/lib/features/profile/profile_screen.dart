@@ -89,7 +89,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ]),
               const SizedBox(height: 8),
-              Text('@${me.user.handle}'.toUpperCase(), key: const Key('profile.handle'), style: MuText.d1),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('@${me.user.handle}'.toUpperCase(), key: const Key('profile.handle'), style: MuText.d1)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [for (final u in me.universes) MuTag(u)]),
               const SizedBox(height: 16),

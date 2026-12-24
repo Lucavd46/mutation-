@@ -8,9 +8,13 @@ import 'package:mutation/features/builder/builder_screen.dart';
 import 'builder_screen_test.dart' show FakeApi, loadFonts;
 
 class _SearchApi extends FakeApi {
+  _SearchApi(this.colors);
+  final bool colors;
   int catalogCalls = 0, wardrobeCalls = 0;
-  final tee = Garment(id: 'tee', name: 'Été cassé', category: 'tshirt', family: Family.top, imagePath: null);
-  final pants = Garment(id: 'pants', name: 'Ample noir', category: 'cargo', family: Family.bottom, imagePath: null);
+  late final tee = Garment(id: 'tee', name: 'Été cassé', category: 'tshirt', family: Family.top, imagePath: null,
+      colors: colors ? ['blanc'] : [], universes: colors ? ['skate'] : []);
+  late final pants = Garment(id: 'pants', name: 'Ample noir', category: 'cargo', family: Family.bottom, imagePath: null,
+      colors: colors ? ['noir délavé'] : [], universes: colors ? ['opium'] : []);
 
   @override
   Future<List<Garment>> catalog() async {
@@ -52,11 +56,11 @@ Future<void> _type(WidgetTester t, String value) async {
   await t.pumpAndSettle();
 }
 
-Future<_SearchApi> _open(WidgetTester t, {bool mutation = false}) async {
+Future<_SearchApi> _open(WidgetTester t, {bool mutation = false, bool colors = false}) async {
   t.view.physicalSize = const Size(1080, 2340);
   t.view.devicePixelRatio = 2.625;
   addTearDown(t.view.reset);
-  final api = _SearchApi();
+  final api = _SearchApi(colors);
   await t.pumpWidget(ProviderScope(
     overrides: [apiProvider.overrideWithValue(api)],
     child: MaterialApp(
@@ -100,6 +104,29 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     expect(api.catalogCalls, 1);
     expect(api.wardrobeCalls, 0);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('4-09 · filtres couleur et univers, au pouce et combinés à la recherche', (t) async {
+    await _open(t, colors: true);
+    for (final id in ['search.filter.color', 'search.filter.universe']) {
+      expect(t.getSize(_find(id)).height, greaterThanOrEqualTo(48));
+      expect(t.getCenter(_find(id)).dy, greaterThan(2340 / 2.625 / 2), reason: 'dans la moitié basse');
+    }
+    await _tap(t, 'search.filter.color');
+    expect(_find('search.color.rouge'), findsNothing, reason: 'aucune pièce rouge');
+    await _tap(t, 'search.color.noir');
+    expect(_find('search.garment.pants'), findsOneWidget);
+    expect(_find('search.garment.tee'), findsNothing);
+    expect(find.text('COULEUR : NOIR'), findsOneWidget);
+    await _type(t, 'cargo noir');
+    expect(_find('search.garment.pants'), findsOneWidget);
+    await _tap(t, 'search.color.noir');
+    await _tap(t, 'search.clear');
+    await _tap(t, 'search.filter.universe');
+    await _tap(t, 'search.universe.skate');
+    expect(_find('search.garment.tee'), findsOneWidget);
+    expect(_find('search.garment.pants'), findsNothing);
     expect(t.takeException(), isNull);
   });
 

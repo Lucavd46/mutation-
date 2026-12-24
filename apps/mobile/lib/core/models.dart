@@ -17,19 +17,29 @@ String familyLabel(Family f) => switch (f) {
       Family.accessory => 'ACCESSOIRES',
     };
 
+double? _aspect(Map? image) {
+  final w = image?['width'], h = image?['height'];
+  return w is num && h is num && w > 0 && h > 0 ? w / h : null;
+}
+
 class Garment {
-  Garment({required this.id, required this.name, required this.category, required this.family, required this.imagePath, this.dominant});
+  Garment({required this.id, required this.name, required this.category, required this.family, required this.imagePath, this.dominant,
+      this.colors = const [], this.universes = const [], this.fit, this.imageAspect});
   final String id, name, category;
   final Family family;
   final String? imagePath;
-  final String? dominant;
+  final String? dominant, fit;
+  final List<String> colors, universes;
+  /// Largeur / hauteur de l'image, si l'API la donne (photos importées de toutes proportions).
+  final double? imageAspect;
   bool get isPrincipal => family != Family.accessory;
   bool isPrivate = false; // pièce importée du dressing (visible par son seul propriétaire)
 
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'category': category,
         'family': switch (family) { Family.top => 'TOP', Family.outerwear => 'OUTERWEAR', Family.bottom => 'BOTTOM', Family.footwear => 'FOOTWEAR', Family.accessory => 'ACCESSORY' },
-        'image': imagePath == null ? null : {'variants': {'medium': imagePath}, if (dominant != null) 'dominantColor': dominant},
+        'image': imagePath == null ? null : {'variants': {'medium': imagePath}, if (dominant != null) 'dominantColor': dominant, if (imageAspect != null) ...{'width': imageAspect, 'height': 1}},
+        if (isPrivate) 'isPrivate': true,
       };
 
   factory Garment.fromJson(Map<String, dynamic> j) => Garment(
@@ -39,6 +49,10 @@ class Garment {
         family: familyOf(j['family'] as String),
         imagePath: (j['image'] as Map?)?['variants']?['medium'] as String?,
         dominant: (j['image'] as Map?)?['dominantColor'] as String?,
+        colors: [for (final c in (j['colors'] as List? ?? const [])) c as String],
+        universes: [for (final u in (j['universes'] as List? ?? const [])) u as String],
+        fit: j['fit'] as String?,
+        imageAspect: _aspect(j['image'] as Map?),
       )..isPrivate = j['isPrivate'] == true;
 }
 

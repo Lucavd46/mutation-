@@ -37,7 +37,7 @@ class RailButton extends StatelessWidget {
             width: 64,
             child: Column(children: [
               Container(
-                width: 52, height: 52, alignment: Alignment.center,
+                width: 52, height: 48, alignment: Alignment.center,
                 child: Icon(icon, size: 28, color: active ? MuColors.acc : MuColors.tx),
               ),
               FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: MuText.monoSm.copyWith(color: MuColors.tx))),

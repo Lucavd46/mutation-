@@ -88,9 +88,9 @@ void main() {
     await typeKey(t, 'register.password', 'mot-de-passe-e2e');
     await typeKey(t, 'register.birth', '2003-04-12');
     await t.testTextInput.receiveAction(TextInputAction.done);
-    await tapKey(t, 'register.universe.workwear');
-    await tapKey(t, 'register.terms');
-    await tapKey(t, 'register.submit');
+    await tapKey(t, 'register.universe.workwear', scroll: true);
+    await tapKey(t, 'register.terms', scroll: true);
+    await tapKey(t, 'register.submit', scroll: true);
     await pumpUntil(t, find.byKey(Key('feed.like.$g0')));
     await shot(t, '01-fil-enzo');
     debugPrint('ÉTAPE 1 Enzo voit G0 $g0');

@@ -291,7 +291,10 @@ void main() {
       await capture('06-inscription-vide');
       await tapScrolled('register.submit');
       await t.drag(find.byType(ListView).last, const Offset(0, 2000));
-      await pumpUntil(t, find.text('E-mail invalide'));
+      await t.pump(const Duration(seconds: 1));
+      if (find.text('E-mail invalide').evaluate().isEmpty) {
+        problem('inscription vide envoyée sans signaler les champs : hors écran, ils ne sont plus validés');
+      }
       await capture('07-inscription-erreurs');
       final handle = 'vega_$run';
       await tap(find.byKey(const Key('register.email')));

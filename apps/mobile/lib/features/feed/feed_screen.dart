@@ -199,6 +199,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     final o = widget.outfit;
     final onChanged = widget.onChanged;
     void rebuild() { if (mounted) setState(() {}); }
+    final railGap = MediaQuery.sizeOf(context).height < 700 ? 2.0 : 8.0; // petit écran : le cœur n'est plus coupé
     final me = ref.watch(sessionProvider).value;
     return Stack(fit: StackFit.expand, children: [
       const FlatLayBackground(),
@@ -231,11 +232,11 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
             SingleChildScrollView(reverse: true, child:
               Column(mainAxisSize: MainAxisSize.min, children: [
                 RailButton(key: Key('feed.like.${o.id}'), label: '${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', semantic: 'J\'aime, ${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, toggle: true, onTap: () => toggleLike(context, ref, o, rebuild)),
-                const SizedBox(height: 8),
+                SizedBox(height: railGap),
                 RailButton(key: Key('feed.save.${o.id}'), label: o.saved ? 'GARDÉE' : 'GARDER', semantic: 'Garder dans mes favoris', icon: o.saved ? Icons.bookmark : Icons.bookmark_border, active: o.saved, toggle: true, onTap: () => toggleSave(context, ref, o, rebuild)),
-                const SizedBox(height: 8),
+                SizedBox(height: railGap),
                 RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', semantic: 'ADN : voir la lignée', icon: Icons.account_tree_outlined, onTap: () => context.push('/lineage/${o.id}')),
-                const SizedBox(height: 8),
+                SizedBox(height: railGap),
                 RailButton(key: Key('feed.more.${o.id}'), label: 'PLUS', semantic: 'Plus d\'actions : collection, réagir, signaler, bloquer', icon: Icons.more_horiz, onTap: () => showOutfitActions(context, ref, o, onBlocked: widget.onBlocked)),
                 const SizedBox(height: 12),
                 _MutateButton(

@@ -14,7 +14,7 @@ class Collector(BaseHTTPRequestHandler):
             return self.send_error(413)
         self.connection.settimeout(15)
         data = self.rfile.read(int(length))
-        if not re.fullmatch(r"/[0-9]{2}[a-z]?-[a-z0-9-]{1,60}[.]png", self.path):
+        if not re.fullmatch(r"/(?:[a-z0-9]{1,12}-)?[0-9]{2}[a-z]?-[a-z0-9-]{1,60}[.]png", self.path):
             return self.send_error(404)
         if not data.startswith(SIGNATURE) or len(data) != int(length):
             return self.send_error(400)

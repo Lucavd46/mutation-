@@ -1,4 +1,15 @@
-# PROGRESS — 21/12/2026
+# PROGRESS — 24/12/2026
+
+## Reprise du sprint 3 · version 0.5.1
+
+Audit par 8 agents, corrections et nouveaux tests : `docs/AUDIT_SPRINT3.md`. Sprint 4 proposé, non commencé : `docs/SPRINT4_PROPOSITION.md`.
+
+| Contrôle | Avant | Maintenant |
+|---|---|---|
+| Tests API (PostgreSQL réel) | 38 | 65 |
+| Tests Flutter | 43 | 118 |
+| Contrôles du catalogue | 2, hors CI | 8, en CI |
+| Captures sur émulateur Android | 11 | parcours + tournée des écrans en deux formats (résultat dans la PR) |
 
 ## Sprint 3 · lot 4
 

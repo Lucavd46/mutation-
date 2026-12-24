@@ -1,15 +1,21 @@
-# MUTATION · reprise du sprint 3, catalogue
+# MUTATION · reprise
 
-La branche `codex/sprint-3-lot-4` de la PR #4 part de `claude/sprint-3-social` (PR #3). La branche `codex/sprint-3-catalogue-200` prolonge la PR #4. Laisser les PR séparées jusqu’à validation de Luca. Aucune fusion, aucun déploiement, aucun sprint 4. La décision D-030 est inchangée.
+État au 24/12/2026, version 0.5.1. La branche `claude/project-thread-tlq65y` part de `codex/sprint-3-catalogue-200` (PR #5). Pile de PR ouvertes, aucune fusionnée : #2 → #3 → #4 → #5 → celle-ci. Aucune fusion, aucun déploiement et **aucun développement du sprint 4** sans l'accord de luca. D-030 inchangée.
 
-## Vérification
+## Lire d'abord
 
-- Dans `apps/api`, lancer `npm ci`, `npx prisma generate`, `npx prisma migrate deploy`, `npm run build`, `node dist/seed/seed.js` puis `npm test` sur une base de test dédiée. Les deux migrations ajoutent les règles du défi et les licences Commons. Le seed est nécessaire pour les 200 pièces.
-- Dans `apps/mobile`, lancer `flutter pub get`, `flutter analyze` et `flutter test`. La CI lance les deux parcours d’intégration sur émulateur Android. Consulter le dernier commit de la PR pour les résultats et les artefacts privés, conservés 14 jours.
-- Sur deux téléphones ARM64, utiliser l’APK de test Wi-Fi avec des données fictives selon [le guide local](docs/TEST_DEUX_TELEPHONES.md). L’APK standard refuse le HTTP. Tester manuellement la destination du PNG et l’annulation du sélecteur Android.
+`DECISIONS.md` (D-041 à D-047 sont récentes), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
+
+## Vérifier
+
+- `apps/api` : `npm ci`, `npx prisma generate`, `npx prisma migrate deploy`, `npm run build`, `node dist/seed/seed.js`, `npm test`, sur une base de test. Relancer le seed met à jour les pièces existantes.
+- `apps/mobile` : `flutter pub get`, `flutter analyze`, `flutter test`. Si le compilateur s'arrête sans raison, supprimer `build/test_cache`.
+- Catalogue : `python3 -B scripts/catalog/test_catalog.py` et `scripts/catalog/garment_boxes.py --check` (Pillow, numpy).
+- Émulateur : seulement dans la CI (`scripts/ci/android_e2e.sh`). En local sans KVM : `xvfb-run flutter test integration_test/… -d linux`, à ne jamais présenter comme de l'Android.
 
 ## Limites
 
-- Le défi est initialisé à la demande à partir de 19 h à Paris. Le classement du fil est calculé par page. Le passeport suit les générations visibles et le replay reste dans l’application.
-- Le studio charge les 200 premières pièces. Si le catalogue grandit, utiliser le curseur de l’API pour charger la suite. Voir [le protocole CC0](docs/CATALOG.md).
-- Les alertes restent internes et les photos importées sont stockées localement. Pas de messagerie, de commentaire libre ni de détourage distant. Ne pas exposer le serveur de test sur Internet.
+- Suppression de compte et mot de passe oublié à faire avant la bêta (B-046). Autres points ouverts : B-047, B-048.
+- Limites de débit en mémoire : une seule instance d'API.
+- Fluidité, clavier Samsung, TalkBack et appareil photo non vérifiés sur un vrai téléphone.
+- Alertes internes seulement, photos importées sur disque local, pas de détourage. Ne pas exposer le serveur de test sur Internet.

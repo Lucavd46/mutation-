@@ -4,14 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../core/api.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 
 /// Pièces importées (dressing privé). Pas de nouvel essai automatique : une erreur reste affichée.
-final wardrobeProvider = FutureProvider.autoDispose<List<Garment>>((ref) => ref.read(apiProvider).wardrobe(), retry: (_, _) => null);
+final wardrobeProvider = FutureProvider.autoDispose<List<Garment>>((ref) {
+  ref.watch(accountIdProvider); // dressing privé : jamais celui du compte précédent
+  return ref.read(apiProvider).wardrobe();
+}, retry: (_, _) => null);
 
 /// Source d'image injectable (les tests n'ont ni galerie ni caméra). Renvoie les octets bruts, ou null si annulé.
 typedef PickImageBytes = Future<Uint8List?> Function(ImageSource source);
@@ -150,7 +153,7 @@ class WardrobeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-        title: Text('MON DRESSING', style: MuText.d3),
+        title: Text('MON DRESSING', style: MuText.mono),
       ),
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -225,12 +228,11 @@ class _WardrobeTile extends ConsumerWidget {
             child: Stack(children: [
               Positioned.fill(
                 child: Container(
-                  color: MuColors.floor,
+                  color: MuColors.floorLit,
                   padding: const EdgeInsets.all(4),
                   child: garment.imagePath == null
                       ? const SizedBox.shrink()
-                      : Image.network(api.imageUrl(garment.imagePath!), headers: Api.imageHeaders(api.imageUrl(garment.imagePath!)), fit: BoxFit.contain, excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: MuColors.tx3))),
+                      : GarmentImage(url: api.imageUrl(garment.imagePath!), side: 160, cacheWidth: 600, fallback: const Center(child: Icon(Icons.broken_image_outlined, color: MuColors.tx3))),
                 ),
               ),
               const Positioned(left: 0, top: 0, child: MuTag('PRIVÉ')),
@@ -348,7 +350,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
                     Expanded(
                       child: Form(
                         key: _form,
-                        child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
+                        child: ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(2000), padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
                           SizedBox(height: (MediaQuery.sizeOf(context).height * 0.38).clamp(200.0, 420.0), child: _cropper(_img!)),
                           const SizedBox(height: 8),
                           _cropControls(),
@@ -467,7 +469,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
 
   Widget _cropControls() {
     Widget b(String key, IconData icon, String label, VoidCallback onPressed) => Semantics(
-          button: true, label: label, excludeSemantics: true,
+          button: true, label: label, excludeSemantics: true, onTap: onPressed,
           child: SizedBox(
             width: 48, height: 48,
             child: IconButton(key: Key(key), tooltip: label, onPressed: onPressed, icon: Icon(icon, color: MuColors.tx),

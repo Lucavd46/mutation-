@@ -25,6 +25,8 @@ class ApiError implements Exception {
         'DAILY_DROP_CLOSED' => 'Le Drop est terminé. Ta participation n’a pas été publiée.',
         'DAILY_DROP_ALREADY_ENTERED' => 'Tu as déjà participé à ce Drop.',
         'DAILY_DROP_GARMENT_REQUIRED' => 'Garde la pièce imposée pour participer au Drop.',
+        'TOKEN_EXPIRED' => 'Session expirée. Reconnecte-toi.',
+        'COLLECTION_TITLE_TAKEN' => 'Tu as déjà une collection avec ce nom.',
         'VALIDATION_FAILED' => 'Certains champs sont invalides.',
         'NETWORK' => 'Serveur injoignable. Vérifie l\'adresse du serveur.',
         _ => fallback,
@@ -66,24 +68,34 @@ class Api {
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (o, h) async {
         final t = accessToken;
-        if (t != null && o.headers['authorization'] == null) o.headers['authorization'] = 'Bearer $t';
+        // Les routes /auth/ s'identifient par leur corps : un ancien jeton n'y a rien à faire.
+        if (t != null && !_isAuth(o) && o.headers['authorization'] == null) o.headers['authorization'] = 'Bearer $t';
         h.next(o);
       },
       onError: (e, h) async {
-        // 401 sur jeton expiré : une seule tentative de rotation, puis on rejoue la requête.
-        final isAuthCall = e.requestOptions.path.contains('/auth/');
-        if (e.response?.statusCode == 401 && !isAuthCall && e.requestOptions.extra['retried'] != true && await _refresh()) {
-          final o = e.requestOptions..extra['retried'] = true..headers['authorization'] = 'Bearer $accessToken';
-          try {
-            return h.resolve(await _dio.fetch(o));
-          } on DioException catch (e2) {
-            return h.next(e2);
-          }
+        // 401 sur jeton expiré (routes publiques comprises) : une seule rotation, puis on rejoue la requête une fois.
+        final o = e.requestOptions;
+        final sent = o.headers['authorization'];
+        if (e.response?.statusCode != 401 || _isAuth(o) || sent == null || o.extra['retried'] == true) return h.next(e);
+        if (accessToken == null) return h.next(e); // déconnecté pendant la requête
+        // Un autre 401 a pu déjà renouveler le jeton pendant cette requête : inutile de le tourner encore.
+        final renewed = accessToken != null && sent != 'Bearer $accessToken';
+        if (!renewed && !await _refresh()) {
+          // Jetons encore là = renouvellement impossible faute de réseau : ce n'est pas une déconnexion.
+          return h.next(accessToken == null ? e : DioException.connectionError(requestOptions: o, reason: 'Renouvellement de session impossible'));
         }
-        h.next(e);
+        o.extra['retried'] = true;
+        o.headers['authorization'] = 'Bearer $accessToken';
+        try {
+          return h.resolve(await _dio.fetch(o));
+        } on DioException catch (e2) {
+          return h.next(e2);
+        }
       },
     ));
   }
+
+  static bool _isAuth(RequestOptions o) => o.path.startsWith('/auth/');
 
   final Dio _dio;
   final TokenStore store;
@@ -141,9 +153,13 @@ class Api {
 
   Future<bool> _doRefresh() async {
     final rt = refreshToken;
-    if (rt == null) return false;
+    if (rt == null) {
+      await clearTokens(); // jeton expiré sans moyen de le renouveler
+      onSessionLost?.call();
+      return false;
+    }
     try {
-      final r = await _dio.post('/auth/refresh', data: {'refreshToken': rt}, options: Options(headers: {'authorization': null}));
+      final r = await _dio.post('/auth/refresh', data: {'refreshToken': rt});
       await _saveTokens(r.data as Map<String, dynamic>);
       return true;
     } on DioException catch (e) {
@@ -231,28 +247,37 @@ class Api {
 
   Future<Outfit> outfit(String id) => _wrap(() async => Outfit.fromJson((await _dio.get('/outfits/$id')).data as Map<String, dynamic>));
 
-  Future<List<Outfit>> myOutfits() => _wrap(() async {
-        final r = await _dio.get('/me/outfits', queryParameters: {'limit': 50});
-        return [for (final o in r.data['data'] as List) Outfit.fromJson(o as Map<String, dynamic>)];
-      });
+  /// L'auteur retire sa tenue ; dans l'arbre, elle devient un nœud fantôme.
+  Future<void> deleteOutfit(String id) => _wrap(() async => _dio.delete('/outfits/$id'));
+
+  static (List<Outfit>, String?) _page(Map j) =>
+      ([for (final o in j['data'] as List) Outfit.fromJson(o as Map<String, dynamic>)], j['page']?['nextCursor'] as String?);
+
+  Future<(List<Outfit>, String?)> _outfits(String path, String? cursor) =>
+      _wrap(() async => _page((await _dio.get(path, queryParameters: {'limit': 30, 'cursor': ?cursor})).data as Map));
+
+  Future<(List<Outfit>, String?)> myOutfits({String? cursor}) => _outfits('/me/outfits', cursor);
 
   List<Map<String, dynamic>> _items(List<Placement> items) => [for (final p in items) p.toItemJson()];
 
   /// `template` signale une tenue composée librement (rendu avec les transformations enregistrées).
   static const _canvas = {'schemaVersion': 1, 'aspectRatio': '9:16', 'background': {'kind': 'solid', 'color': '#1F1F1D'}, 'template': 'free'};
 
-  Future<Outfit> publish({required List<Placement> items, String? caption, Map<String, dynamic>? canvas}) => _wrap(() async {
-        final r = await _dio.post('/outfits', data: {'items': _items(items), 'canvas': canvas ?? _canvas, if (caption != null && caption.isNotEmpty) 'caption': caption});
+  /// Même clé au renvoi : le serveur rend la tenue déjà créée au lieu d'en publier une seconde.
+  Options? _once(String? key) => key == null ? null : Options(headers: {'Idempotency-Key': key});
+
+  Future<Outfit> publish({required List<Placement> items, String? caption, Map<String, dynamic>? canvas, String? idempotencyKey}) => _wrap(() async {
+        final r = await _dio.post('/outfits', data: {'items': _items(items), 'canvas': canvas ?? _canvas, if (caption != null && caption.isNotEmpty) 'caption': caption}, options: _once(idempotencyKey));
         onPublished?.call();
         return Outfit.fromJson(r.data as Map<String, dynamic>);
       });
 
-  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId}) => _wrap(() async {
+  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId, String? idempotencyKey}) => _wrap(() async {
         final r = await _dio.post('/outfits/$parentId/mutations', data: {
           'dailyDropId': ?dailyDropId,
           'items': _items(items), 'inheritedGarmentId': inheritedGarmentId, 'canvas': canvas ?? _canvas,
           if (caption != null && caption.isNotEmpty) 'caption': caption,
-        });
+        }, options: _once(idempotencyKey));
         onPublished?.call();
         return Outfit.fromJson(r.data as Map<String, dynamic>);
       });
@@ -282,10 +307,7 @@ class Api {
   // --- Social (sprint 3) ---
   Future<void> setLike(String outfitId, bool on) => _wrap(() async => on ? _dio.put('/outfits/$outfitId/like') : _dio.delete('/outfits/$outfitId/like'));
   Future<void> setSave(String outfitId, bool on) => _wrap(() async => on ? _dio.put('/outfits/$outfitId/save') : _dio.delete('/outfits/$outfitId/save'));
-  Future<List<Outfit>> saves() => _wrap(() async {
-        final r = await _dio.get('/me/saves', queryParameters: {'limit': 50});
-        return [for (final o in r.data['data'] as List) Outfit.fromJson(o as Map<String, dynamic>)];
-      });
+  Future<(List<Outfit>, String?)> saves({String? cursor}) => _outfits('/me/saves', cursor);
 
   /// Réactions prédéfinies (critique en 1 à 3 tags) — pas de texte libre.
   Future<Map<String, dynamic>> react(String outfitId, List<String> tags) =>
@@ -297,14 +319,15 @@ class Api {
   Future<String> follow(String userId) => _wrap(() async => (await _dio.put('/users/$userId/follow')).data['status'] as String);
   Future<void> unfollow(String userId) => _wrap(() async => _dio.delete('/users/$userId/follow'));
   Future<void> setBlock(String userId, bool on) => _wrap(() async => on ? _dio.put('/users/$userId/block') : _dio.delete('/users/$userId/block'));
+  Future<List<UserSummary>> blocks() => _wrap(() async {
+        final r = await _dio.get('/me/blocks');
+        return [for (final u in r.data['data'] as List) UserSummary.fromJson(u as Map<String, dynamic>)];
+      });
   Future<void> report({required String targetType, required String targetId, required String reason}) =>
       _wrap(() async => _dio.post('/reports', data: {'targetType': targetType, 'targetId': targetId, 'reason': reason}));
 
   Future<PublicProfile> profile(String userId) => _wrap(() async => PublicProfile.fromJson((await _dio.get('/users/$userId')).data as Map<String, dynamic>));
-  Future<List<Outfit>> userOutfits(String userId) => _wrap(() async {
-        final r = await _dio.get('/users/$userId/outfits', queryParameters: {'limit': 50});
-        return [for (final o in r.data['data'] as List) Outfit.fromJson(o as Map<String, dynamic>)];
-      });
+  Future<(List<Outfit>, String?)> userOutfits(String userId, {String? cursor}) => _outfits('/users/$userId/outfits', cursor);
   Future<PublicProfile> updateProfile({String? displayName, String? bio, bool? isPrivate}) => _wrap(() async {
         final r = await _dio.patch('/me/profile', data: {'displayName': ?displayName, 'bio': ?bio, 'isPrivate': ?isPrivate});
         return PublicProfile.fromJson(r.data as Map<String, dynamic>);
@@ -328,6 +351,12 @@ class Api {
       });
   Future<CollectionInfo> createCollection(String title) =>
       _wrap(() async => CollectionInfo.fromJson((await _dio.post('/me/collections', data: {'title': title})).data as Map<String, dynamic>));
+  Future<CollectionInfo> renameCollection(String id, String title) =>
+      _wrap(() async => CollectionInfo.fromJson((await _dio.patch('/me/collections/$id', data: {'title': title})).data as Map<String, dynamic>));
+  Future<void> deleteCollection(String id) => _wrap(() async => _dio.delete('/me/collections/$id'));
+  Future<(List<Outfit>, String?)> collectionOutfits(String id, {String? cursor}) => _wrap(() async =>
+      _page((await _dio.get('/collections/$id', queryParameters: {'limit': 30, 'cursor': ?cursor})).data['outfits'] as Map));
+  Future<void> removeFromCollection(String collectionId, String outfitId) => _wrap(() async => _dio.delete('/me/collections/$collectionId/outfits/$outfitId'));
   Future<void> addToCollection(String collectionId, String outfitId) => _wrap(() async => _dio.put('/me/collections/$collectionId/outfits/$outfitId'));
 
   // --- Dressing privé ---

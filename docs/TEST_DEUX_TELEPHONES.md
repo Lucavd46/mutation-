@@ -29,7 +29,7 @@ Autoriser le port 3000 dans le pare-feu du PC (réseau privé uniquement). Depui
 
 ## 3. Installer l'APK de test
 
-Dans la PR #4, ouvrir **Checks → CI → Summary** et télécharger l’artefact privé `mutation-lan-arm64-…`. Extraire `mutation-test-lan-arm64.apk` et installer la même version sur les deux appareils Android ARM64. Utiliser uniquement des comptes fictifs sur un réseau de confiance. La version `mutation-apk-…` exige HTTPS.
+Utiliser de préférence l'APK fourni par luca ou l'agent, signé avec la clé de test stable (D-047) : il se met à jour sans désinstaller. À défaut, dans la dernière PR, ouvrir **Checks → CI → Summary** et télécharger l'artefact `mutation-lan-arm64-…` : il est signé par une clé propre à chaque exécution, il faut donc désinstaller l'ancienne version. Le dépôt étant public, tout compte GitHub peut télécharger ces artefacts (B-048). Extraire `mutation-test-lan-arm64.apk` et installer la même version sur les deux appareils Android ARM64. Utiliser uniquement des comptes fictifs sur un réseau de confiance. La version `mutation-apk-…` exige HTTPS.
 
 Pour une compilation locale, l'APK de test réseau local autorise le HTTP en clair (B-019 : l'APK normal le refuse). Il est construit avec :
 

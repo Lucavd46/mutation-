@@ -17,19 +17,29 @@ String familyLabel(Family f) => switch (f) {
       Family.accessory => 'ACCESSOIRES',
     };
 
+double? _aspect(Map? image) {
+  final w = image?['width'], h = image?['height'];
+  return w is num && h is num && w > 0 && h > 0 ? w / h : null;
+}
+
 class Garment {
-  Garment({required this.id, required this.name, required this.category, required this.family, required this.imagePath, this.dominant});
+  Garment({required this.id, required this.name, required this.category, required this.family, required this.imagePath, this.dominant,
+      this.colors = const [], this.universes = const [], this.fit, this.imageAspect});
   final String id, name, category;
   final Family family;
   final String? imagePath;
-  final String? dominant;
+  final String? dominant, fit;
+  final List<String> colors, universes;
+  /// Largeur / hauteur de l'image, si l'API la donne (photos importées de toutes proportions).
+  final double? imageAspect;
   bool get isPrincipal => family != Family.accessory;
   bool isPrivate = false; // pièce importée du dressing (visible par son seul propriétaire)
 
   Map<String, dynamic> toJson() => {
         'id': id, 'name': name, 'category': category,
         'family': switch (family) { Family.top => 'TOP', Family.outerwear => 'OUTERWEAR', Family.bottom => 'BOTTOM', Family.footwear => 'FOOTWEAR', Family.accessory => 'ACCESSORY' },
-        'image': imagePath == null ? null : {'variants': {'medium': imagePath}, if (dominant != null) 'dominantColor': dominant},
+        'image': imagePath == null ? null : {'variants': {'medium': imagePath}, if (dominant != null) 'dominantColor': dominant, if (imageAspect != null) ...{'width': imageAspect, 'height': 1}},
+        if (isPrivate) 'isPrivate': true,
       };
 
   factory Garment.fromJson(Map<String, dynamic> j) => Garment(
@@ -39,6 +49,10 @@ class Garment {
         family: familyOf(j['family'] as String),
         imagePath: (j['image'] as Map?)?['variants']?['medium'] as String?,
         dominant: (j['image'] as Map?)?['dominantColor'] as String?,
+        colors: [for (final c in (j['colors'] as List? ?? const [])) c as String],
+        universes: [for (final u in (j['universes'] as List? ?? const [])) u as String],
+        fit: j['fit'] as String?,
+        imageAspect: _aspect(j['image'] as Map?),
       )..isPrivate = j['isPrivate'] == true;
 }
 
@@ -138,13 +152,14 @@ class Outfit {
 
 class LineageNode {
   LineageNode({required this.id, required this.parentId, required this.generation, required this.author, required this.inherited,
-      required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false, this.freeLayout = false});
-  final bool locked, freeLayout;
+      required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false, this.freeLayout = false, this.ghost = false, this.isPublic = true});
+  /// `ghost` : tenue supprimée par son auteur, gardée anonyme pour ne pas couper la lignée.
+  final bool locked, freeLayout, ghost, isPublic;
   List<Placement>? get placements => _placements(freeLayout, pieces);
   // D-034 : une tenue publique peut contenir une pièce du dressing privé.
   // Le serveur masque les pièces des nœuds non accessibles.
   bool get visible => !locked && pieces.isNotEmpty;
-  bool get exportable => visible && !pieces.any((p) => p.garment.isPrivate);
+  bool get exportable => visible && isPublic && !ghost && !pieces.any((p) => p.garment.isPrivate);
   final String id;
   final String? parentId;
   final int generation, survivalStreak, children, descendants;
@@ -154,7 +169,11 @@ class LineageNode {
 
   factory LineageNode.fromJson(Map<String, dynamic> j) => LineageNode(
         freeLayout: j['freeLayout'] == true,
-        locked: j['status'] == 'locked' || j['status'] == 'hidden' || (j['visibility'] ?? 'public') != 'public',
+        // Seul `status` dit ce que ce lecteur peut voir : l'auteur et ses abonnés voient une tenue « followers ».
+        locked: j['status'] == 'locked' || j['status'] == 'hidden',
+        ghost: j['status'] == 'ghost',
+        // `exportable` (serveur) complète la règle locale : jamais d'image d'une tenue non publique.
+        isPublic: (j['visibility'] ?? 'public') == 'public' && j['exportable'] != false,
         id: j['id'] as String,
         parentId: j['parentId'] as String?,
         generation: j['generation'] as int,

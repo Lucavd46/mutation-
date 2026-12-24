@@ -2,16 +2,18 @@
 services:
   db:
     image: pgvector/pgvector:pg18
+    restart: unless-stopped
     environment: { POSTGRES_USER: mutation, POSTGRES_PASSWORD: mutation, POSTGRES_DB: mutation }
     volumes: [db:/var/lib/postgresql]
-    healthcheck: { test: ["CMD", "pg_isready", "-U", "mutation"], interval: 3s, retries: 30 }
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mutation"], interval: 3s, retries: 30 }
   api:
     build: ./apps/api
+    restart: unless-stopped
     depends_on: { db: { condition: service_healthy } }
     environment:
       DATABASE_URL: postgresql://mutation:mutation@db:5432/mutation
-      # Secret local de test (≥ 32 caractères) — à changer, jamais utilisé hors réseau local.
-      JWT_SECRET: ${JWT_SECRET:-change-me-local-test-secret-0123456789abcdef}
+      # Vide : un secret aléatoire est créé au premier démarrage et gardé dans le volume `secrets`.
+      JWT_SECRET: ${JWT_SECRET:-}
     ports: ["0.0.0.0:3000:3000"]
-    volumes: [uploads:/data/uploads]
-volumes: { db: {}, uploads: {} }
+    volumes: [uploads:/data/uploads, secrets:/data/secrets]
+volumes: { db: {}, uploads: {}, secrets: {} }

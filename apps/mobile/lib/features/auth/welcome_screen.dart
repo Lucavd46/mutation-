@@ -2,7 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/session.dart';
+import '../../core/config.dart';
+import '../../core/models.dart';
 import '../../core/theme.dart';
+import '../../widgets/flat_lay.dart';
+import '../../widgets/garment_layout.dart';
 import '../../widgets/ui.dart';
 
 class WelcomeScreen extends ConsumerWidget {
@@ -14,15 +18,25 @@ class WelcomeScreen extends ConsumerWidget {
       body: SafeArea(
         child: Stack(children: [
           const Positioned.fill(child: RegistrationMarks()),
-          Padding(
+          // Défile si la hauteur manque (petit écran, grande police) ; sinon le texte reste calé en bas.
+          CustomScrollView(slivers: [SliverFillRemaining(hasScrollBody: false, child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const Text('MUTATION', style: TextStyle(fontFamily: MuFonts.display, fontSize: 20, letterSpacing: 2, color: MuColors.tx)),
                 const Spacer(),
-                const MuTag('LAB · v0.4'),
+                const MuTag('LAB · v$kAppVersion'),
               ]),
-              const Spacer(),
+              if (ref.watch(sessionExpiredProvider))
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text('Session expirée. Reconnecte-toi pour retrouver ton compte.', key: const Key('welcome.expired'), style: MuText.body.copyWith(color: MuColors.acc)),
+                  ),
+                ),
+              const Expanded(child: _WelcomeOutfit()),
+              const SizedBox(height: 12),
               const Text('CREATE.', style: MuText.hero),
               const Text('MUTATE.', style: TextStyle(fontFamily: MuFonts.display, fontSize: 64, height: 0.95, color: MuColors.acc)),
               const Text('INFLUENCE.', style: MuText.hero),
@@ -48,11 +62,46 @@ class WelcomeScreen extends ConsumerWidget {
                 ),
               ),
             ]),
-          ),
+          ))]),
         ]),
       ),
     );
   }
+}
+
+/// Une tenue du catalogue, embarquée dans l'application (visible sans serveur). Masquée si la hauteur manque.
+class _WelcomeOutfit extends StatelessWidget {
+  const _WelcomeOutfit();
+  static final _pieces = [
+    for (final (file, category, family) in const [('cargo_beige_v2', 'cargo', Family.bottom), ('hoodie_grey', 'hoodie', Family.top), ('runner_silver_v2', 'sneakers', Family.footwear)])
+      Garment(id: file, name: file, category: category, family: family, imagePath: '/static/garments/$file.webp'),
+  ];
+  static final _layout = autoLayout(_pieces);
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned.fill(
+            // Le cadre 9:16 a du vide en haut et en bas : on l'agrandit pour que la tenue remplisse la place.
+            child: LayoutBuilder(builder: (_, c) {
+              if (c.maxHeight < 180) return const SizedBox.shrink();
+              final h = c.maxHeight * 1.12, size = Size(h * 9 / 16, h);
+              return Center(
+                child: OverflowBox(
+                  maxWidth: size.width, maxHeight: size.height,
+                  child: SizedBox.fromSize(size: size, child: Stack(clipBehavior: Clip.none, children: [
+                    for (final p in _layout)
+                      Positioned.fromRect(
+                        rect: FlatLay.rectFor(p, size),
+                        child: GarmentImage(url: null, asset: 'assets/welcome/${p.garment.id}.webp', side: p.scale * size.width / 2, shadow: true),
+                      ),
+                  ])),
+                ),
+              );
+            }),
+          ),
+        ]),
+      );
 }
 
 Future<void> showServerDialog(BuildContext context, WidgetRef ref) async {

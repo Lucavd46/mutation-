@@ -3,18 +3,22 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { createReadStream, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
+import { RateLimit } from '../common/rate-limit';
+import { retryOnConflict, TX } from '../common/retry';
 import sharp from 'sharp';
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
-import { Problem } from '../common/problem';
+import { badRequest, Problem } from '../common/problem';
 import { UUID_RE, V } from '../common/validate';
-import { AuthUser, CurrentUser, Public } from '../auth/auth.guard';
+import { AuthUser, CurrentUser, ExpiredAsGuest, Public } from '../auth/auth.guard';
 import { garmentInclude } from '../outfits/includes';
+import { Access } from './access';
+import { eraseFiles, releaseImported, UPLOAD_DIR } from './imported';
 
-/** Stockage local des photos importées (remplacé par S3/R2 + URL présignées plus tard, ARCHITECTURE.md). */
-export const UPLOAD_DIR = process.env.UPLOAD_DIR ?? join(__dirname, '..', '..', 'uploads');
 const MAX_BYTES = 8 * 1024 * 1024;
 const MIME = ['image/jpeg', 'image/png', 'image/webp'];
+const TICKET_MS = 15 * 60_000;
+const ABANDONED_MS = 24 * 3600_000;
 const MAX_WARDROBE = 300;
 const MAX_DRAFTS = 50;
 const notFoundUpload = () => new Problem(404, 'UPLOAD_NOT_FOUND', 'Fichier introuvable');
@@ -22,7 +26,7 @@ const notFoundGarment = () => new Problem(404, 'GARMENT_NOT_FOUND', 'Pièce intr
 
 @Injectable()
 export class WardrobeService {
-  constructor(private readonly db: PrismaService, private readonly present: Present) {}
+  constructor(private readonly db: PrismaService, private readonly present: Present, private readonly access: Access) {}
 
   // ---------------------------------------------------------------- uploads
   async createUpload(userId: string, body: any) {
@@ -33,14 +37,27 @@ export class WardrobeService {
     if (mimeType && !MIME.includes(mimeType)) v.add('mimeType', 'ENUM');
     if (body?.bytes !== undefined && (typeof body.bytes !== 'number' || body.bytes < 1 || body.bytes > MAX_BYTES)) v.add('bytes', 'RANGE');
     v.done();
-    // Anti-abus simple : 30 envois en attente au plus.
-    if ((await this.db.upload.count({ where: { ownerId: userId, status: 'PENDING' } })) >= 30) throw new Problem(429, 'UPLOAD_RATE_LIMITED', 'Trop d\'envois en attente');
+    await this.purgeAbandoned(userId);
+    // Anti-abus simple : 30 envois en attente au plus. Un ticket expiré ne compte plus.
+    if ((await this.db.upload.count({ where: { ownerId: userId, status: 'PENDING', createdAt: { gte: new Date(Date.now() - TICKET_MS) } } })) >= 30) throw new Problem(429, 'UPLOAD_RATE_LIMITED', 'Trop d\'envois en attente');
     const id = crypto.randomUUID();
     const up = await this.db.upload.create({ data: { id, ownerId: userId, kind: 'GARMENT_CUTOUT', storageKey: `u/${userId}/${id}.webp`, mimeType: 'image/webp' } });
     return {
       upload: this.presentUpload(up), method: 'PUT', url: `/v1/uploads/${up.id}/content`,
-      headers: { 'content-type': mimeType }, expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
+      headers: { 'content-type': mimeType }, expiresAt: new Date(Date.now() + TICKET_MS).toISOString(),
     };
+  }
+
+  /** Envois de plus de 24 h jamais devenus une pièce : ligne et fichier effacés à l'envoi suivant (pas encore de tâche planifiée). */
+  private async purgeAbandoned(userId: string) {
+    const where = { ownerId: userId, kind: 'GARMENT_CUTOUT' as const, createdAt: { lt: new Date(Date.now() - ABANDONED_MS) }, garmentImages: { none: {} } };
+    const old = await this.db.upload.findMany({ where, select: { id: true, storageKey: true }, take: 100 });
+    if (!old.length) return;
+    // La condition est relue à la suppression : une pièce créée entre-temps garde sa photo.
+    const gone = new Set(old.map((u) => u.id));
+    await this.db.upload.deleteMany({ where: { ...where, id: { in: [...gone] } } });
+    (await this.db.upload.findMany({ where: { id: { in: [...gone] } }, select: { id: true } })).forEach((u) => gone.delete(u.id));
+    eraseFiles(old.filter((u) => gone.has(u.id)).map((u) => u.storageKey));
   }
 
   private presentUpload(u: { id: string; status: string; width: number | null; height: number | null }) {
@@ -87,7 +104,7 @@ export class WardrobeService {
 
   /**
    * Accès à une photo importée : le propriétaire toujours ; les autres seulement si la pièce
-   * figure dans une tenue publiée et publique (elle est alors transmissible dans la lignée).
+   * figure dans une tenue qu'ils peuvent ouvrir (publique, ou compte privé dont ils sont abonnés acceptés).
    * Le dressing privé n'est jamais servi à un tiers.
    */
   async media(viewerId: string | undefined, id: string, reply: FastifyReply) {
@@ -95,7 +112,7 @@ export class WardrobeService {
     const up = await this.db.upload.findUnique({ where: { id }, select: { ownerId: true, storageKey: true, status: true } });
     if (!up || up.status !== 'READY' || !up.storageKey.startsWith('u/')) throw notFoundUpload();
     if (up.ownerId !== viewerId) {
-      const shown = await this.db.outfitItem.count({ where: { garment: { imageUploadId: id }, outfit: { status: 'PUBLISHED', deletedAt: null, visibility: 'PUBLIC' } } });
+      const shown = await this.db.outfitItem.count({ where: { garment: { imageUploadId: id }, outfit: await this.access.outfitWhere(viewerId) } });
       if (!shown) throw notFoundUpload();
     }
     const file = join(UPLOAD_DIR, up.storageKey);
@@ -123,7 +140,7 @@ export class WardrobeService {
       await this.db.wardrobeItem.createMany({ data: [{ userId, garmentId, owned: body.owned === true }], skipDuplicates: true });
       return this.one(userId, garmentId);
     }
-    const name = v.str('name', { min: 2, max: 80 });
+    const name = v.str('name', { min: 2, max: 80, trim: true });
     const category = v.str('category', { max: 40 });
     const colors: string[] = Array.isArray(body.colors) ? body.colors.filter((c: unknown) => typeof c === 'string' && /^[a-z-]{2,20}$/.test(c)).slice(0, 3) : [];
     if (body.acceptedContentLicense !== true) v.add('acceptedContentLicense', 'MUST_ACCEPT');
@@ -138,7 +155,7 @@ export class WardrobeService {
     if (await this.db.garment.findFirst({ where: { imageUploadId: up.id }, select: { id: true } })) throw new Problem(409, 'UPLOAD_ALREADY_USED', 'Photo déjà utilisée');
     const g = await this.db.garment.create({
       data: {
-        source: 'USER_UPLOAD', ownerId: userId, categoryId: cat.id, name: name!.trim(), colorPrimary: colors[0] ?? 'unknown', colors,
+        source: 'USER_UPLOAD', ownerId: userId, categoryId: cat.id, name: name!, colorPrimary: colors[0] ?? 'unknown', colors,
         imageUploadId: up.id, licenseSource: 'USER_GRANT', licenseRef: `cgu:${new Date().toISOString().slice(0, 10)}`,
         wardrobe: { create: { userId, owned: true } },
       },
@@ -154,23 +171,25 @@ export class WardrobeService {
 
   async rename(userId: string, garmentId: string, body: any) {
     const v = new V(body);
-    const name = v.str('name', { min: 2, max: 80 });
+    const name = v.str('name', { min: 2, max: 80, trim: true });
     v.done();
     const g = UUID_RE.test(garmentId) ? await this.db.garment.findUnique({ where: { id: garmentId } }) : null;
     if (!g || g.ownerId !== userId) throw notFoundGarment();
-    await this.db.garment.update({ where: { id: garmentId }, data: { name: name!.trim() } });
+    await this.db.garment.update({ where: { id: garmentId }, data: { name: name! } });
     return this.one(userId, garmentId);
   }
 
   async remove(userId: string, garmentId: string) {
     if (!UUID_RE.test(garmentId)) throw notFoundGarment();
-    const g = await this.db.garment.findUnique({ where: { id: garmentId } });
-    await this.db.wardrobeItem.deleteMany({ where: { userId, garmentId } });
-    // Pièce importée déjà publiée : reste dans les tenues (lignée intacte), retirée des recherches.
-    if (g && g.ownerId === userId) {
-      if (g.usesCount > 0) await this.db.garment.update({ where: { id: garmentId }, data: { status: 'HIDDEN' } });
-      else await this.db.garment.delete({ where: { id: garmentId } });
-    }
+    const files = await retryOnConflict(() => this.db.$transaction(async (tx) => {
+      // Même verrou que la publication : une tenue en cours avec cette pièce passe avant ou après, jamais pendant.
+      await tx.$queryRaw`SELECT 1 AS ok FROM garments WHERE id = ${garmentId}::uuid FOR UPDATE`;
+      await tx.wardrobeItem.deleteMany({ where: { userId, garmentId } });
+      // Déjà publiée : reste dans les tenues (lignée intacte), retirée des recherches. Plus utilisée : photo effacée.
+      await tx.garment.updateMany({ where: { id: garmentId, ownerId: userId, status: 'ACTIVE' }, data: { status: 'HIDDEN' } });
+      return releaseImported(tx, (await tx.garment.findMany({ where: { id: garmentId, ownerId: userId }, select: { id: true } })).map((g) => g.id));
+    }, TX));
+    eraseFiles(files);
   }
 
   // ---------------------------------------------------------------- brouillons (Fit Builder)
@@ -181,6 +200,8 @@ export class WardrobeService {
     const p = body?.payload;
     if (!p || typeof p !== 'object' || Array.isArray(p) || !Number.isInteger(p.schemaVersion) || p.schemaVersion < 1) v.add('payload', 'SCHEMA_VERSION_REQUIRED');
     else if (JSON.stringify(p).length > 32_768) v.add('payload', 'TOO_LARGE');
+    // jsonb refuse le caractère NUL.
+    else if (/(?<!\\)(?:\\\\)*\\u0000/.test(JSON.stringify(p))) v.add('payload', 'INVALID_CHARACTER');
     v.done();
     return { parentOutfitId: parentOutfitId ?? null, payload: { ...p, inheritedGarmentId: inheritedGarmentId ?? p.inheritedGarmentId ?? null } };
   }
@@ -207,8 +228,14 @@ export class WardrobeService {
 
   async draft(userId: string, id: string) { return this.presentDraft(await this.ownDraft(userId, id)); }
 
+  /** Tenue parente disparue (ou inventée) : 400 explicite plutôt qu'une erreur de clé étrangère. */
+  private async checkParent(id: string | null) {
+    if (id && !(await this.db.outfit.count({ where: { id } }))) throw badRequest([{ field: 'parentOutfitId', code: 'NOT_FOUND' }]);
+  }
+
   async createDraft(userId: string, body: any) {
     const d = this.parseDraft(body);
+    await this.checkParent(d.parentOutfitId);
     if ((await this.db.outfitDraft.count({ where: { userId } })) >= MAX_DRAFTS) throw new Problem(422, 'DRAFT_LIMIT', `${MAX_DRAFTS} brouillons au maximum`);
     return this.presentDraft(await this.db.outfitDraft.create({ data: { userId, parentOutfitId: d.parentOutfitId, payload: d.payload } }));
   }
@@ -216,6 +243,7 @@ export class WardrobeService {
   async putDraft(userId: string, id: string, body: any) {
     const d = this.parseDraft(body);
     await this.ownDraft(userId, id);
+    await this.checkParent(d.parentOutfitId);
     return this.presentDraft(await this.db.outfitDraft.update({ where: { id }, data: { parentOutfitId: d.parentOutfitId, payload: d.payload } }));
   }
 
@@ -229,10 +257,10 @@ export class WardrobeService {
 export class WardrobeController {
   constructor(private readonly w: WardrobeService) {}
 
-  @Post('uploads') @HttpCode(201) upload(@CurrentUser() u: AuthUser, @Body() b: any) { return this.w.createUpload(u.id, b); }
-  @Put('uploads/:id/content') content(@CurrentUser() u: AuthUser, @Param('id') id: string, @Req() req: FastifyRequest) { return this.w.putContent(u.id, id, req.body, req.headers['content-type']); }
+  @RateLimit('upload', 30, 10 * 60_000, 'user') @Post('uploads') @HttpCode(201) upload(@CurrentUser() u: AuthUser, @Body() b: any) { return this.w.createUpload(u.id, b); }
+  @RateLimit('upload-content', 30, 10 * 60_000, 'user') @Put('uploads/:id/content') content(@CurrentUser() u: AuthUser, @Param('id') id: string, @Req() req: FastifyRequest) { return this.w.putContent(u.id, id, req.body, req.headers['content-type']); }
   @Post('uploads/:id/complete') complete(@CurrentUser() u: AuthUser, @Param('id') id: string) { return this.w.complete(u.id, id); }
-  @Public() @Get('media/:id') media(@Param('id') id: string, @Res() res: FastifyReply, @CurrentUser() u?: AuthUser) { return this.w.media(u?.id, id, res); }
+  @Public() @ExpiredAsGuest() @Get('media/:id') media(@Param('id') id: string, @Res() res: FastifyReply, @CurrentUser() u?: AuthUser) { return this.w.media(u?.id, id, res); }
 
   @Get('me/wardrobe') wardrobe(@CurrentUser() u: AuthUser) { return this.w.wardrobe(u.id); }
   @Post('me/wardrobe') @HttpCode(201) add(@CurrentUser() u: AuthUser, @Body() b: any) { return this.w.addToWardrobe(u.id, b); }

@@ -2,17 +2,22 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/api.dart';
 import '../../core/models.dart';
+import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import '../social/outfit_actions.dart';
+import '../social/social_screens.dart';
 import 'dna_studio.dart';
 import 'transmission.dart';
 
 /// Arbre complet de la lignée (depuis la racine) + chemin de la tenue sélectionnée surligné.
 final lineageProvider = FutureProvider.autoDispose
     .family<(Lineage, Set<String>), String>((ref, outfitId) async {
+      ref.watch(accountIdProvider); // les tenues visibles dépendent du lecteur
       final api = ref.read(apiProvider);
       final own = await api.lineage(outfitId);
       final path = {...own.ancestors.map((a) => a.id), outfitId};
@@ -21,7 +26,13 @@ final lineageProvider = FutureProvider.autoDispose
           own.focus.generation >= 12) {
         return (own, path);
       }
-      final full = await api.lineage(own.ancestors.first.id);
+      final Lineage full;
+      try {
+        full = await api.lineage(own.ancestors.first.id);
+      } on ApiError catch (e) {
+        if (e.status != 404) rethrow;
+        return (own, path); // racine supprimée : on garde la branche affichable
+      }
       return (mergeLineage(full, own, keepCursor: true), path);
     });
 
@@ -39,7 +50,7 @@ class LineageScreen extends ConsumerWidget {
         scrolledUnderElevation: 0,
         title: Text(
           'FASHION DNA',
-          style: MuText.mono.copyWith(color: MuColors.cobalt),
+          style: MuText.mono.copyWith(color: MuColors.cobaltText),
         ),
       ),
       body: data.when(
@@ -47,9 +58,18 @@ class LineageScreen extends ConsumerWidget {
           child: CircularProgressIndicator(color: MuColors.cobalt),
         ),
         error: (e, _) => Center(
-          child: TextButton(
-            onPressed: () => ref.invalidate(lineageProvider(outfitId)),
-            child: const Text('Lignée indisponible · Réessayer'),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$e', style: MuText.sm, textAlign: TextAlign.center),
+                TextButton(
+                  onPressed: () => ref.invalidate(lineageProvider(outfitId)),
+                  child: const Text('Lignée indisponible · Réessayer'),
+                ),
+              ],
+            ),
           ),
         ),
         data: (d) => _TreeView(
@@ -68,7 +88,7 @@ class TreeLayout {
   double width = 0, height = 0;
 }
 
-const _nodeW = 112.0, _nodeH = 150.0, _gapX = 20.0, _gapY = 56.0;
+const _nodeW = 128.0, _nodeH = 196.0, _gapX = 20.0, _gapY = 56.0;
 
 /// Disposition « tidy » simple : feuilles en séquence, parent centré au-dessus de ses enfants.
 TreeLayout layoutTree(List<LineageNode> nodes) {
@@ -198,21 +218,23 @@ class _TreeViewState extends ConsumerState<_TreeView> {
                     runSpacing: 6,
                     children: [
                       MuTag(
-                        '${s['descendants'] ?? 0} descendants',
+                        '${s['descendants'] ?? 0} descendant${(s['descendants'] ?? 0) > 1 ? 's' : ''}',
                         color: MuColors.cobalt,
                       ),
                       MuTag(
                         'G0 → G${s['maxGeneration'] ?? 0}',
                         color: MuColors.cobalt,
                       ),
-                      MuTag('${s['distinctStylists'] ?? 1} stylistes'),
-                      MuTag('${s['branches'] ?? 1} branches'),
+                      MuTag('${s['distinctStylists'] ?? 1} styliste${(s['distinctStylists'] ?? 1) > 1 ? 's' : ''}'),
+                      MuTag('${s['branches'] ?? 1} branche${(s['branches'] ?? 1) > 1 ? 's' : ''}'),
                     ],
                   ),
                   if (paths.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'SURVIVOR · ${paths.first.garment.name.toUpperCase()} · ${paths.first.span}',
+                      'SURVIVOR · ${paths.first.span} · ${paths.first.garment.name.toUpperCase()}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: MuText.mono.copyWith(color: MuColors.acc),
                     ),
                   ],
@@ -261,6 +283,11 @@ class _TreeViewState extends ConsumerState<_TreeView> {
                                     node: n,
                                     onPath: widget.path.contains(n.id),
                                     selected: n.id == widget.selected,
+                                  )
+                                : n.ghost
+                                ? const ColoredBox(
+                                    color: MuColors.s2,
+                                    child: Center(child: Text('TENUE\nSUPPRIMÉE', textAlign: TextAlign.center, style: MuText.monoSm)),
                                   )
                                 : const ColoredBox(
                                     color: MuColors.s2,
@@ -360,10 +387,10 @@ class _NodeCard extends ConsumerWidget {
     return Semantics(
       button: true,
       label:
-          'Génération ${node.generation}, @${node.author?.handle ?? 'anonyme'}',
+          'Génération ${node.generation}, ${node.ghost ? 'tenue supprimée' : '@${node.author?.handle ?? 'anonyme'}'}',
       child: InkWell(
         key: Key('node.${node.id}'),
-        onTap: () => _openNode(context, ref, node),
+        onTap: () => _openNode(context, ref, node, selected: selected),
         child: Container(
           decoration: BoxDecoration(
             color: MuColors.s1,
@@ -395,7 +422,7 @@ class _NodeCard extends ConsumerWidget {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        '@${node.author?.handle ?? 'anonyme'}',
+                        node.ghost ? 'supprimée' : '@${node.author?.handle ?? 'anonyme'}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: MuText.monoSm.copyWith(
@@ -418,8 +445,9 @@ class _NodeCard extends ConsumerWidget {
 Future<void> _openNode(
   BuildContext context,
   WidgetRef ref,
-  LineageNode n,
-) async {
+  LineageNode n, {
+  required bool selected,
+}) async {
   final api = ref.read(apiProvider);
   Outfit? o;
   try {
@@ -429,7 +457,9 @@ Future<void> _openNode(
     return;
   }
   if (!context.mounted) return;
-  final loggedIn = ref.read(sessionProvider).value != null;
+  final me = ref.read(accountIdProvider);
+  final loggedIn = me != null;
+  final mine = loggedIn && o.author?.id == me;
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: MuColors.s1,
@@ -453,9 +483,24 @@ Future<void> _openNode(
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      '@${o.author?.handle ?? 'anonyme'}',
-                      style: MuText.h2,
+                    child: InkWell(
+                      key: const Key('sheet.author'),
+                      onTap: o.author == null
+                          ? null
+                          : () {
+                              Navigator.pop(ctx);
+                              context.push('/user/${o!.author!.id}');
+                            },
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            n.ghost ? 'Tenue supprimée' : '@${o.author?.handle ?? 'anonyme'}${o.author == null ? '' : ' →'}',
+                            style: MuText.h2,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   if (o.isDemo) const MuTag('Démo'),
@@ -473,6 +518,21 @@ Future<void> _openNode(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(o.caption!, style: MuText.body),
                 ),
+              if (mine) _Reactions(outfitId: o.id),
+              // Favori modifiable ici aussi : la fiche s'ouvre depuis FAVORIS.
+              if (loggedIn && !n.ghost)
+                StatefulBuilder(builder: (_, set) => Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: MuButton(
+                    o!.saved ? 'Gardée en favori' : 'Garder en favori',
+                    key: const Key('sheet.save'), primary: false,
+                    icon: o.saved ? Icons.bookmark : Icons.bookmark_border,
+                    onPressed: () async {
+                      await toggleSave(context, ref, o!, () { if (ctx.mounted) set(() {}); });
+                      ref.invalidate(savesProvider);
+                    },
+                  ),
+                )),
               const SizedBox(height: 14),
               Row(
                 children: [
@@ -489,22 +549,91 @@ Future<void> _openNode(
                   const SizedBox(width: 10),
                   Expanded(
                     child: MuButton(
-                      o.myMutationId != null ? 'Déjà muté' : 'Mutate',
+                      o.myMutationId != null ? 'Déjà muté' : 'Muter',
                       key: const Key('sheet.mutate'),
-                      onPressed: loggedIn && o.canMutate
+                      // Invité : l'inscription s'ouvre au moment de muter, puis ramène ici (D-022).
+                      onPressed: (!loggedIn && !n.ghost) || o.canMutate
                           ? () {
                               Navigator.pop(ctx);
-                              context.push('/mutate/${o!.id}');
+                              final route = '/mutate/${o!.id}';
+                              context.push(loggedIn ? route : authRoute('/register', route));
                             }
                           : null,
                     ),
                   ),
                 ],
               ),
+              if (mine)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: TextButton.icon(
+                    key: const Key('sheet.delete'),
+                    style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+                    icon: const Icon(Icons.delete_outline, color: MuColors.red),
+                    label: Text('SUPPRIMER MA TENUE', style: MuText.mono.copyWith(color: MuColors.red)),
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      if (!await confirmDeleteOutfit(context, ref, o!) || !context.mounted) return;
+                      if (selected && context.canPop()) {
+                        context.pop();
+                      } else {
+                        ref.invalidate(lineageProvider);
+                      }
+                    },
+                  ),
+                ),
             ],
           ),
         ),
       ),
     ),
   );
+}
+
+final _reactions = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) {
+  ref.watch(accountIdProvider);
+  return ref.read(apiProvider).reactions(id);
+});
+
+/// Synthèse anonyme des réactions, montrée au créateur seulement : des totaux, jamais de pseudo.
+class _Reactions extends ConsumerWidget {
+  const _Reactions({required this.outfitId});
+  final String outfitId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final data = ref.watch(_reactions(outfitId));
+    return Padding(
+      key: const Key('sheet.reactions'),
+      padding: const EdgeInsets.only(top: 14),
+      child: data.when(
+        loading: () => const LinearProgressIndicator(color: MuColors.acc),
+        error: (_, _) => TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+          onPressed: () => ref.invalidate(_reactions(outfitId)),
+          child: const Text('Réactions indisponibles · Réessayer'),
+        ),
+        data: (r) {
+          final total = (r['total'] as num?)?.toInt() ?? 0;
+          if (total == 0) return const Text('Pas encore de réaction.', style: MuText.sm);
+          final labels = {for (final (slug, label) in kReactions) slug: label};
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$total PERSONNE${total > 1 ? 'S ONT' : ' A'} RÉAGI · ANONYME', style: MuText.mono),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final t in r['tags'] as List? ?? const [])
+                    MuTag('${labels[t['slug']] ?? t['slug']} ×${t['count']}', color: MuColors.acc),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }

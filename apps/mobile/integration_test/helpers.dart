@@ -6,6 +6,18 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Sous Linux seulement (sur Android, l'écran réel compte) : impose un téléphone, avec ses barres système,
+/// pour retrouver les mêmes éléments hors écran que sur l'émulateur. SCREEN_FORMAT=petit → 360 × 640 dp.
+void phoneOnLinux(WidgetTester t) {
+  if (!Platform.isLinux) return;
+  const small = String.fromEnvironment('SCREEN_FORMAT') == 'petit';
+  const dpr = small ? 2.0 : 2.625, top = small ? 24.0 : 34.0;
+  t.view.devicePixelRatio = dpr;
+  t.view.physicalSize = small ? const Size(720, 1280) : const Size(1080, 2340);
+  t.view.padding = t.view.viewPadding = const FakeViewPadding(top: top * dpr, bottom: 48 * dpr);
+  addTearDown(t.view.reset);
+}
+
 Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 30)}) async {
   final end = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(end)) {
@@ -22,8 +34,11 @@ Future<void> tapKey(WidgetTester t, String key, {bool scroll = false}) async {
     await t.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
   }
   await pumpUntil(t, f);
-  await t.ensureVisible(f.first);
-  await t.pump(const Duration(milliseconds: 100));
+  // Déjà touchable : ne rien faire défiler (dans le fil, ensureVisible changerait de tenue).
+  if (f.hitTestable().evaluate().isEmpty) {
+    await t.ensureVisible(f.first);
+    await t.pump(const Duration(milliseconds: 100));
+  }
   await t.tap(f.first);
   await t.pump(const Duration(milliseconds: 300));
 }
@@ -31,20 +46,38 @@ Future<void> tapKey(WidgetTester t, String key, {bool scroll = false}) async {
 Future<void> typeKey(WidgetTester t, String key, String text) async {
   final f = find.byKey(Key(key));
   await pumpUntil(t, f);
-  await t.ensureVisible(f);
+  if (f.hitTestable().evaluate().isEmpty) await t.ensureVisible(f);
   await t.enterText(f, text);
   await t.pump(const Duration(milliseconds: 100));
 }
 
 Future<void> goBack(WidgetTester t) async {
   // l'écran le plus haut de la pile porte le dernier bouton retour
+  await pumpUntil(t, find.byType(BackButton)); // la transition peut ne pas avoir commencé
   await t.tap(find.byType(BackButton).last);
   await t.pump(const Duration(milliseconds: 600));
 }
 
+/// Ouvre un onglet du studio, même sorti de la rangée défilante (liste paresseuse : hors écran, il n'existe pas).
+Future<void> tapTab(WidgetTester t, String name) async {
+  final tab = find.byKey(Key('tab.$name'));
+  final any = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('tab.'));
+  await pumpUntil(t, any);
+  final row = find.ancestor(of: any.first, matching: find.byType(Scrollable)).first;
+  if (tab.evaluate().isEmpty) {
+    await t.drag(row, const Offset(1000, 0));
+    await t.pump(const Duration(milliseconds: 300));
+  }
+  if (tab.evaluate().isEmpty) {
+    await t.drag(row, const Offset(-1000, 0));
+    await t.pump(const Duration(milliseconds: 300));
+  }
+  await tapKey(t, 'tab.$name');
+}
+
 /// Sélectionne une pièce du Fit Builder : onglet de sa famille, défilement jusqu'à la tuile, tap.
 Future<void> pickGarment(WidgetTester t, Map g) async {
-  await tapKey(t, 'tab.${(g['family'] as String).toLowerCase()}');
+  await tapTab(t, (g['family'] as String).toLowerCase());
   final tile = find.byKey(Key('garment.${g['id']}'));
   await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
   // centre la tuile (sinon elle peut rester sous la barre « Publier »)
@@ -55,8 +88,21 @@ Future<void> pickGarment(WidgetTester t, Map g) async {
 }
 
 
+/// Déconnexion depuis l'onglet PROFIL : réglages, puis confirmation.
+Future<void> logout(WidgetTester t) async {
+  await tapKey(t, 'nav.2');
+  await tapKey(t, 'profile.settings');
+  await t.pump(const Duration(milliseconds: 400));
+  await tapKey(t, 'profile.logout');
+  await tapKey(t, 'logout.confirm');
+  await pumpUntil(t, find.byKey(const Key('welcome.login')));
+}
+
 /// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
-Future<void> shot(WidgetTester t, String name) async {
+/// [pixelRatio] : taille du PNG par rapport aux pixels physiques (0,5 par défaut, suffisant en CI).
+/// SHOTS_PREFIX : préfixe du nom de fichier (ex. `petit-`), pour enchaîner plusieurs formats sur le même collecteur.
+Future<void> shot(WidgetTester t, String name, {double pixelRatio = 0.5}) async {
+  name = '${const String.fromEnvironment('SHOTS_PREFIX')}$name';
   const dir = String.fromEnvironment('SHOTS_DIR');
   const runner = bool.fromEnvironment('SHOTS_ON_RUNNER');
   if (dir.isEmpty && !runner) return;
@@ -65,7 +111,7 @@ Future<void> shot(WidgetTester t, String name) async {
     final view = t.binding.renderViews.first;
     final layer = view.debugLayer! as OffsetLayer;
     // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
-    final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: 0.5);
+    final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: pixelRatio);
     final png = await img.toByteData(format: ui.ImageByteFormat.png);
     img.dispose();
     if (png == null) throw TestFailure('Capture vide pour $name');

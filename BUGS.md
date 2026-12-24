@@ -17,8 +17,8 @@
 | B-013 | e-lab/core | `navigator.vibrate` bloqué par Chrome avant le premier geste (erreur console) | Rendu | corrigé |
 | B-014 | e-lab/profile | Tenue de couverture du profil limitée par le format large (~66 % de la hauteur) | CTO | ouvert, mineur |
 | B-015 | prototypes/b-specimen | 1 erreur console à l'ouverture de la page (vue par Playwright MCP le 20/12), non analysée | outillage (check-tools) | ouvert, à qualifier |
-| B-016 | apps/api | Validation des requêtes manuelle (classe `V`) au lieu d'Ajv compilé depuis `openapi.yaml` (D-017) | CTO (vague 3) | ouvert, sprint 3 |
-| B-017 | apps/api | Pas d'`Idempotency-Key` ni de rate limiting sur publication, mutation et inscription | CTO (vague 3) | ouvert, avant bêta |
+| B-016 | apps/api | Validation des requêtes manuelle (classe `V`) au lieu d'Ajv compilé depuis `openapi.yaml` (D-017) | CTO (vague 3) | ouvert ; entrées mal formées connues corrigées (400 au lieu de 500) |
+| B-017 | apps/api | Pas d'`Idempotency-Key` ni de rate limiting sur publication, mutation et inscription | CTO (vague 3) | corrigé (D-043), limites en mémoire : une seule instance |
 | B-018 | apps/api | Pas d'upload : `coverUploadId` facultatif, `cover: null`, avatars absents (D-032) | CTO (vague 3) | ouvert |
 | B-019 | apps/mobile | HTTP en clair autorisé (`usesCleartextTraffic`) pour le serveur de dev ; à remplacer par HTTPS + network security config avant la bêta | CTO (vague 3) | corrigé en partie (D-036 : refusé par défaut en release, APK réseau local explicite) ; HTTPS avant bêta |
 | B-020 | apps/mobile | Fit Builder sans déplacement libre des pièces (flat lay automatique uniquement), pas de brouillon ni de mode hors ligne (Drift) | CTO (vague 3) | corrigé (canvas libre + brouillons serveur, sprint 3) ; cache hors ligne Drift reste à faire |
@@ -29,10 +29,34 @@
 | B-025 | apps/api | Rotation du refresh non atomique, statut du compte non vérifié au refresh | revue indépendante | corrigé (test de concurrence ajouté) |
 | B-026 | apps/api | Arbre : ancêtres non bornés, `hasMore` sans curseur pour la descendance | revue indépendante | corrigé (racine + 20 ancêtres, `collapsedAncestors`, curseur testé) |
 | B-027 | apps/api | `canvas` stocké sans validation de forme ni de taille | revue indépendante | corrigé (forme et taille validées, test 400) |
-| B-028 | CI | AVD de l'émulateur non mis en cache (job long) | revue indépendante | corrigé (cache + instantané, à confirmer sur la 2e exécution CI) |
+| B-028 | CI | AVD de l'émulateur non mis en cache (job long) | revue indépendante | non confirmé : le cache créé par une PR n'est pas visible des autres ; effectif après fusion dans `main` |
 | B-029 | apps/mobile | Arbre mis en cache pour toute la session : une mutation publiée ensuite par un autre n'apparaissait pas | test e2e sprint 3 | corrigé (`autoDispose`) |
 | B-030 | apps/mobile | Dépendance circulaire Riverpod au moment de publier (session → non-lus → session) | test e2e sprint 3 | corrigé |
 | B-031 | apps/mobile | Déconnexion : l'app restait sur le fil invité sans accès direct à la connexion | test e2e sprint 3 | corrigé (retour à l'accueil) |
-| B-032 | apps/mobile | Une SnackBar en bas d'écran recouvre le bouton MUTATE pendant 4 s | test e2e sprint 3 | ouvert, mineur |
+| B-032 | apps/mobile | Une SnackBar en bas d'écran recouvre le bouton MUTATE pendant 4 s | test e2e sprint 3 | corrigé (marge au-dessus de la barre d'action) |
 | B-033 | apps/api | Pas de notifications push ni de détourage serveur ; photos importées sur disque local | sprint 3 | ouvert (D-034) |
 | B-034 | apps/mobile | Fil : une tenue composée librement est rendue sur toute la hauteur de la carte (pièces grandes, chaussures parfois sous le pseudo et le rail) au lieu du cadre 9:16 du Fit Builder | captures sprint 3 | corrigé, cadre 9:16 testé sur trois tailles et rail séparé |
+| B-035 | apps/api | Mutations simultanées du même parent : interblocage, erreurs 500 (18 sur 19) | audit 24/12 | corrigé (verrous ordonnés, test à 19 requêtes) |
+| B-036 | apps/api | Photo importée d'un compte privé rendue publique par la mutation d'un abonné | audit 24/12 | corrigé (D-041) ; héritages antérieurs inchangés |
+| B-037 | apps/mobile | Données de l'ancien compte visibles après une session expirée | audit 24/12 | corrigé |
+| B-038 | apps/mobile | Invité → MUTER → inscription : la tenue choisie était perdue, puis refusée | audit 24/12 | corrigé |
+| B-039 | apps/mobile | Légende impossible à saisir : le clavier se refermait à son ouverture (studio) | audit 24/12 | corrigé, à confirmer avec le clavier Samsung |
+| B-040 | apps/mobile | Studio : pièce tournée qui part dans la mauvaise direction ; brouillons perdus ou écrasés | audit 24/12 | corrigé |
+| B-041 | apps/mobile | Feuille RÉAGIR : bouton ENVOYER hors écran | audit 24/12 | corrigé |
+| B-042 | apps/api | Compte privé : sa propre lignée verrouillée, photos absentes pour ses abonnés | audit 24/12 | corrigé |
+| B-043 | catalogue | Détourages abîmés, logos visibles, noms et couleurs faux | audit 24/12 | corrigé (95 images) ; quelques photos restent coupées à la source |
+| B-044 | apps/mobile | Pièces noires presque invisibles sur le sol sombre | audit 24/12 | corrigé (D-045) |
+| B-045 | apps/mobile | Retour Android : quittait l'app depuis CRÉER, ALERTES et PROFIL ; TalkBack sans action sur J'aime, Garder, ADN, alertes | audit 24/12 | corrigé ; TalkBack réel non testé |
+| B-046 | apps/mobile, apps/api | Suppression de compte et mot de passe oublié absents | audit 24/12 | ouvert, avant bêta (lié à D-030 et à l'envoi d'e-mails) |
+| B-047 | apps/api | Interblocage rare sur des abonnements croisés ; doublons possibles sur signalements et collections simultanés ; heure du Drop lue sur l'API et non sur PostgreSQL ; `image_upload_id` sans index | audit 24/12 | ouvert |
+| B-048 | dépôt | Le dépôt GitHub est public : les APK et captures de la CI sont téléchargeables par tout compte GitHub | audit 24/12 | ouvert, décision de luca |
+| B-049 | apps/mobile | Tenue perdue sans avertissement si la session expire ou si on quitte le studio hors ligne | revue 24/12 | corrigé : copie gardée sur le téléphone, rendue au même compte |
+| B-050 | apps/mobile | Retour Android possible pendant la publication d'une mutation | revue 24/12 | corrigé |
+| B-051 | apps/mobile | Coupure puis légende retouchée : la même tenue pouvait être publiée deux fois | revue 24/12 | corrigé |
+| B-052 | apps/api, apps/mobile | Drop : « Participer » actif pendant les 10 minutes suivant une suppression, refus après composition | revue 24/12 | corrigé |
+| B-053 | apps/api | Alerte groupée fausse si une mutation est supprimée pendant qu'une autre arrive | revue 24/12 | corrigé |
+| B-054 | apps/mobile | Petit écran : formulaire envoyé vide depuis le bas, l'e-mail hors écran n'était pas signalé | tests 24/12 | corrigé (inscription et import) |
+| B-055 | apps/mobile | « Tenue supprimée. » jamais affiché depuis l'arbre ; cœur du fil coupé en 360×640 | tests 24/12 | corrigé |
+| B-056 | apps/mobile | Paysage : catalogue du studio hors de l'écran | tests 24/12 | contourné : application en portrait (D-048) |
+| B-057 | apps/mobile | 360×640, pièce sélectionnée : un tiers du canvas visible. Message du bas pouvant couvrir IMPORTER UNE PIÈCE pendant 4 s | tests 24/12 | ouvert |
+| B-058 | CI | L'émulateur Android 37.3.10 se fige puis s'arrête pendant la tournée du petit écran (4 fois sur 6), jamais au format A56. Mémoire stable, aucune erreur de l'application dans le journal | CI 24/12 | corrigé en CI : version 14472402 épinglée, trois essais réussis sur trois ([exécution](https://github.com/Lucavd46/mutation-/actions/runs/51616251925)) |

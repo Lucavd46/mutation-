@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
+import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
@@ -19,28 +22,25 @@ const kReportReasons = <(String, String)>[
 
 /// Bouton carré 56 dp du rail d'actions (cible tactile confortable à une main).
 class RailButton extends StatelessWidget {
-  const RailButton({super.key, required this.label, required this.icon, required this.onTap, this.color = MuColors.tx, this.active = false, this.semantic});
+  const RailButton({super.key, required this.label, required this.icon, required this.onTap, this.active = false, this.semantic, this.toggle = false});
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final Color color;
-  final bool active;
+  final bool active, toggle;
   final String? semantic;
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true, toggled: active, label: semantic ?? label, excludeSemantics: true,
+        button: true, toggled: toggle ? active : null, label: semantic ?? label, excludeSemantics: true, onTap: onTap,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
             width: 64,
             child: Column(children: [
               Container(
-                width: 52, height: 52,
-                decoration: BoxDecoration(border: Border.all(color: active ? MuColors.acc : color), color: active ? MuColors.accDim : const Color(0x99080808)),
-                child: Icon(icon, color: active ? MuColors.acc : color),
+                width: 52, height: 48, alignment: Alignment.center,
+                child: Icon(icon, size: 28, color: active ? MuColors.acc : MuColors.tx),
               ),
-              const SizedBox(height: 3),
-              Text(label, style: MuText.monoSm.copyWith(color: MuColors.tx)),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: MuText.monoSm.copyWith(color: MuColors.tx))),
             ]),
           ),
         ),
@@ -49,8 +49,9 @@ class RailButton extends StatelessWidget {
 
 /// Like / favori optimistes : l'état revient en arrière si l'API refuse.
 Future<void> toggleLike(BuildContext context, WidgetRef ref, Outfit o, VoidCallback rebuild) async {
-  if (ref.read(sessionProvider).value == null) { context.push('/register'); return; }
+  if (ref.read(sessionProvider).value == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final on = !o.liked;
+  unawaited(HapticFeedback.lightImpact());
   o.liked = on;
   rebuild();
   try {
@@ -63,8 +64,9 @@ Future<void> toggleLike(BuildContext context, WidgetRef ref, Outfit o, VoidCallb
 }
 
 Future<void> toggleSave(BuildContext context, WidgetRef ref, Outfit o, VoidCallback rebuild) async {
-  if (ref.read(sessionProvider).value == null) { context.push('/register'); return; }
+  if (ref.read(sessionProvider).value == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final on = !o.saved;
+  unawaited(HapticFeedback.lightImpact());
   o.saved = on;
   rebuild();
   try {
@@ -76,20 +78,22 @@ Future<void> toggleSave(BuildContext context, WidgetRef ref, Outfit o, VoidCallb
   }
 }
 
-void _snack(BuildContext context, String text) =>
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text, style: MuText.sm.copyWith(color: MuColors.tx)), backgroundColor: MuColors.s2));
+SnackBar _note(String text) => SnackBar(content: Text(text, style: MuText.sm.copyWith(color: MuColors.tx)), backgroundColor: MuColors.s2);
+void _snack(BuildContext context, String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(_note(text));
 
 /// Feuille d'actions « … » : collection, réaction, profil, signalement, blocage.
 Future<void> showOutfitActions(BuildContext context, WidgetRef ref, Outfit o, {VoidCallback? onBlocked}) async {
   final me = ref.read(sessionProvider).value;
-  if (me == null) { context.push('/register'); return; }
+  if (me == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final mine = o.author?.id == me.user.id;
   await showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('TENUE · ${genLabel(o.generation)}', style: MuText.mono)),
         _SheetItem(key: const Key('action.collection'), icon: Icons.collections_bookmark_outlined, label: 'Ajouter à une collection', onTap: () { Navigator.pop(sheet); _pickCollection(context, ref, o); }),
         if (!mine) _SheetItem(key: const Key('action.react'), icon: Icons.local_offer_outlined, label: 'Réagir (3 tags max)', onTap: () { Navigator.pop(sheet); _react(context, ref, o); }),
@@ -101,10 +105,48 @@ Future<void> showOutfitActions(BuildContext context, WidgetRef ref, Outfit o, {V
             Navigator.pop(sheet);
             if (await confirmBlock(context, ref, o.author!)) onBlocked?.call();
           }),
+        if (mine) _SheetItem(key: const Key('action.delete'), icon: Icons.delete_outline, label: 'Supprimer ma tenue', danger: true, onTap: () { Navigator.pop(sheet); confirmDeleteOutfit(context, ref, o); }),
         const SizedBox(height: 8),
-      ]),
+      ])),
     ),
   );
+}
+
+/// Suppression définitive par l'auteur. Renvoie vrai si la tenue est supprimée.
+Future<bool> confirmDeleteOutfit(BuildContext context, WidgetRef ref, Outfit o) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      backgroundColor: MuColors.s1,
+      title: const Text('SUPPRIMER TA TENUE ?', style: MuText.d3),
+      content: Text(
+        // Une tenue mutée reste dans l'arbre comme nœud fantôme ; sans mutation, elle disparaît partout.
+        o.children > 0
+            ? 'Elle quitte le fil, ton profil, les favoris et les collections. Elle a déjà été mutée : dans l\'arbre, elle reste sans ton nom ni ta légende, pour garder les mutations des autres. Action définitive.'
+            : 'Elle disparaît du fil, de ton profil, de l\'arbre, des favoris et des collections. Action définitive.',
+        style: MuText.sm,
+      ),
+      actions: [
+        TextButton(style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, false), child: Text('ANNULER', style: MuText.mono.copyWith(color: MuColors.tx))),
+        TextButton(key: const Key('delete.confirm'), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, true), child: Text('SUPPRIMER', style: MuText.mono.copyWith(color: MuColors.red))),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  // Lus avant l'appel : l'écran peut se fermer pendant la suppression.
+  final session = ref.read(sessionProvider.notifier), deleted = ref.read(deletedOutfitProvider.notifier), messenger = ScaffoldMessenger.of(context);
+  try {
+    await ref.read(apiProvider).deleteOutfit(o.id);
+    deleted.set(o.id);
+    unawaited(session.refreshMe());
+    // Après la fermeture éventuelle de l'arbre, qui efface les messages en cours.
+    WidgetsBinding.instance.addPostFrameCallback((_) => messenger.showSnackBar(_note('Tenue supprimée.')));
+    WidgetsBinding.instance.scheduleFrame();
+    return true;
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+    return false;
+  }
 }
 
 Future<bool> confirmBlock(BuildContext context, WidgetRef ref, UserSummary u) async {
@@ -112,7 +154,7 @@ Future<bool> confirmBlock(BuildContext context, WidgetRef ref, UserSummary u) as
     context: context,
     builder: (d) => AlertDialog(
       backgroundColor: MuColors.s1,
-      title: Text('Bloquer @${u.handle} ?', style: MuText.h2),
+      title: Text('BLOQUER @${u.handle.toUpperCase()} ?', style: MuText.d3),
       content: const Text('Vous ne verrez plus vos tenues respectives et les abonnements entre vous sont supprimés.', style: MuText.sm),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('ANNULER', style: MuText.mono)),
@@ -140,6 +182,7 @@ Future<void> _pickCollection(BuildContext context, WidgetRef ref, Outfit o) asyn
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => Padding(
@@ -147,14 +190,15 @@ Future<void> _pickCollection(BuildContext context, WidgetRef ref, Outfit o) asyn
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('COLLECTIONS · PRIVÉES PAR DÉFAUT', style: MuText.mono)),
-          for (final c in list)
+          // La liste défile ; la création reste visible au-dessus du clavier.
+          Flexible(child: ListView(shrinkWrap: true, children: [for (final c in list)
             _SheetItem(key: Key('collection.${c.id}'), icon: Icons.folder_outlined, label: '${c.title} · ${c.itemsCount}', onTap: () async {
               Navigator.pop(sheet);
               try {
                 await api.addToCollection(c.id, o.id);
                 if (context.mounted) _snack(context, 'Ajoutée à « ${c.title} »');
               } catch (e) { if (context.mounted) showError(context, e.toString()); }
-            }),
+            })])),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Row(children: [
@@ -190,11 +234,13 @@ Future<void> _react(BuildContext context, WidgetRef ref, Outfit o) async {
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => StatefulBuilder(
       builder: (_, set) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('RÉAGIR · 1 À 3 TAGS', style: MuText.mono),
@@ -211,9 +257,9 @@ Future<void> _react(BuildContext context, WidgetRef ref, Outfit o) async {
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
                       decoration: BoxDecoration(border: Border.all(color: picked.contains(slug) ? MuColors.acc : MuColors.line2), color: picked.contains(slug) ? MuColors.accDim : null),
-                      child: Text(label, style: MuText.mono.copyWith(color: picked.contains(slug) ? MuColors.acc : MuColors.tx)),
+                      // widthFactor : la pastille garde la largeur de son texte (un simple `alignment` l'étirait sur toute la ligne).
+                      child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, style: MuText.mono.copyWith(color: picked.contains(slug) ? MuColors.acc : MuColors.tx))),
                     ),
                   ),
                 ),
@@ -236,13 +282,15 @@ Future<void> _react(BuildContext context, WidgetRef ref, Outfit o) async {
 Future<void> _report(BuildContext context, WidgetRef ref, String type, String id) async {
   final reason = await showModalBottomSheet<String>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('SIGNALER · MOTIF', style: MuText.mono)),
         for (final (code, label) in kReportReasons) _SheetItem(key: Key('report.$code'), icon: Icons.chevron_right, label: label, onTap: () => Navigator.pop(sheet, code)),
-      ]),
+      ])),
     ),
   );
   if (reason == null) return;

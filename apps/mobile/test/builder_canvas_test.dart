@@ -99,8 +99,8 @@ void main() {
       m.setScale('tee', 0);
       expect(m.items.first.scale, CanvasBounds.minScale);
       m.moveBy('tee', 10, -10);
-      expect(m.items.first.x, CanvasBounds.maxPos);
-      expect(m.items.first.y, CanvasBounds.minPos);
+      expect(m.items.first.x, closeTo(CanvasBounds.maxPos, 1e-9));
+      expect(m.items.first.y, closeTo(CanvasBounds.minPos, 1e-9));
       m.setRotation('tee', 200);
       expect(m.items.first.rotation, -160);
       m.rotateBy('tee', -45);
@@ -108,9 +108,9 @@ void main() {
     });
     test('calques : avant / arrière jusqu\'aux extrémités', () {
       final m = three();
-      expect(m.shiftLayer('tee', -1), isFalse, reason: 'déjà au fond');
-      expect(m.shiftLayer('tee', 1), isTrue);
-      expect(m.byZ.map((p) => p.garment.id), ['cargo', 'tee', 'runner']);
+      expect(m.shiftLayer('cargo', -1), isFalse, reason: 'déjà au fond');
+      expect(m.shiftLayer('cargo', 1), isTrue);
+      expect(m.byZ.map((p) => p.garment.id), ['tee', 'cargo', 'runner']);
       expect(m.shiftLayer('runner', 1), isFalse);
     });
     test('après personnalisation, une nouvelle pièce ne déplace pas les autres', () {

@@ -4,24 +4,65 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
-import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import '../social/paged_outfits.dart';
 
-final myOutfitsProvider = FutureProvider.autoDispose<List<Outfit>>((ref) => ref.read(apiProvider).myOutfits());
+final myOutfitsProvider = AsyncNotifierProvider.autoDispose<PagedOutfits, OutfitPages>(
+    () => PagedOutfits((api, cursor) => api.myOutfits(cursor: cursor)));
 final myProfileProvider = FutureProvider.autoDispose<PublicProfile?>((ref) async {
-  final me = ref.watch(sessionProvider).value;
-  return me == null ? null : ref.read(apiProvider).profile(me.user.id);
+  final id = ref.watch(accountIdProvider);
+  return id == null ? null : ref.read(apiProvider).profile(id);
 });
-final followRequestsProvider = FutureProvider.autoDispose<List<UserSummary>>((ref) => ref.read(apiProvider).followRequests());
+final followRequestsProvider = FutureProvider.autoDispose<List<UserSummary>>((ref) async =>
+    ref.watch(accountIdProvider) == null ? const [] : ref.read(apiProvider).followRequests());
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _answer(BuildContext context, WidgetRef ref, UserSummary u, bool accept) async {
+    try {
+      await ref.read(apiProvider).answerFollowRequest(u.id, accept);
+    } catch (e) {
+      if (context.mounted) showError(context, e);
+    }
+    if (!context.mounted) return;
+    ref.invalidate(followRequestsProvider);
+    if (accept) ref.invalidate(myProfileProvider);
+  }
+
+  static const _accesses = [
+    ('profile.wardrobe', 'DRESSING', Icons.checkroom_outlined, '/wardrobe'),
+    ('profile.saves', 'FAVORIS', Icons.bookmark_border, '/saves'),
+    ('profile.collections', 'COLLECTIONS', Icons.collections_bookmark_outlined, '/collections'),
+    ('profile.progress', 'PROGRÈS', Icons.trending_up, '/progress'),
+  ];
+
+  Future<void> _logout(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('TE DÉCONNECTER ?', style: MuText.d3),
+        content: const Text('Tes tenues, tes brouillons et ta progression restent sur ton compte.', style: MuText.body),
+        actions: [
+          MuButton('Rester', primary: false, expand: false, onPressed: () => Navigator.pop(d, false)),
+          MuButton('Déconnexion', key: const Key('logout.confirm'), expand: false, onPressed: () => Navigator.pop(d, true)),
+        ],
+        actionsOverflowButtonSpacing: 8,
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(sessionProvider.notifier).logout();
+    if (context.mounted) context.go('/welcome');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(sessionProvider).value;
     final outfits = ref.watch(myOutfitsProvider);
-    final pr = ref.watch(myProfileProvider).value;
     if (me == null) return const SizedBox.shrink();
+    final big = MediaQuery.textScalerOf(context).scale(10) > 14;
+    final loaded = ref.watch(myProfileProvider).value;
+    final pr = loaded?.user.id == me.user.id ? loaded : null;
     return RefreshIndicator(
       color: MuColors.acc,
       onRefresh: () async {
@@ -36,16 +77,23 @@ class ProfileScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                MuTag('NIV. ${me.user.level} · ${me.user.rank}', color: MuColors.acc),
+                Flexible(child: MuTag('NIV. ${me.user.level} · ${me.user.rank}', color: MuColors.acc)),
                 const Spacer(),
-                TextButton(key: const Key('profile.logout'), onPressed: () async { await ref.read(sessionProvider.notifier).logout(); if (context.mounted) context.go('/welcome'); }, child: const Text('DÉCONNEXION', style: MuText.monoSm)),
+                IconButton(
+                  key: const Key('profile.settings'), tooltip: 'Réglages', constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: const Icon(Icons.settings_outlined, color: MuColors.tx),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: MuColors.s1, shape: const RoundedRectangleBorder(),
+                    builder: (_) => _Settings(onBlocked: () => context.push('/blocked'), onLogout: () => _logout(context, ref)),
+                  ),
+                ),
               ]),
               const SizedBox(height: 8),
-              Text('@${me.user.handle}'.toUpperCase(), key: const Key('profile.handle'), style: MuText.d1),
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('@${me.user.handle}'.toUpperCase(), key: const Key('profile.handle'), style: MuText.d1)),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [for (final u in me.universes) MuTag(u)]),
               const SizedBox(height: 16),
-              Row(children: [
+              Wrap(spacing: 18, runSpacing: 8, children: [
                 _Stat('${me.outfits}', 'TENUES'),
                 _Stat('${me.mutations}', 'MUTATIONS'),
                 _Stat('${pr?.followers ?? 0}', 'ABONNÉ·ES', key: const Key('profile.followers')),
@@ -56,30 +104,12 @@ class ProfileScreen extends ConsumerWidget {
                 Text('ADN · ${[for (final (n, p) in pr.dna.take(3)) '${n.toUpperCase()} $p %'].join(' · ')}', style: MuText.mono.copyWith(color: MuColors.acc)),
               ],
               const SizedBox(height: 16),
-              Row(children: [
-                Expanded(child: MuButton('DRESSING', key: const Key('profile.wardrobe'), primary: false, icon: Icons.checkroom_outlined, onPressed: () => context.push('/wardrobe'))),
-                const SizedBox(width: 8),
-                Expanded(child: MuButton('FAVORIS', key: const Key('profile.saves'), primary: false, icon: Icons.bookmark_border, onPressed: () => context.push('/saves'))),
-              ]),
-              const SizedBox(height: 8),
-              MuButton('Progression', key: const Key('profile.progress'), primary: false,
-                icon: Icons.trending_up, onPressed: () => context.push('/progress')),
-              const SizedBox(height: 8),
-              Semantics(
-                toggled: pr?.isPrivate ?? false,
-                child: SwitchListTile(
-                  key: const Key('profile.private'),
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: MuColors.acc,
-                  title: const Text('Compte privé', style: MuText.body),
-                  subtitle: const Text('Tes tenues sont réservées aux abonné·es que tu acceptes.', style: MuText.sm),
-                  value: pr?.isPrivate ?? false,
-                  onChanged: pr == null ? null : (v) async {
-                    try { await ref.read(apiProvider).updateProfile(isPrivate: v); } catch (e) { if (context.mounted) showError(context, e.toString()); }
-                    ref.invalidate(myProfileProvider);
-                  },
+              // Quatre accès sur une rangée (2 × 2 si la police est grande) : les tenues remontent d'autant.
+              for (final row in big ? [[0, 1], [2, 3]] : [[0, 1, 2, 3]])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(spacing: 8, children: [for (final i in row) Expanded(child: _Access(_accesses[i]))]),
                 ),
-              ),
               ...switch (ref.watch(followRequestsProvider)) {
                 AsyncData(:final value) when value.isNotEmpty => [
                     const SizedBox(height: 8),
@@ -87,8 +117,8 @@ class ProfileScreen extends ConsumerWidget {
                     for (final u in value)
                       Row(children: [
                         Expanded(child: Text('@${u.handle}', style: MuText.body)),
-                        IconButton(key: Key('request.accept.${u.id}'), tooltip: 'Accepter', iconSize: 28, constraints: const BoxConstraints(minWidth: 52, minHeight: 52), icon: const Icon(Icons.check, color: MuColors.acc), onPressed: () async { await ref.read(apiProvider).answerFollowRequest(u.id, true); ref.invalidate(followRequestsProvider); ref.invalidate(myProfileProvider); }),
-                        IconButton(key: Key('request.decline.${u.id}'), tooltip: 'Refuser', iconSize: 28, constraints: const BoxConstraints(minWidth: 52, minHeight: 52), icon: const Icon(Icons.close), onPressed: () async { await ref.read(apiProvider).answerFollowRequest(u.id, false); ref.invalidate(followRequestsProvider); }),
+                        IconButton(key: Key('request.accept.${u.id}'), tooltip: 'Accepter', iconSize: 28, constraints: const BoxConstraints(minWidth: 52, minHeight: 52), icon: const Icon(Icons.check, color: MuColors.acc), onPressed: () => _answer(context, ref, u, true)),
+                        IconButton(key: Key('request.decline.${u.id}'), tooltip: 'Refuser', iconSize: 28, constraints: const BoxConstraints(minWidth: 52, minHeight: 52), icon: const Icon(Icons.close), onPressed: () => _answer(context, ref, u, false)),
                       ]),
                   ],
                 _ => const <Widget>[],
@@ -97,45 +127,90 @@ class ProfileScreen extends ConsumerWidget {
           ),
         ),
         const SliverToBoxAdapter(child: Divider(height: 24)),
-        outfits.when(
-          loading: () => const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: MuColors.acc)))),
-          error: (e, _) => SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: Text(e.toString(), style: MuText.sm))),
-          data: (list) => list.isEmpty
-              ? const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(24), child: Text('Pas encore de tenue. Publie ta première racine ou mute une tenue du fil.', style: MuText.sm, textAlign: TextAlign.center)))
-              : SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                  sliver: SliverGrid.builder(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 9 / 14),
-                    itemCount: list.length,
-                    itemBuilder: (_, i) {
-                      final o = list[i];
-                      return InkWell(
-                        key: Key('profile.outfit.${o.id}'),
-                        onTap: () => context.push('/lineage/${o.id}'),
-                        child: Container(
-                          decoration: BoxDecoration(border: Border.all(color: MuColors.line)),
-                          child: Stack(children: [
-                            Positioned.fill(top: 32, bottom: 30, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false)),
-                            Positioned(left: 8, top: 6, child: Text(genLabel(o.generation), style: MuText.d3.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx))),
-                            Positioned(left: 8, bottom: 6, child: MuTag(o.lineageCode ?? '', color: MuColors.cobalt)),
-                          ]),
-                        ),
-                      );
-                    },
-                  ),
-                ),
+        OutfitGrid(
+          pages: outfits, keyPrefix: 'profile.outfit',
+          empty: 'Pas encore de tenue. Publie ta première racine ou mute une tenue du fil.',
+          onMore: () => ref.read(myOutfitsProvider.notifier).more(),
+          onRetry: () => ref.invalidate(myOutfitsProvider),
         ),
       ]),
     );
   }
 }
 
+/// Réglages du compte : confidentialité, comptes bloqués, déconnexion.
+class _Settings extends ConsumerWidget {
+  const _Settings({required this.onBlocked, required this.onLogout});
+  final VoidCallback onBlocked, onLogout;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pr = ref.watch(myProfileProvider).value;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('RÉGLAGES', style: MuText.d3),
+          const SizedBox(height: 8),
+          Semantics(
+            toggled: pr?.isPrivate ?? false,
+            child: SwitchListTile(
+              key: const Key('profile.private'),
+              contentPadding: EdgeInsets.zero,
+              activeThumbColor: MuColors.acc,
+              title: const Text('Compte privé', style: MuText.body),
+              subtitle: const Text('Tes tenues sont réservées aux abonné·es que tu acceptes.', style: MuText.sm),
+              value: pr?.isPrivate ?? false,
+              onChanged: pr == null ? null : (v) async {
+                try { await ref.read(apiProvider).updateProfile(isPrivate: v); } catch (e) { if (context.mounted) showError(context, e.toString()); }
+                ref.invalidate(myProfileProvider);
+              },
+            ),
+          ),
+          TextButton(
+            key: const Key('profile.blocked'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+            onPressed: () { Navigator.pop(context); onBlocked(); },
+            child: Text('COMPTES BLOQUÉS →', style: MuText.mono.copyWith(color: MuColors.tx)),
+          ),
+          TextButton(
+            key: const Key('profile.logout'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+            onPressed: () { Navigator.pop(context); onLogout(); },
+            child: Text('DÉCONNEXION', style: MuText.mono.copyWith(color: MuColors.red)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Access extends StatelessWidget {
+  const _Access(this.a);
+  final (String, String, IconData, String) a;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true, label: a.$2.toLowerCase(), excludeSemantics: true, onTap: () => context.push(a.$4),
+        child: InkWell(
+          key: Key(a.$1),
+          onTap: () => context.push(a.$4),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 68),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(a.$3, size: 24, color: MuColors.tx),
+              const SizedBox(height: 6),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(a.$2, style: MuText.monoSm.copyWith(color: MuColors.tx))),
+            ]),
+          ),
+        ),
+      );
+}
+
 class _Stat extends StatelessWidget {
   const _Stat(this.value, this.label, {super.key});
   final String value, label;
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(right: 28),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: MuText.d2), Text(label, style: MuText.monoSm)]),
-      );
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: MuText.d2), Text(label, style: MuText.monoSm)]);
 }

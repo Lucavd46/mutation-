@@ -2,9 +2,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'core/next_route.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/auth/auth_screens.dart';
+import 'features/auth/offline_screen.dart';
 import 'features/auth/welcome_screen.dart';
 import 'features/builder/builder_screen.dart';
 import 'features/drop/drop_screen.dart';
@@ -12,6 +14,7 @@ import 'features/feed/feed_screen.dart';
 import 'features/lineage/lineage_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/progression/progress_screen.dart';
+import 'features/social/collections_screen.dart';
 import 'features/social/social_screens.dart';
 import 'features/wardrobe/wardrobe_screen.dart';
 
@@ -32,27 +35,32 @@ class _SnackCleaner extends NavigatorObserver {
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
   ref.listen(sessionProvider, (_, _) => refresh.value++);
-  return GoRouter(
+  final router = GoRouter(
     refreshListenable: refresh,
     observers: [_SnackCleaner()],
     redirect: (context, state) {
       final session = ref.read(sessionProvider);
       if (session.isLoading) return state.matchedLocation == '/splash' ? null : '/splash';
-      final loggedIn = session.value != null;
       final loc = state.matchedLocation;
+      if (session.hasError) return loc == '/offline' ? null : '/offline'; // serveur injoignable, pas déconnecté
+      final loggedIn = session.value != null;
       const authPages = {'/welcome', '/login', '/register'};
       // D-022 : le fil et l'arbre sont ouverts aux invités ; le compte n'est demandé qu'au moment de créer ou muter.
-      if (loc == '/splash') return loggedIn ? '/' : '/welcome';
-      if (!loggedIn && (loc.startsWith('/mutate/') || loc == '/saves' || loc == '/wardrobe' || loc == '/progress')) return '/register';
+      if (loc == '/splash' || loc == '/offline') return loggedIn ? '/' : '/welcome';
+      if (!loggedIn && (loc.startsWith('/mutate/') || loc == '/saves' || loc == '/wardrobe' || loc == '/progress' || loc.startsWith('/collections') || loc == '/blocked')) {
+        return authRoute('/register', state.uri.toString());
+      }
       if (loggedIn && authPages.contains(loc)) return '/';
       return null;
     },
     routes: [
       GoRoute(path: '/splash', builder: (_, _) => const Scaffold(body: Center(child: Text('MUTATION', style: MuText.d1)))),
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
-      GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
-      GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
-      GoRoute(path: '/', builder: (_, _) => const HomeShell()),
+      GoRoute(path: '/offline', builder: (_, _) => const OfflineScreen()),
+      GoRoute(path: '/login', builder: (_, s) => LoginScreen(next: s.uri.queryParameters['next'])),
+      GoRoute(path: '/register', builder: (_, s) => RegisterScreen(next: s.uri.queryParameters['next'])),
+      // Un état d'accueil par compte : fil, studio, alertes et profil repartent de zéro quand le compte change.
+      GoRoute(path: '/', builder: (_, _) => Consumer(builder: (_, ref, _) => HomeShell(key: ValueKey(ref.watch(accountIdProvider))))),
       GoRoute(path: '/drop', builder: (_, _) => const DropScreen()),
       GoRoute(path: '/drop/entries', builder: (_, _) => Scaffold(
         appBar: AppBar(title: const Text('PARTICIPATIONS', style: MuText.mono)),
@@ -63,13 +71,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentId: s.pathParameters['id'],
         dailyDropId: s.uri.queryParameters['dailyDropId'],
         imposedId: s.uri.queryParameters['imposedId'],
+        draftId: s.uri.queryParameters['draftId'],
       )),
       GoRoute(path: '/lineage/:id', builder: (_, s) => LineageScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/user/:id', builder: (_, s) => UserProfileScreen(userId: s.pathParameters['id']!)),
       GoRoute(path: '/saves', builder: (_, _) => const SavesScreen()),
       GoRoute(path: '/wardrobe', builder: (_, _) => const WardrobeScreen()),
+      GoRoute(path: '/collections', builder: (_, _) => const CollectionsScreen()),
+      GoRoute(path: '/collections/:id', builder: (_, s) => CollectionScreen(id: s.pathParameters['id']!)),
+      GoRoute(path: '/blocked', builder: (_, _) => const BlockedScreen()),
     ],
   );
+  // Session refusée par le serveur : on quitte tous les écrans de l'ancien compte.
+  ref.listen(sessionExpiredProvider, (_, expired) { if (expired) router.go('/welcome'); });
+  return router;
 });
 
 class MutationApp extends ConsumerWidget {
@@ -81,6 +96,9 @@ class MutationApp extends ConsumerWidget {
         theme: buildTheme(),
         scaffoldMessengerKey: messengerKey,
         routerConfig: ref.watch(routerProvider),
+        locale: const Locale('fr'),
+        supportedLocales: const [Locale('fr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
       );
 }
 
@@ -124,19 +142,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final pages = [const FeedScreen(), const BuilderScreen(), const ProfileScreen(), const NotificationsScreen()];
     final unread = ref.watch(unreadProvider);
-    return Scaffold(
+    // Retour Android : on revient d'abord au fil, puis on quitte l'application.
+    return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (didPop, _) { if (!didPop) setState(() => _tab = 0); }, child: Scaffold(
       body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: pages)),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
         child: SafeArea(
           top: false,
-          child: SizedBox(
+          child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: SizedBox(
             height: 60,
             child: Row(children: [
               // Ordre visuel : FIL, CRÉER, ALERTES, PROFIL (clés nav.<index de page> stables pour les tests).
               for (final (i, label, icon) in [(0, 'FIL', Icons.view_day_outlined), (1, 'CRÉER', Icons.add_box_outlined), (3, 'ALERTES', Icons.notifications_none), (2, 'PROFIL', Icons.person_outline)])
                 Expanded(
-                  child: InkWell(
+                  child: Semantics(button: true, selected: _tab == i, child: InkWell(
                     key: Key('nav.$i'),
                     onTap: () {
                       if (i > 0 && ref.read(sessionProvider).value == null) {
@@ -162,12 +181,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
                       const SizedBox(height: 2),
                       Text(label, style: MuText.monoSm.copyWith(color: _tab == i ? MuColors.tx : MuColors.tx3)),
                     ]),
-                  ),
+                  )),
                 ),
             ]),
-          ),
+          )),
         ),
       ),
-    );
+    ));
   }
 }

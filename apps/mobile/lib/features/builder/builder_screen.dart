@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,26 +11,31 @@ import '../../core/models.dart';
 import '../../core/png_export.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/uuid.dart';
 import '../../widgets/flat_lay.dart';
+import '../progression/xp_gain.dart';
 import '../wardrobe/wardrobe_screen.dart';
 import '../../widgets/ui.dart';
 import 'canvas_state.dart';
+import 'draft_saver.dart';
+import 'garment_search.dart';
 import 'rules.dart';
 
 /// Fit Builder : sélection de pièces + canvas 9:16 éditable (déplacement, taille, rotation, calques,
 /// verrouillage, annuler/rétablir, modèles), brouillons serveur et export PNG. Avec [parentId] : écran
 /// MUTATION — on garde exactement 1 pièce principale du parent, puis on compose le reste.
 class BuilderScreen extends ConsumerStatefulWidget {
-  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId});
+  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId, this.draftId});
   final String? parentId;
+
+  /// Brouillon de mutation à reprendre (ouvert depuis CRÉER).
+  final String? draftId;
   final String? dailyDropId, imposedId;
   @override
   ConsumerState<BuilderScreen> createState() => _BuilderState();
 }
 
-enum _DraftStatus { idle, saving, saved, error }
-
-class _BuilderState extends ConsumerState<BuilderScreen> {
+class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObserver {
   Outfit? _parent;
   Garment? _kept;
   CanvasModel _canvas = CanvasModel();
@@ -39,17 +45,23 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
   bool _busy = false;
   Object? _loadError;
 
-  // Brouillon serveur (sauvegarde automatique débouncée).
-  String? _draftId;
-  Timer? _draftTimer;
-  Future<void>? _saving;
-  bool _savePending = false, _publishing = false;
-  _DraftStatus _draft = _DraftStatus.idle;
+  // Daily Drop en cours : reçu de l'écran Drop, ou reconnu quand le parent est sa racine.
+  late String? _dropId = widget.dailyDropId, _imposedId = widget.imposedId;
+
+  // Brouillon serveur : enregistré 1,5 s après la dernière action, au plus tard 5 s après la première,
+  // et tout de suite en quittant l'écran ou l'application.
+  late final ProviderContainer _container;
+  late DraftSaver _saver;
+  Timer? _draftTimer, _maxTimer;
+  String? _owner; // compte qui a fait la dernière modification
+  bool _dirty = false, _failed = false, _publishing = false, _disposed = false;
 
   // Geste en cours sur une pièce.
   double _gScale = 1, _gRot = 0;
+  Offset _gFocal = Offset.zero;
   bool _gRecorded = false;
 
+  late final TokenStore _store;
   final _boundary = GlobalKey();
 
   bool get _isMutation => widget.parentId != null;
@@ -58,24 +70,40 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
   @override
   void initState() {
     super.initState();
-    if (_isMutation) _loadParent();
-    _caption.addListener(_scheduleSave);
+    _container = ProviderScope.containerOf(context, listen: false);
+    _store = ref.read(apiProvider).store;
+    _saver = _newSaver();
+    WidgetsBinding.instance.addObserver(this);
+    _isMutation ? _loadParent() : _recoverUnsent();
+    _caption.addListener(_captionChanged);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _flushDraft(); // le système peut tuer l'application sans prévenir
   }
 
   @override
   void dispose() {
-    _draftTimer?.cancel();
+    _disposed = true;
+    if (_dirty) _keepUnsent(); // effacée si l'envoi ci-dessous aboutit
+    if (!_failed) _flushDraft(); // un envoi qui vient d'échouer n'est pas répété
+    _cancelTimers();
+    WidgetsBinding.instance.removeObserver(this);
     _caption.dispose();
     super.dispose();
   }
 
   Future<void> _loadParent() async {
+    setState(() => _loadError = null);
     try {
-      final p = await ref.read(apiProvider).outfit(widget.parentId!);
+      final api = ref.read(apiProvider);
+      final (p, drop, draft) = await (api.outfit(widget.parentId!), _dropOnParent(), _requestedDraft()).wait
+          .onError<ParallelWaitError<dynamic, (AsyncError?, AsyncError?, AsyncError?)>>((e, _) => throw (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)!.error);
       if (!mounted) return;
-      if (widget.dailyDropId != null) {
-        final imposed = p.pieces.map((piece) => piece.garment)
-            .where((g) => g.id == widget.imposedId && g.isPrincipal).firstOrNull;
+      if (drop != null) _adopt(drop);
+      if (_dropId != null) {
+        final imposed = _imposedIn(p);
         if (imposed == null) {
           setState(() => _loadError = 'Pièce imposée indisponible. Rouvre le Daily Drop.');
           return;
@@ -83,25 +111,77 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
         _keep(imposed);
       }
       setState(() => _parent = p);
+      if (draft != null) {
+        _applyDraft(draft);
+      } else if (widget.draftId != null) {
+        _error('Ce brouillon n\'existe plus.');
+      } else {
+        await _recoverUnsent();
+      }
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
     }
   }
 
+  void _adopt((String, String) drop) {
+    _dropId = drop.$1;
+    _imposedId = drop.$2;
+  }
+
+  Garment? _imposedIn(Outfit parent) => parent.pieces.map((piece) => piece.garment)
+      .where((g) => g.id == _imposedId && g.isPrincipal).firstOrNull;
+
+  /// Le parent est-il la racine du Drop en cours ? Alors le serveur exige la pièce imposée, d'où que vienne
+  /// l'utilisateur (fil, arbre, brouillon) : on adopte le Drop tout de suite plutôt que de refuser à la fin.
+  Future<(String, String)?> _dropOnParent() async {
+    if (_dropId != null) return null;
+    try {
+      final d = await ref.read(apiProvider).currentDrop().timeout(const Duration(seconds: 5));
+      if (d['status'] != 'live' || d['rootOutfit']['id'] != widget.parentId) return null;
+      return (d['id'] as String, d['imposedGarment']['id'] as String);
+    } catch (_) {
+      return null; // pas de Drop, ou injoignable : le serveur reste juge à la publication
+    }
+  }
+
+  Future<Draft?> _requestedDraft() async => widget.draftId == null
+      ? null
+      : (await ref.read(apiProvider).drafts()).where((d) => d.id == widget.draftId && d.parentOutfitId == widget.parentId).firstOrNull;
+
   void _keep(Garment g) => setState(() {
         if (_kept != null) _canvas.remove(_kept!.id, record: false);
         _kept = g;
         _canvas.add(g, record: false);
+        _canvas.forgetHistory(); // annuler ne doit pas ramener la pièce gardée précédente
         _tab = g.family == Family.top || g.family == Family.outerwear ? Family.bottom : Family.top;
       });
+
+  /// Retour depuis 2/2 : on rechoisit la pièce gardée, les nouvelles pièces restent sur le canvas.
+  bool get _canRechoose => _isMutation && _parent != null && _kept != null && _dropId == null;
+  void _rechoose() {
+    // Dans l'onglet CRÉER, le retour de l'accueil passe aussi par ici : rien à rechoisir.
+    if (_busy || !_canRechoose) return;
+    unawaited(_flushDraft());
+    setState(() {
+      _canvas.remove(_kept!.id, record: false);
+      _canvas.forgetHistory();
+      _canvas.selectedId = null;
+      _kept = null;
+    });
+  }
 
   void _toggle(Garment g, RuleCheck rc) {
     if (g.id == _kept?.id) return;
     if (rc.forbidden.contains(g.id)) {
-      showError(context, 'Une seule pièce du parent peut survivre : celle-ci est déjà dans la tenue d\'origine.');
+      _error('Une seule pièce du parent peut survivre : celle-ci est déjà dans la tenue d\'origine.');
       return;
     }
+    final before = rc.missingFamily;
     _edit(() => _canvas.contains(g.id) ? _canvas.remove(g.id) : _canvas.add(g));
+    unawaited(HapticFeedback.selectionClick());
+    // La pièce vient de combler un manque : on ouvre la famille suivante à choisir.
+    final next = RuleCheck(_selected, parent: _parent, kept: _kept).missingFamily;
+    if (!_wardrobeTab && _canvas.contains(g.id) && next != null && next != before) setState(() => _tab = next);
   }
 
   /// Applique une modification du canvas, rafraîchit et planifie la sauvegarde du brouillon.
@@ -110,75 +190,183 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
     _scheduleSave();
   }
 
-  /// Outil sur la pièce sélectionnée : un checkpoint d'annulation, puis l'opération.
+  /// Outil sur la pièce sélectionnée : une étape d'annulation, seulement si l'opération a changé quelque chose.
   void _tool(bool Function(String id) op) {
     final id = _canvas.selectedId;
     if (id == null) return;
-    _canvas.checkpoint();
-    if (!op(id)) _canvas.undo(); // rien n'a changé (pièce verrouillée, borne) : on retire le checkpoint
-    _edit(() {});
+    if (_canvas.attempt(() => op(id))) _edit(() {});
   }
 
   // ---------- Brouillons ----------
 
   Map<String, dynamic> _payload() => _canvas.toPayload(caption: _caption.text.trim(), keptGarmentId: _kept?.id);
 
+  String? _userId() {
+    try {
+      return _container.read(sessionProvider).value?.user.id;
+    } catch (_) {
+      return null; // application en cours de fermeture
+    }
+  }
+
+  DraftSaver _newSaver([String? id]) => DraftSaver(
+        ref.read(apiProvider),
+        id: id,
+        parentOutfitId: widget.parentId,
+        allowed: () => _owner == null || _owner == _userId(),
+        onChange: (s) {
+          if (!identical(s, _saver)) return;
+          if (s.error == null && (_disposed || !_dirty)) unawaited(_unsent?.clear());
+          if (_disposed) return;
+          setState(() {});
+          if (s.error == null || _dirty) return;
+          _keepUnsent();
+          _dirty = _failed = true; // à renvoyer : prochaine modification, mise en arrière-plan ou nouvel essai
+          if (s.error case ApiError(code: 'NETWORK')) _draftTimer = Timer(const Duration(seconds: 10), _flushDraft);
+        },
+      );
+
+  UnsentDrafts? get _unsent => _owner == null ? null : UnsentDrafts(_store, _owner!, widget.parentId);
+  void _keepUnsent() {
+    if (_canvas.items.isNotEmpty && !(_isMutation && _kept == null)) unawaited(_unsent?.keep(_saver.id, _payload()));
+  }
+
+  /// Reprend la tenue que le serveur n'a jamais reçue, pour le même compte seulement.
+  Future<void> _recoverUnsent() async {
+    final me = _userId();
+    if (me == null) return;
+    final unsent = UnsentDrafts(_store, me, widget.parentId);
+    final kept = await unsent.read();
+    if (kept == null || !mounted || _canvas.items.any((p) => p.garment.id != _kept?.id)) return;
+    if (!_applyDraft(Draft(id: kept.id ?? '', parentOutfitId: widget.parentId, payload: kept.payload, updatedAt: DateTime.now()))) return;
+    if (kept.id == null) _saver.id = null;
+    _saver.saved = false;
+    _scheduleSave();
+    _snack('Tenue non enregistrée retrouvée.');
+  }
+
+  String _lastCaption = '';
+  void _captionChanged() {
+    if (_caption.text == _lastCaption) return; // simple déplacement du curseur
+    _lastCaption = _caption.text;
+    _scheduleSave();
+  }
+
   void _scheduleSave() {
     _draftTimer?.cancel();
     if (_publishing || _canvas.items.isEmpty) return;
+    _owner = _userId();
+    _dirty = true;
+    _failed = false;
     _draftTimer = Timer(const Duration(milliseconds: 1500), _flushDraft);
+    _maxTimer ??= Timer(const Duration(seconds: 5), _flushDraft);
   }
 
-  /// Une seule requête à la fois (évite deux POST concurrents qui créeraient deux brouillons).
+  void _cancelTimers() {
+    _draftTimer?.cancel();
+    _maxTimer?.cancel();
+    _draftTimer = _maxTimer = null;
+  }
+
   Future<void> _flushDraft() {
-    if (_saving != null) {
-      _savePending = true;
-      return _saving!;
+    _cancelTimers();
+    if (!_dirty || _publishing || _canvas.items.isEmpty || (_isMutation && _kept == null)) return _saver.done;
+    _dirty = false;
+    final done = _saver.save(_payload());
+    if (!_disposed) setState(() {});
+    return done;
+  }
+
+  /// Remplace la tenue à l'écran par un autre brouillon (ou par rien).
+  void _reset(DraftSaver saver, {String caption = ''}) {
+    _cancelTimers();
+    _dirty = false;
+    _saver = saver;
+    _attempt = null;
+    _lastCaption = caption;
+    _caption.text = caption;
+  }
+
+  bool _applyDraft(Draft draft) {
+    final d = CanvasModel.parsePayload(draft.payload);
+    if (_dropId != null && (d.keptGarmentId != _imposedId || !d.items.any((p) => p.garment.id == _imposedId))) {
+      _error('Ce brouillon ne garde pas la pièce du jour.');
+      return false;
     }
-    return _saving = () async {
-      do {
-        _savePending = false;
-        if (!mounted || _publishing) break;
-        setState(() => _draft = _DraftStatus.saving);
-        try {
-          final d = await ref.read(apiProvider).saveDraft(id: _draftId, parentOutfitId: widget.parentId, payload: _payload());
-          _draftId = d.id;
-          if (mounted) setState(() => _draft = _DraftStatus.saved);
-        } catch (_) {
-          // Le travail reste en mémoire ; message discret dans l'en-tête du canvas.
-          if (mounted) setState(() => _draft = _DraftStatus.error);
-        }
-      } while (_savePending);
-      _saving = null;
-    }();
+    setState(() {
+      _reset(_newSaver(draft.id)..saved = true, caption: d.caption);
+      _canvas.load(d.items, template: d.template, customized: d.customized);
+      if (_isMutation) _kept = d.items.where((p) => p.garment.id == d.keptGarmentId).firstOrNull?.garment ?? _kept;
+    });
+    return true;
   }
 
   Future<void> _openDrafts() async {
-    final api = ref.read(apiProvider);
+    final saving = _flushDraft();
     final picked = await showModalBottomSheet<Draft>(
       context: context,
       backgroundColor: MuColors.s1,
       shape: const RoundedRectangleBorder(),
       isScrollControlled: true,
-      builder: (_) => _DraftsSheet(api: api, parentId: widget.parentId, currentId: _draftId),
+      builder: (_) => _DraftsSheet(api: ref.read(apiProvider), parentId: widget.parentId, currentId: _saver.id, saving: saving, onDelete: _deleteDraft),
     );
     if (picked == null || !mounted) return;
-    final d = CanvasModel.parsePayload(picked.payload);
-    if (widget.dailyDropId != null && (d.keptGarmentId != widget.imposedId ||
-        !d.items.any((p) => p.garment.id == widget.imposedId))) {
-      showError(context, 'Ce brouillon ne garde pas la pièce du jour.');
+    if (picked.parentOutfitId != widget.parentId) {
+      // Brouillon de mutation repris depuis CRÉER : il s'édite sur l'écran de sa tenue d'origine.
+      context.push(Uri(path: '/mutate/${picked.parentOutfitId}', queryParameters: {'draftId': picked.id}).toString());
       return;
     }
+    await _saver.done; // la tenue en cours d'abord : elle garde son propre brouillon
+    if (!mounted || (picked.id == _saver.id && _canvas.items.isNotEmpty)) return;
+    if (_dirty && _canvas.items.isNotEmpty && !await _confirm('TENUE NON ENREGISTRÉE', 'La tenue à l\'écran n\'a pas pu être enregistrée. Ouvrir ce brouillon la remplacera.', 'Rester', 'Ouvrir')) return;
+    if (mounted) _applyDraft(picked);
+  }
+
+  /// Suppression depuis la liste. Brouillon ouvert : la tenue reste à l'écran, la prochaine modification en crée un neuf.
+  Future<void> _deleteDraft(Draft d) async {
+    await _flushDraft(); // un enregistrement en vol recréerait le brouillon supprimé
+    final open = d.id == _saver.id;
+    try {
+      await ref.read(apiProvider).deleteDraft(d.id);
+    } on ApiError catch (e) {
+      if (e.code != 'DRAFT_NOT_FOUND') rethrow; // déjà supprimé ailleurs : le but est atteint
+    }
+    if (!mounted) return;
+    if (open) {
+      setState(() {
+        _cancelTimers();
+        _dirty = false;
+        _saver = _newSaver();
+      });
+    } else if (_dirty) {
+      _scheduleSave(); // la limite de 50 brouillons vient peut-être d'être levée
+    }
+  }
+
+  Future<bool> _confirm(String title, String text, String no, String yes, {String keys = 'confirm'}) async => await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          backgroundColor: MuColors.s1,
+          shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+          title: Text(title, style: MuText.d3),
+          content: Text(text, style: MuText.body),
+          actionsOverflowButtonSpacing: 8,
+          actions: [
+            MuButton(no, key: Key('$keys.no'), primary: false, expand: false, onPressed: () => Navigator.pop(c, false)),
+            MuButton(yes, key: Key('$keys.yes'), expand: false, onPressed: () => Navigator.pop(c, true)),
+          ],
+        ),
+      ) ?? false;
+
+  /// Un autre compte s'est connecté sur ce téléphone : rien de la tenue précédente ne lui est montré.
+  void _accountChanged(String? next) {
+    if (next == null || _owner == null || next == _owner) return;
     setState(() {
-      _canvas.load(d.items, template: d.template, customized: d.customized);
-      _caption.removeListener(_scheduleSave);
-      _caption.text = d.caption;
-      _caption.addListener(_scheduleSave);
-      _draftId = picked.id;
-      _draft = _DraftStatus.saved;
-      if (_isMutation && d.keptGarmentId != null) {
-        _kept = d.items.where((p) => p.garment.id == d.keptGarmentId).firstOrNull?.garment ?? _kept;
-      }
+      _owner = null;
+      _reset(_newSaver());
+      _canvas = CanvasModel();
+      if (_dropId == null) _kept = null;
+      if (_kept != null) _canvas.add(_kept!, record: false);
     });
   }
 
@@ -189,7 +377,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       await ref.read(apiProvider).saveDraft(parentOutfitId: widget.parentId, payload: _payload());
       if (mounted) _snack('Copie enregistrée dans BROUILLONS.');
     } catch (e) {
-      if (mounted) showError(context, 'Copie impossible pour l\'instant : $e');
+      if (mounted) _error(draftErrorMessage(e));
     }
   }
 
@@ -209,34 +397,48 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       final saved = await exportPng(bytes!.buffer.asUint8List(), filename);
       if (mounted && saved) _snack('PNG exporté · $filename');
     } catch (e) {
-      if (mounted) showError(context, 'Export impossible : $e');
+      if (mounted) _error('Export impossible : $e');
     }
   }
 
-  void _snack(String m) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(m, style: MuText.body)));
+  /// Au-dessus de la barre légende + PUBLIER, qui reste utilisable pendant le message.
+  static const _overBar = 92.0;
+  void _snack(String m) => showNote(context, m, bottom: _overBar);
+  void _error(Object e) => showError(context, e, bottom: _overBar);
 
   // ---------- Publication ----------
 
+  /// Même clé jusqu'à la réussite (coupure réseau, double tap), même si la légende est retouchée entre-temps :
+  /// une tenue déjà reçue par le serveur n'est pas publiée deux fois.
+  String? _attempt;
+
   Future<void> _publish() async {
+    if (_busy) return;
     setState(() => _busy = true);
     _publishing = true;
-    _draftTimer?.cancel();
+    _cancelTimers();
     try {
-      await _saving; // une sauvegarde en vol ne doit pas recréer le brouillon après publication
+      _saver.dropPending();
+      await _saver.done; // une sauvegarde en vol ne doit pas recréer le brouillon après publication
       final api = ref.read(apiProvider);
       final items = _canvas.items;
-      final Outfit o = _isMutation
-          ? await api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
-              dailyDropId: widget.dailyDropId, caption: _caption.text.trim())
-          : await api.publish(items: items, caption: _caption.text.trim());
-      final draftId = _draftId;
-      _draftId = null;
+      final key = _attempt ??= newUuid();
+      final (o, gain) = await withXpGain(api, () => _isMutation
+          ? api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
+              dailyDropId: _dropId, caption: _caption.text.trim(), idempotencyKey: key)
+          : api.publish(items: items, caption: _caption.text.trim(), idempotencyKey: key));
+      _attempt = null;
+      unawaited(HapticFeedback.mediumImpact());
+      final draftId = _saver.id;
+      _dirty = false;
+      unawaited(_unsent?.clear());
       if (draftId != null) unawaited(api.deleteDraft(draftId).catchError((_) {}));
       await ref.read(sessionProvider.notifier).refreshMe();
       if (!mounted) return;
-      _snack(_isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Tenue publiée · lignée ${o.lineageCode}');
+      _snack([
+        _isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Tenue publiée · lignée ${o.lineageCode}',
+        ?gain?.label,
+      ].join(' · '));
       if (_isMutation) {
         // Une seule transition : l'écran de mutation est remplacé par l'arbre (deux transitions
         // simultanées pop + push déclenchaient une assertion Hero, vue au test de bout en bout).
@@ -244,18 +446,50 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       } else {
         setState(() {
           _canvas = CanvasModel();
-          _caption.clear();
-          _draft = _DraftStatus.idle;
+          _reset(_newSaver());
         });
         _publishing = false;
         context.push('/lineage/${o.id}');
       }
     } catch (e) {
       _publishing = false;
-      if (mounted) showError(context, e);
+      if (mounted) await _publishFailed(e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _publishFailed(Object e) async {
+    setState(() => _busy = false);
+    _scheduleSave(); // la sauvegarde a été suspendue pendant l'essai
+    final code = e is ApiError ? e.code : null;
+    if (code == 'DAILY_DROP_CLOSED' && _dropId != null) {
+      final free = await _confirm('LE DROP EST TERMINÉ', 'Ta tenue n\'entre plus dans le défi. Tu peux la publier comme une mutation normale.',
+          'Garder en brouillon', 'Publier hors défi', keys: 'drop.closed');
+      if (!free || !mounted) return;
+      setState(() => _dropId = _imposedId = null);
+      return _publish();
+    }
+    if (code == 'IDEMPOTENCY_KEY_REUSED') {
+      _attempt = null; // une nouvelle publication redevient possible, en connaissance de cause
+      _error('Cette tenue a déjà été publiée avant ta dernière retouche. Retrouve-la dans ton profil.');
+      return;
+    }
+    if (code == 'DAILY_DROP_GARMENT_REQUIRED' && _dropId == null) {
+      // Drop injoignable à l'ouverture, ou commencé pendant la composition.
+      final drop = await _dropOnParent();
+      if (!mounted) return;
+      if (drop != null) {
+        _adopt(drop);
+        final imposed = _imposedIn(_parent!);
+        if (imposed != null) {
+          _keep(imposed);
+          _error('Cette tenue lance le Daily Drop : la pièce imposée est remise. Vérifie, puis publie.');
+          return;
+        }
+      }
+    }
+    _error(e);
   }
 
   Future<void> _search(List<Garment> source, RuleCheck rc) async {
@@ -276,27 +510,28 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(catalogProvider);
+    ref.listen(sessionProvider.select((s) => s.value?.user.id), (_, next) => _accountChanged(next));
     final rc = RuleCheck(_selected, parent: _parent, kept: _kept);
     final body = _isMutation && _parent == null
-        ? Center(child: _loadError != null ? Text(_loadError.toString(), style: MuText.sm) : const CircularProgressIndicator(color: MuColors.acc))
+        ? _loadError != null ? _LoadError(_loadError!, retryKey: 'builder.retryParent', onRetry: _loadParent) : const Center(child: CircularProgressIndicator(color: MuColors.acc))
         : _isMutation && _kept == null
             ? _KeepStep(parent: _parent!, onKeep: _keep)
             : _compose(catalog, rc);
-    return Scaffold(
+    return PopScope(canPop: !_canRechoose && !(_isMutation && _busy), onPopInvokedWithResult: (didPop, _) { if (!didPop) _rechoose(); }, child: Scaffold(
       appBar: _isMutation
           ? AppBar(
               backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-              title: Text(widget.dailyDropId != null ? 'DAILY DROP · COMPOSER' :
+              title: Text(_dropId != null ? 'DAILY DROP · COMPOSER' :
                 _kept == null ? 'MUTATION · 1/2 GARDER' : 'MUTATION · 2/2 COMPOSER', style: MuText.mono.copyWith(color: MuColors.acc)),
             )
           : null,
       body: SafeArea(top: !_isMutation, child: body),
-    );
+    ));
   }
 
   Widget _compose(AsyncValue<List<Garment>> catalog, RuleCheck rc) {
     final screenH = MediaQuery.sizeOf(context).height;
-    final regionH = (screenH * 0.36).clamp(150.0, 380.0);
+    final regionH = (screenH * 0.40).clamp(150.0, 400.0);
     final sel = _canvas.selected;
     final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
     final available = source.asData?.value;
@@ -310,20 +545,18 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: Row(children: [
                 Flexible(
+                  flex: 0,
                   child: Text(_isMutation ? '${genLabel((_parent?.generation ?? 0) + 1)} · ${_parent?.lineageCode ?? ''}' : 'NOUVELLE RACINE · G0',
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: _isMutation ? MuColors.acc : MuColors.tx)),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  switch (_draft) {
-                    _DraftStatus.idle => templateLabel(_canvas.template),
-                    _DraftStatus.saving => 'BROUILLON…',
-                    _DraftStatus.saved => 'BROUILLON ENREGISTRÉ',
-                    _DraftStatus.error => 'HORS LIGNE · GARDÉ ICI',
-                  },
-                  key: const Key('builder.draftStatus'),
-                  maxLines: 1,
-                  style: MuText.monoSm.copyWith(color: _draft == _DraftStatus.error ? MuColors.red : MuColors.tx3, fontSize: 10),
+                Expanded(
+                  child: Text(
+                    _saver.saving ? 'BROUILLON…' : _saver.error != null ? draftErrorLabel(_saver.error!) : _saver.saved ? 'BROUILLON ENREGISTRÉ' : templateLabel(_canvas.template),
+                    key: const Key('builder.draftStatus'),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: MuText.monoSm.copyWith(color: _saver.error != null && !_saver.saving ? MuColors.red : MuColors.tx3, fontSize: 10),
+                  ),
                 ),
               ]),
             ),
@@ -367,8 +600,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
       ]),
       Expanded(
         child: source.when(
+          skipLoadingOnRefresh: false,
           loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
-          error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(e.toString(), style: MuText.sm, textAlign: TextAlign.center))),
+          error: (e, _) => _LoadError(e, retryKey: 'builder.retryCatalog', onRetry: () => _wardrobeTab ? ref.invalidate(wardrobeProvider) : ref.invalidate(catalogProvider)),
           data: (all) {
             final list = _wardrobeTab ? all : all.where((g) => g.family == _tab).toList();
             if (_wardrobeTab && list.isEmpty) {
@@ -391,8 +625,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
           },
         ),
       ),
-      Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: MuColors.line))),
+    ]);
+    final missing = rc.missingFamily;
+    // Barre toujours visible, hors du défilement : le clavier ne la cache pas.
+    final bar = Container(
+        decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Row(children: [
           Expanded(
@@ -404,18 +641,24 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
           const SizedBox(width: 10),
           SizedBox(
             width: 150,
-            child: MuButton(_isMutation ? 'Muter' : 'Publier', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
+            // Incomplète : le bouton dit ce qui manque et y conduit.
+            child: missing != null && !_busy
+                ? MuButton(switch (missing) { Family.bottom => 'Ajoute un bas', Family.footwear => 'Ajoute des chaussures', _ => 'Ajoute un haut' },
+                    key: const Key('builder.missing'), primary: false, onPressed: () => setState(() { _tab = missing; _wardrobeTab = false; }))
+                : MuButton(_isMutation ? 'Muter' : 'Publier', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
           ),
         ]),
+      );
+    // Le clavier réduit la hauteur disponible : même arbre dans tous les cas, sinon le champ de légende
+    // était recréé à son ouverture, perdait le focus et le clavier se refermait.
+    return Column(children: [
+      Expanded(
+        child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
+          child: SizedBox(height: math.max(bounds.maxHeight, regionH + 300), child: studio),
+        )),
       ),
+      bar,
     ]);
-    // Le clavier peut réduire le Scaffold parent, y compris derrière la recherche.
-    // Garder les gestes et le cadrage du studio, et permettre de rejoindre la légende.
-    return LayoutBuilder(builder: (_, bounds) {
-      final minHeight = regionH + (sel == null ? 310 : 370);
-      if (bounds.maxHeight >= minHeight) return studio;
-      return SingleChildScrollView(child: SizedBox(height: minHeight, child: studio));
-    });
   }
 
   /// Canvas 9:16 : un doigt déplace la pièce, deux doigts règlent taille et rotation.
@@ -429,7 +672,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
         Positioned.fill(
           child: RepaintBoundary(
             key: _boundary,
-            child: FlatLay(pieces: pieces.values.toList(), placements: _canvas.items, compact: true),
+            child: FlatLay(pieces: pieces.values.toList(), placements: _canvas.items, compact: true, fullResolution: true),
           ),
         ),
         // Fond : un toucher hors des pièces désélectionne.
@@ -450,8 +693,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
     final selected = _canvas.selectedId == id;
     void select() => setState(() => _canvas.selectedId = id);
     void nudge(double dx, double dy) => _tool((i) => _canvas.moveBy(i, dx, dy));
+    final rect = FlatLay.rectFor(p, size);
+    final pad = math.max(0.0, (48 - rect.width) / 2); // petite pièce : zone de toucher d'au moins 48 dp
     return Positioned.fromRect(
-      rect: FlatLay.rectFor(p, size),
+      rect: rect.inflate(pad),
       child: Transform.rotate(
         angle: p.rotation * math.pi / 180,
         child: Semantics(
@@ -473,7 +718,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: select,
-            onScaleStart: (_) {
+            onScaleStart: (d) {
+              _gFocal = d.focalPoint;
               _canvas.selectedId = id;
               _gScale = p.scale;
               _gRot = p.rotation;
@@ -482,28 +728,30 @@ class _BuilderState extends ConsumerState<BuilderScreen> {
             },
             onScaleUpdate: (d) {
               if (p.locked) return;
-              if (!_gRecorded) {
-                _canvas.checkpoint();
-                _gRecorded = true;
-              }
+              // Point global : le détecteur est dans la rotation de la pièce, son repère local tourne avec elle.
+              final delta = d.focalPoint - _gFocal;
+              _gFocal = d.focalPoint;
               setState(() {
-                _canvas.moveBy(id, d.focalPointDelta.dx / size.width, d.focalPointDelta.dy / size.height);
-                if (d.pointerCount > 1) {
-                  _canvas.setScale(id, _gScale * d.scale);
-                  _canvas.setRotation(id, _gRot + d.rotation * 180 / math.pi);
-                }
+                final changed = _canvas.attempt(() {
+                  _canvas.moveBy(id, delta.dx / size.width, delta.dy / size.height);
+                  if (d.pointerCount > 1) {
+                    _canvas.setScale(id, _gScale * d.scale);
+                    _canvas.setRotation(id, _gRot + d.rotation * 180 / math.pi);
+                  }
+                }, record: !_gRecorded);
+                _gRecorded = _gRecorded || changed;
               });
             },
             onScaleEnd: (_) {
               if (_gRecorded) _scheduleSave();
             },
-            child: AnimatedContainer(
+            child: Padding(padding: EdgeInsets.all(pad), child: AnimatedContainer(
               duration: reduce ? Duration.zero : const Duration(milliseconds: 140),
               decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.tx : Colors.transparent, width: 1.5)),
               child: p.locked && selected
                   ? const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 14, color: MuColors.tx))
                   : null,
-            ),
+            )),
           ),
         ),
       ),
@@ -573,11 +821,13 @@ class _SideTools extends StatelessWidget {
       );
 }
 
-/// Liste des brouillons du contexte courant (création ou mutation du même parent) : reprendre ou supprimer.
+/// Liste des brouillons : tous depuis CRÉER (mutations comprises), ceux du même parent depuis une mutation.
 class _DraftsSheet extends StatefulWidget {
-  const _DraftsSheet({required this.api, required this.parentId, required this.currentId});
+  const _DraftsSheet({required this.api, required this.parentId, required this.currentId, required this.saving, required this.onDelete});
   final Api api;
   final String? parentId, currentId;
+  final Future<void> saving;
+  final Future<void> Function(Draft) onDelete;
   @override
   State<_DraftsSheet> createState() => _DraftsSheetState();
 }
@@ -585,18 +835,28 @@ class _DraftsSheet extends StatefulWidget {
 class _DraftsSheetState extends State<_DraftsSheet> {
   late Future<List<Draft>> _f = _load();
 
+  @override
+  void initState() {
+    super.initState();
+    widget.saving.then((_) => _reload()); // la tenue en cours apparaît dès qu'elle est enregistrée
+  }
+
+  void _reload() {
+    if (mounted) setState(() { _f = _load(); });
+  }
+
   Future<List<Draft>> _load() async {
     final all = await widget.api.drafts();
-    return all.where((d) => d.parentOutfitId == widget.parentId).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return all.where((d) => widget.parentId == null || d.parentOutfitId == widget.parentId).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   Future<void> _delete(Draft d) async {
     try {
-      await widget.api.deleteDraft(d.id);
+      await widget.onDelete(d);
     } catch (e) {
       if (mounted) showError(context, e);
     }
-    if (mounted) setState(() => _f = _load());
+    _reload();
   }
 
   @override
@@ -629,8 +889,8 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                           Expanded(
                             child: Semantics(
                               button: true,
-                              label: 'Reprendre le brouillon : $label',
-                              excludeSemantics: true,
+                              label: 'Reprendre le brouillon${d.parentOutfitId == null ? '' : ' de mutation'} : $label',
+                              excludeSemantics: true, onTap: () => Navigator.of(context).pop(d),
                               child: InkWell(
                                 onTap: () => Navigator.of(context).pop(d),
                                 child: Padding(
@@ -641,7 +901,7 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                       Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.body),
                                       const SizedBox(height: 4),
-                                      Text('${p.items.length} PIÈCES · ${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}', style: MuText.monoSm),
+                                      Text('${d.parentOutfitId == null ? '' : 'MUTATION · '}${p.items.length} PIÈCES · ${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}', style: MuText.monoSm),
                                     ])),
                                   ]),
                                 ),
@@ -656,6 +916,25 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                 },
               ),
             ),
+          ]),
+        ),
+      );
+}
+
+/// Chargement impossible : message et bouton Réessayer (le travail à l'écran n'est pas touché).
+class _LoadError extends StatelessWidget {
+  const _LoadError(this.error, {required this.retryKey, required this.onRetry});
+  final Object error;
+  final String retryKey;
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('$error', style: MuText.sm, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            MuButton('Réessayer', key: Key(retryKey), primary: false, expand: false, onPressed: onRetry),
           ]),
         ),
       );
@@ -709,22 +988,12 @@ class _RulesBar extends StatelessWidget {
         color: MuColors.s1,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Wrap(spacing: 12, runSpacing: 4, children: [
+          if (rc.ok) Text('✓ TENUE COMPLÈTE · ${rc.pieces.length} PIÈCES', key: const Key('builder.complete'), style: MuText.monoSm.copyWith(color: MuColors.acc)),
           for (final (label, ok) in rc.lines)
-            Text('${ok ? '✓' : '·'} ${label.toUpperCase()}', style: MuText.monoSm.copyWith(color: ok ? MuColors.acc : MuColors.tx3)),
+            if (!ok) Text('· ${label.toUpperCase()}', style: MuText.monoSm.copyWith(color: MuColors.tx2)),
         ]),
       );
 }
-
-/// Comparaison locale, y compris les accents décomposés et les noms avec tiret.
-String _searchKey(String text) => text.toLowerCase()
-    .replaceAll(RegExp(r'[àáâäãå]'), 'a')
-    .replaceAll(RegExp(r'[éèêë]'), 'e')
-    .replaceAll(RegExp(r'[íîïì]'), 'i')
-    .replaceAll(RegExp(r'[òóôöõ]'), 'o')
-    .replaceAll(RegExp(r'[úùûü]'), 'u')
-    .replaceAll('ç', 'c').replaceAll('œ', 'oe').replaceAll('æ', 'ae').replaceAll('ÿ', 'y')
-    .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
-    .replaceAll(RegExp(r"[\s\-_’']+"), '');
 
 class _GarmentSearch extends StatefulWidget {
   const _GarmentSearch({required this.source, required this.wardrobe, required this.rules});
@@ -737,9 +1006,17 @@ class _GarmentSearch extends StatefulWidget {
 
 class _GarmentSearchState extends State<_GarmentSearch> {
   final _text = TextEditingController();
-  late final _index = {
-    for (final g in widget.source) g: (_searchKey(g.name), _searchKey(g.category), _searchKey(familyLabel(g.family))),
-  };
+  late final _index = [for (final g in widget.source) GarmentIndex(g)];
+  // Seuls les filtres qui donnent au moins une pièce sont proposés.
+  late final _colors = [for (final c in colorFilters) if (_index.any((g) => g.shades.contains(c.$1))) c];
+  late final _universes = [for (final u in universeLabels.entries) if (widget.source.any((g) => g.universes.contains(u.key))) u];
+  String? _color, _universe;
+  bool? _open; // vrai : couleurs ; faux : univers ; null : filtres repliés
+
+  void _toggleFilter(bool colors) {
+    FocusScope.of(context).unfocus(); // le clavier laisse la place aux résultats
+    setState(() => _open = _open == colors ? null : colors);
+  }
 
   @override
   void dispose() {
@@ -749,10 +1026,10 @@ class _GarmentSearchState extends State<_GarmentSearch> {
 
   @override
   Widget build(BuildContext context) {
-    final query = _searchKey(_text.text);
+    final terms = searchTerms(_text.text);
     final matches = [
-      for (final item in _index.entries)
-        if (item.value.$1.contains(query) || item.value.$2.contains(query) || item.value.$3.contains(query)) item.key,
+      for (final i in _index)
+        if ((_color == null || i.shades.contains(_color)) && (_universe == null || i.garment.universes.contains(_universe)) && i.matches(terms)) i.garment,
     ];
     final forbidden = widget.rules.forbidden;
     return Padding(
@@ -775,7 +1052,7 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                   labelText: widget.wardrobe ? 'Mon dressing' : 'Catalogue',
-                  hintText: 'Nom ou catégorie',
+                  hintText: 'Veste noire, sneakers…',
                   isDense: true,
                 ),
               )),
@@ -805,11 +1082,74 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                       );
                     },
                   )),
+            // Filtres en bas de la feuille : à portée du pouce.
+            if (_open == true)
+              _FilterRow([
+                for (final (code, label, argb) in _colors)
+                  _FilterChip(label, key: Key('search.color.$code'), swatch: Color(argb), selected: _color == code,
+                      onTap: () => setState(() => _color = _color == code ? null : code)),
+              ]),
+            if (_open == false)
+              _FilterRow([
+                for (final u in _universes)
+                  _FilterChip(u.value, key: Key('search.universe.${u.key}'), selected: _universe == u.key,
+                      onTap: () => setState(() => _universe = _universe == u.key ? null : u.key)),
+              ]),
+            if (_colors.isNotEmpty || _universes.isNotEmpty)
+              Row(children: [
+                if (_colors.isNotEmpty)
+                  Expanded(child: _FilterChip('Couleur${_color == null ? '' : ' : ${_colors.firstWhere((c) => c.$1 == _color).$2}'}',
+                      key: const Key('search.filter.color'), selected: _color != null, open: _open == true, onTap: () => _toggleFilter(true))),
+                if (_universes.isNotEmpty)
+                  Expanded(child: _FilterChip('Univers${_universe == null ? '' : ' : ${universeLabels[_universe]}'}',
+                      key: const Key('search.filter.universe'), selected: _universe != null, open: _open == false, onTap: () => _toggleFilter(false))),
+              ]),
           ]),
         ),
       ),
     );
   }
+}
+
+class _FilterRow extends StatelessWidget {
+  const _FilterRow(this.children);
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 48,
+        child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: children)),
+      );
+}
+
+/// Filtre de recherche, cible 48 dp. [open] : bouton qui déplie une rangée de choix.
+class _FilterChip extends StatelessWidget {
+  const _FilterChip(this.label, {super.key, required this.selected, required this.onTap, this.swatch, this.open});
+  final String label;
+  final bool selected;
+  final bool? open;
+  final Color? swatch;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true, selected: selected, expanded: open, label: label, excludeSemantics: true, onTap: onTap,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(color: MuColors.s2, border: Border.all(color: selected ? MuColors.acc : MuColors.line2)),
+            child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              if (swatch != null) ...[
+                Container(width: 14, height: 14, decoration: BoxDecoration(color: swatch, border: Border.all(color: MuColors.tx3))),
+                const SizedBox(width: 8),
+              ],
+              Flexible(child: Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: MuText.mono.copyWith(color: selected ? MuColors.acc : MuColors.tx2))),
+              if (open != null) Icon(open! ? Icons.expand_more : Icons.expand_less, size: 18, color: MuColors.tx2),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _FamilyTabs extends StatelessWidget {
@@ -821,10 +1161,10 @@ class _FamilyTabs extends StatelessWidget {
   final VoidCallback onWardrobe;
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 44,
+        height: 48,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
           for (final f in Family.values)
-            InkWell(
+            Semantics(button: true, selected: f == value, child: InkWell(
               key: Key('tab.${f.name}'),
               onTap: () => onChanged(f),
               child: Container(
@@ -833,7 +1173,7 @@ class _FamilyTabs extends StatelessWidget {
                 decoration: BoxDecoration(border: Border(bottom: BorderSide(color: f == value ? MuColors.acc : Colors.transparent, width: 2))),
                 child: Text('${familyLabel(f)}${counts[f]! > 0 ? ' ${counts[f]}' : ''}', style: MuText.mono.copyWith(color: f == value ? MuColors.tx : MuColors.tx3)),
               ),
-            ),
+            )),
           Semantics(
             button: true, selected: value == null, label: 'Mon dressing, pièces importées privées',
             child: InkWell(
@@ -858,11 +1198,11 @@ class _Thumb extends ConsumerWidget {
   final Garment garment;
   @override
   Widget build(BuildContext context, WidgetRef ref) => Container(
-        color: MuColors.floor,
+        color: MuColors.floorLit,
         padding: const EdgeInsets.all(4),
         child: garment.imagePath == null
             ? const SizedBox.shrink()
-            : Image.network(ref.watch(apiProvider).imageUrl(garment.imagePath!), headers: Api.imageHeaders(ref.watch(apiProvider).imageUrl(garment.imagePath!)), fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            : GarmentImage(url: ref.watch(apiProvider).imageUrl(garment.imagePath!), side: 110, cacheWidth: 360),
       );
 }
 
@@ -873,7 +1213,8 @@ class _GarmentTile extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true, selected: selected, label: garment.name,
+        button: true, selected: selected, excludeSemantics: true, onTap: onTap,
+        label: '${garment.name}${kept ? ', pièce héritée' : forbidden ? ', indisponible : déjà dans la tenue d\'origine' : ''}',
         child: InkWell(
           onTap: onTap,
           child: Opacity(

@@ -27,7 +27,7 @@ const _root = <String, dynamic>{
 
 class _Api extends Api {
   _Api() : super(baseUrl: 'http://127.0.0.1:9', store: TokenStore());
-  String? entry;
+  String? entry, reason;
   bool missing = false;
   @override
   Future<Map<String, dynamic>> currentDrop() async {
@@ -38,7 +38,7 @@ class _Api extends Api {
       'status': 'live',
       'serverNow': '2026-03-29T19:00:00Z',
       'endsAt': '2026-03-30T17:00:00Z',
-      'rootOutfit': _root,
+      'rootOutfit': {..._root, 'viewer': {'cannotMutateReason': reason}},
       'imposedGarment': _garment,
       'participantsCount': 3,
       'myParticipationOutfitId': entry,
@@ -125,6 +125,13 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('Participation supprimée à l’instant : le Drop le dit au lieu de laisser composer pour rien', (t) async {
+    await _pump(t, const DropScreen(), _Api()..reason = 'cooldown');
+    expect(find.text('Participer'), findsNothing);
+    expect(find.textContaining(RegExp('10 minutes', caseSensitive: false)), findsOneWidget);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('Drop absent, inscription fermée', (t) async {
     await _pump(t, const DropScreen(), _Api()..missing = true);

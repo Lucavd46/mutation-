@@ -21,6 +21,7 @@ concurrency:
 env:
   NODE_VERSION: '22'
   FLUTTER_VERSION: '3.50.3'
+  EMULATEUR: '14472402' # B-058 : la version 37.3.10 se fige puis s'arrête sur le petit écran
   DATABASE_URL: postgresql://mutation:mutation@127.0.0.1:5432/mutation
   JWT_SECRET: ci-only-secret-0123456789abcdef0123456789
 
@@ -41,6 +42,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '${{ env.NODE_VERSION }}', cache: npm, cache-dependency-path: apps/api/package-lock.json }
+      - name: Catalogue (200 pièces, crédits, détourages, tailles embarquées dans l'app)
+        working-directory: .
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" -q install Pillow==12.2.0 numpy==2.4.4
+          "$RUNNER_TEMP/py/bin/python" -B scripts/catalog/test_catalog.py
+          "$RUNNER_TEMP/py/bin/python" scripts/catalog/garment_boxes.py --check
       - run: npm ci
       - run: npx prisma generate
       - name: Migration (schéma 09 + integrity.sql)
@@ -59,14 +66,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
+        with: { distribution: temurin, java-version: '21', cache: gradle }
+      - name: Miroir de Maven Central (429 fréquents sur les runners)
+        run: mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/ci/maven-mirror.init.gradle.kts" ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # Clé de test stable, facultative : secrets TEST_KEYSTORE_BASE64 et TEST_KEYSTORE_PASSWORD du dépôt.
+      # Sans eux (ou depuis un fork), l'APK est signé par la clé debug du runner et ne peut pas mettre à jour une installation.
+      - name: Clé de signature de test
+        env:
+          KS: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/test.jks"
+            echo "MUTATION_KEYSTORE=$RUNNER_TEMP/test.jks" >> "$GITHUB_ENV"
+            echo "MUTATION_KEYSTORE_PASSWORD=$KP" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Pas de clé de test : APK signé par une clé debug propre à ce run."
+          fi
       - name: APK release (API par défaut = 10.0.2.2:3000, modifiable dans l'app)
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: mutation-apk-${{ github.sha }}
@@ -77,7 +100,7 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_allowCleartext: 'true'
         run: |
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk mutation-test-lan-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -90,6 +113,7 @@ jobs:
     name: Image Docker de l'API (test local)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env: { JWT_SECRET: '' } # comme chez luca : le secret est créé par l'image
     steps:
       - uses: actions/checkout@v4
       - name: Construire et démarrer la pile locale
@@ -98,15 +122,28 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 2; done
           curl -sf http://127.0.0.1:3000/v1/health
           curl -sf "http://127.0.0.1:3000/v1/catalog/garments?limit=1" > /dev/null
+      - name: Redémarrage (données et secret conservés)
+        run: |
+          before=$(docker compose exec -T api sha256sum /data/secrets/jwt)
+          docker compose restart
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 2; done
+          curl -sf http://127.0.0.1:3000/v1/health
+          test "$before" = "$(docker compose exec -T api sha256sum /data/secrets/jwt)"
       - name: Journal
         if: always()
         run: docker compose logs --tail 80 api || true
 
   android-e2e:
-    name: E2E émulateur Android
+    name: E2E émulateur Android (${{ matrix.essai }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     needs: [api]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { essai: parcours, partie: parcours, ecran: '' }
+          - { essai: petit, partie: petit, ecran: '-skin 720x1280' }
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -131,11 +168,13 @@ jobs:
           npx prisma migrate deploy
           npm run build
           node dist/seed/seed.js
-          nohup node dist/main.js > api.log 2>&1 &
+          RATE_LIMIT_FACTOR=20 nohup node dist/main.js > api.log 2>&1 & # les parcours créent beaucoup de comptes depuis une seule adresse
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 1; done
           curl -sf http://127.0.0.1:3000/v1/health
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
+        with: { distribution: temurin, java-version: '21', cache: gradle }
+      - name: Miroir de Maven Central (429 fréquents sur les runners)
+        run: mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/ci/maven-mirror.init.gradle.kts" ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
@@ -148,11 +187,12 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-google_apis-x86_64-pixel_6
+          key: avd-34-google_apis-x86_64-pixel_6-emu${{ env.EMULATEUR }}
       - name: Créer l'instantané de l'AVD
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          emulator-build: ${{ env.EMULATEUR }}
           api-level: 34
           target: google_apis
           arch: x86_64
@@ -163,27 +203,46 @@ jobs:
           script: echo "Instantané de l'AVD créé."
       - name: Recevoir les captures sur la boucle locale du runner
         run: nohup python3 scripts/collect_shots.py > /tmp/mutation-shots.log 2>&1 &
-      - name: Parcours de bout en bout sur émulateur (alpha + social Luca → Enzo → Yuki)
+      - name: Relever la mémoire du runner (arrêts de l'émulateur, B-058)
+        run: |
+          nohup sh -c 'while :; do echo "$(date +%T) libre=$(awk "/MemAvailable/{print int(\$2/1024)}" /proc/meminfo)Mo $(ps -eo rss,comm --sort=-rss | head -4 | tail -3 | awk "{printf \"%s=%dMo \", \$2, \$1/1024}")"; sleep 15; done' > /tmp/memoire.log 2>&1 &
+      - name: Tests sur l'émulateur
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          emulator-build: ${{ env.EMULATEUR }}
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot ${{ matrix.ecran }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
-          script: |
-            flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
-            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --dart-define=SHOTS_ON_RUNNER=true --reporter expanded
-      - name: Vérifier les onze PNG du parcours
-        run: |
-          test "$(find apps/mobile/shots -name '*.png' -type f | wc -l)" -eq 11
-          file apps/mobile/shots/*.png
+          script: ../../scripts/ci/android_e2e.sh ${{ matrix.partie }}
+      - name: Mémoire et arrêts forcés
+        if: always()
+        run: cat /tmp/memoire.log; sudo dmesg | grep -iE 'oom|killed process|segfault' || echo "Aucun arrêt forcé par le noyau."
       - uses: actions/upload-artifact@v4
+        if: failure()
         with:
-          name: mutation-captures-${{ github.sha }}
+          name: emulateur-arret-${{ matrix.essai }}-${{ github.sha }}
+          path: /tmp/android-runner/emu-crash*
+          if-no-files-found: ignore
+          retention-days: 7
+      # Démarrage de l'APK release + 11 captures du parcours social + tournée des écrans en deux formats.
+      - name: Vérifier les captures
+        run: |
+          cd apps/mobile/shots
+          file *.png | head -100
+          if find . -name '*.png' -size -4k | grep .; then echo '::error::Capture vide'; exit 1; fi
+          if [ "${{ matrix.partie }}" = petit ]; then test "$(ls petit-*.png | wc -l)" -ge 50; exit 0; fi
+          test -f 00-release-demarrage.png
+          test "$(ls | grep -cE '^(01|02|03|04|05|06|07|07b|08|09|10)-')" -eq 11
+          test "$(ls a56-*.png | wc -l)" -ge 50
+      - uses: actions/upload-artifact@v4
+        if: always() # utile surtout quand un parcours échoue
+        with:
+          name: mutation-captures-${{ matrix.essai }}-${{ github.sha }}
           path: apps/mobile/shots/*.png
           if-no-files-found: error
           retention-days: 14

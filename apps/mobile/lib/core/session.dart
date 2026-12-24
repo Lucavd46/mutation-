@@ -7,7 +7,21 @@ final tokenStoreProvider = Provider<TokenStore>((ref) => TokenStore());
 
 final apiProvider = Provider<Api>((ref) => Api(baseUrl: kDefaultApiBaseUrl, store: ref.watch(tokenStoreProvider)));
 
-/// Session courante : null = invité. `restore()` relit les jetons et l'adresse du serveur au démarrage.
+/// Relances automatiques des lectures : seulement si le serveur est injoignable, deux fois au plus.
+/// Par défaut Riverpod relance dix fois, même un 404, et cache l'erreur pendant 38 s.
+Duration? networkRetry(int count, Object error) =>
+    error is ApiError && error.code == 'NETWORK' && count < 2 ? Duration(milliseconds: 400 * (count + 1)) : null;
+
+/// Vrai quand le serveur a refusé la session : l'accueil l'explique et propose de se reconnecter.
+class SessionExpired extends Notifier<bool> {
+  @override
+  bool build() => false;
+  void set(bool v) => state = v;
+}
+
+final sessionExpiredProvider = NotifierProvider<SessionExpired, bool>(SessionExpired.new);
+
+/// Session courante : null = invité ; erreur = serveur injoignable au démarrage (jetons gardés, écran « Hors ligne »).
 class SessionNotifier extends AsyncNotifier<Me?> {
   Api get _api => ref.read(apiProvider);
 
@@ -16,26 +30,50 @@ class SessionNotifier extends AsyncNotifier<Me?> {
     final base = await _api.store.read('baseUrl');
     if (base != null && base.isNotEmpty) _api.baseUrl = base;
     await _api.loadTokens();
-    _api.onSessionLost = () => state = const AsyncData(null);
+    _api.onSessionLost = () {
+      state = const AsyncData(null);
+      ref.read(sessionExpiredProvider.notifier).set(true);
+    };
+    return _restore();
+  }
+
+  Future<Me?> _restore() async {
     if (_api.accessToken == null) return null;
     try {
       return await _api.me();
-    } catch (_) {
+    } on ApiError catch (e) {
+      final refused = e.status >= 400 && e.status < 500 && e.status != 408 && e.status != 429;
+      if (!refused) rethrow; // hors ligne ou serveur en panne : toujours connecté
+      await _api.clearTokens();
       return null;
     }
   }
 
+  /// Nouvel essai depuis l'écran « Hors ligne ».
+  Future<void> retry() async {
+    final next = await AsyncValue.guard(_restore);
+    if (state.hasError) state = next;
+  }
+
+  void _open(Me me) {
+    ref.read(sessionExpiredProvider.notifier).set(false);
+    state = AsyncData(me);
+  }
+
   Future<void> login(String email, String password) async {
-    state = AsyncData(await _api.login(email, password));
+    _open(await _api.login(email, password));
   }
 
   Future<void> register({required String email, required String password, required String handle, required String birthDate, required List<String> universes}) async {
-    state = AsyncData(await _api.register(email: email, password: password, handle: handle, birthDate: birthDate, universes: universes));
+    _open(await _api.register(email: email, password: password, handle: handle, birthDate: birthDate, universes: universes));
   }
 
   Future<void> refreshMe() async {
+    final id = state.value?.user.id;
+    if (id == null) return;
     try {
-      state = AsyncData(await _api.me());
+      final me = await _api.me();
+      if (state.value?.user.id == id) state = AsyncData(me); // le compte a pu changer pendant la lecture
     } catch (_) {}
   }
 
@@ -50,7 +88,10 @@ class SessionNotifier extends AsyncNotifier<Me?> {
   }
 }
 
-final sessionProvider = AsyncNotifierProvider<SessionNotifier, Me?>(SessionNotifier.new);
+final sessionProvider = AsyncNotifierProvider<SessionNotifier, Me?>(SessionNotifier.new, retry: (_, _) => null);
+
+/// Compte connecté (null = invité). Toute donnée personnelle en dépend : rien ne passe d'un compte au suivant.
+final accountIdProvider = Provider<String?>((ref) => ref.watch(sessionProvider.select((s) => s.value?.user.id)));
 
 final catalogProvider = FutureProvider<List<Garment>>((ref) => ref.read(apiProvider).catalog());
 
@@ -63,19 +104,29 @@ class FeedVersion extends Notifier<int> {
 
 final feedVersionProvider = NotifierProvider<FeedVersion, int>(FeedVersion.new);
 
+/// Dernière tenue supprimée par son auteur : chaque liste affichée la retire sans se recharger.
+class DeletedOutfit extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String id) => state = id;
+}
+
+final deletedOutfitProvider = NotifierProvider<DeletedOutfit, String?>(DeletedOutfit.new);
+
 /// Nombre de notifications non lues (badge de la barre du bas).
 class Unread extends Notifier<int> {
   @override
   int build() {
-    final me = ref.watch(sessionProvider).value;
-    if (me != null) Future.microtask(refresh);
+    if (ref.watch(accountIdProvider) != null) Future.microtask(refresh);
     return 0;
   }
 
   Future<void> refresh() async {
-    if (ref.read(sessionProvider).value == null) return;
+    final id = ref.read(accountIdProvider);
+    if (id == null) return;
     try {
-      state = await ref.read(apiProvider).unreadCount();
+      final n = await ref.read(apiProvider).unreadCount();
+      if (ref.mounted && ref.read(accountIdProvider) == id) state = n;
     } catch (_) {}
   }
 

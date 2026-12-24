@@ -94,3 +94,23 @@ Toute modification d'un contrat partagé (API, modèle de données, design token
 **D-039 · Contrat et fil.** OpenAPI 0.2.0 régularise D-032 à D-034. Les nœuds de lignée exposent `freeLayout`. Le fil « Pour toi » classe chaque page visible selon les abonnements puis la proximité avec l’ADN du profil. La toute dernière publication reste en tête. Le curseur repose sur la chronologie avant classement. Les modes abonnements et participations restent chronologiques. — 05, 08 · ACCEPTÉ.
 
 **D-040 · Catalogue.** Ajout de 28 références CC0 et de deux valeurs de licence pour les œuvres Commons déjà présentes. Relancer le seed après les migrations pour rectifier les trois attributions sur une base existante. Les crédits et les modifications sont décrits dans `apps/api/static/garments/CREDITS.md`. — 05, 09 · ACCEPTÉ.
+
+## Reprise du sprint 3 · 24/12/2026
+
+**D-041 · Pièce importée d'une tenue réservée.** Une pièce importée (`USER_UPLOAD`) visible seulement dans une tenue non publique ne peut pas être héritée par une autre personne : `422 MUTATION_INHERITED_PRIVATE`. Sans cela, la mutation publique d'un abonné rendait publique la photo d'un compte privé. L'auteur peut hériter depuis sa propre tenue. Précise D-034 et D-035. Les photos déjà héritées avant cette règle restent publiques. — 05, 08 · ACCEPTÉ par luca le 25/12/2026.
+
+**D-042 · Contrat 0.3.0.** `DELETE /outfits/{id}` (204 ; une tenue déjà mutée reste un nœud fantôme anonyme). `LineageNode.exportable` : une tenue réservée aux abonnés est lisible par eux mais ne s'exporte pas en poster. Une route publique appelée avec un jeton invalide répond `401 TOKEN_EXPIRED` au lieu de traiter la personne comme invitée. `GET /feed?mode=following` demande un compte. — 05, 08 · ACCEPTÉ.
+
+**D-043 · Idempotence et limites de débit.** `Idempotency-Key` sur publication et mutation : l'identifiant de la tenue en est dérivé, aucune table. Limites en mémoire (connexion, inscription, publication, imports, signalements), donc valables pour **une seule instance** d'API ; `RATE_LIMIT_FACTOR` (0 = désactivé, réservé aux tests), `TRUST_PROXY`. — 08 · ACCEPTÉ.
+
+**D-044 · Disposition automatique à l'échelle réelle.** Précise D-037 : tailles en centimètres par catégorie et boîte visible de chaque image (`garment_boxes.g.dart`, générée et contrôlée en CI). Le haut recouvre 10 cm du bas ; ordre bas, hauts, chaussures, accessoires. Les tenues publiées gardent leurs positions. — 04, 07 · ACCEPTÉ.
+
+**D-045 · Lisibilité des pièces sombres.** Contour clair de 0,6 à 1,2 dp (accent pour la pièce héritée), ombre légère et sol éclairé (#55544F → #363633 → #1A1A19). Nouveaux jetons : `cobaltText` #7489FF (textes), `field` #6A6A64 (contours de champ), `floorLit` #363633. Aucun jeton existant n'est modifié. — 03, 04, 05 · ACCEPTÉ.
+
+**D-046 · Catalogue.** 17 couleurs en français, vocabulaire fermé. Une image corrigée change de nom de fichier (`_vN`), jamais le `slug`. Le seed met à jour les pièces existantes sans changer leur identifiant. — 05, 09 · ACCEPTÉ.
+
+**D-047 · Clé de signature de test.** Une clé stable, conservée hors du dépôt (public), signe les APK de test : les mises à jour s'installent sans désinstaller. La CI la lit dans deux secrets facultatifs (`TEST_KEYSTORE_BASE64`, `TEST_KEYSTORE_PASSWORD`). Ce n'est pas la future clé de publication. — 06 · ACCEPTÉ.
+
+**D-048 · Application en portrait.** Le studio et le fil sont conçus en 9:16 ; en paysage, le catalogue du studio sortait de l'écran. L'orientation est verrouillée en portrait sur téléphone, à revoir avec une version tablette. — 03, 07 · ACCEPTÉ.
+
+**D-049 · Sprint 4, « La pièce a une vie ».** Périmètre validé : les idées 1 à 3 de `docs/SPRINT4_PROPOSITION.md` seulement (nouvelles de ta pièce, la vie d'une pièce, le Drop en relais), puis un point avec luca. Les idées 4 à 8 et la feuille de partage Android ne sont pas validées. — luca · ACCEPTÉ le 25/12/2026.

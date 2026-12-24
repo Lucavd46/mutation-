@@ -2,5 +2,8 @@
 
 Réseau social gamifié streetwear. « Create. Mutate. Influence. »
 
-Phase 1 (conception) : commence par [`docs/CONCEPT.md`](docs/CONCEPT.md), puis [`DECISIONS.md`](DECISIONS.md).
-Prototypes interactifs de l'écran d'accueil : `prototypes/a-afterhours`, `prototypes/b-specimen`, `prototypes/c-toner` (ouvrir `index.html` dans un navigateur).
+Version 0.5.1, sprint 3 terminé en test. Application Android (`apps/mobile`, Flutter) et API (`apps/api`, NestJS + PostgreSQL).
+
+- Reprendre le travail : [`NEXT_SESSION.md`](NEXT_SESSION.md), puis [`DECISIONS.md`](DECISIONS.md) et [`docs/CONCEPT.md`](docs/CONCEPT.md).
+- Essayer sur un téléphone : [`docs/TEST_DEUX_TELEPHONES.md`](docs/TEST_DEUX_TELEPHONES.md).
+- Prototype de référence visuelle : `prototypes/e-lab/index.html`.

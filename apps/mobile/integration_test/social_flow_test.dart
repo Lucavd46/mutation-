@@ -55,10 +55,7 @@ void main() {
 
   testWidgets('Luca → Enzo → Yuki : abonnement, likes, favoris, mutations, notifications, arbre, persistance', (t) async {
     expect((await dio.get('/health')).data['db'], 'ok', reason: 'API $kDefaultApiBaseUrl injoignable');
-    // Format Galaxy A56 (1080 × 2340, ≈ 411 × 891 dp) : identique sur Linux et sur l'émulateur.
-    t.view.physicalSize = const Size(1080, 2340);
-    t.view.devicePixelRatio = 2.625;
-    addTearDown(t.view.reset);
+    phoneOnLinux(t);
     final catalog = [for (final g in (await dio.get('/catalog/garments', queryParameters: {'limit': 200})).data['data'] as List) g as Map];
     String byName(String n) => catalog.firstWhere((g) => g['name'] == n)['id'] as String;
     final pants = byName('Cargo beige');
@@ -78,7 +75,7 @@ void main() {
     // --- Enzo dans l'app
     final store = TokenStore();
     Future<void> launch() async {
-      await t.pumpWidget(KeyedSubtree(key: UniqueKey(), child: ProviderScope(overrides: [tokenStoreProvider.overrideWithValue(store)], child: const MutationApp())));
+      await t.pumpWidget(KeyedSubtree(key: UniqueKey(), child: ProviderScope(retry: networkRetry, overrides: [tokenStoreProvider.overrideWithValue(store)], child: const MutationApp())));
     }
     await launch();
     final enzoHandle = 'enzo_$run';
@@ -88,9 +85,9 @@ void main() {
     await typeKey(t, 'register.password', 'mot-de-passe-e2e');
     await typeKey(t, 'register.birth', '2003-04-12');
     await t.testTextInput.receiveAction(TextInputAction.done);
-    await tapKey(t, 'register.universe.workwear');
-    await tapKey(t, 'register.terms');
-    await tapKey(t, 'register.submit');
+    await tapKey(t, 'register.universe.workwear', scroll: true);
+    await tapKey(t, 'register.terms', scroll: true);
+    await tapKey(t, 'register.submit', scroll: true);
     await pumpUntil(t, find.byKey(Key('feed.like.$g0')));
     await shot(t, '01-fil-enzo');
     debugPrint('ÉTAPE 1 Enzo voit G0 $g0');
@@ -161,8 +158,7 @@ void main() {
     final g2 = g2r.data['id'] as String;
 
     // --- Enzo se déconnecte, Luca se reconnecte dans l'app
-    await tapKey(t, 'nav.2');
-    await tapKey(t, 'profile.logout');
+    await logout(t);
     await tapKey(t, 'welcome.login');
     await typeKey(t, 'login.email', 'luca.$run@test.invalid');
     await typeKey(t, 'login.password', 'mot-de-passe-e2e');

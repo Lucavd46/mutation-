@@ -1,8 +1,7 @@
 import 'dart:math' as math;
 import '../../core/models.dart';
-
-/// Modèles de disposition du canvas 9:16.
-enum LayoutTemplate { flatLay, column, stacked }
+import '../../widgets/garment_layout.dart';
+export '../../widgets/garment_layout.dart' show LayoutTemplate, autoLayout;
 
 String templateLabel(LayoutTemplate t) => switch (t) {
       LayoutTemplate.flatLay => 'FLAT LAY',
@@ -13,69 +12,9 @@ String templateLabel(LayoutTemplate t) => switch (t) {
 /// Bornes des transforms (cohérentes avec `Placement.toItemJson`, contrat `Transform`).
 abstract final class CanvasBounds {
   static const minScale = 0.2, maxScale = 3.0;
-  static const minPos = -0.2, maxPos = 1.2; // une pièce peut déborder un peu du cadre, jamais disparaître
+  /// Le centre de la partie visible reste dans le cadre : au moins un quart de la pièce est toujours visible et touchable.
+  static const minPos = 0.0, maxPos = 1.0;
   static const scaleStep = 1.15, rotateStep = 15.0, nudge = 0.03;
-}
-
-/// Disposition automatique en repère normalisé (x, y = centre ; scale 1 = 50 % de la largeur ; canvas 9:16).
-/// [LayoutTemplate.flatLay] reproduit la composition historique de `FlatLay`.
-List<Placement> autoLayout(List<Garment> garments, LayoutTemplate t) {
-  const ar = 16 / 9; // hauteur / largeur
-  // Taille d'une pièce (fraction de la HAUTEUR, comme FlatLay) → scale (fraction de 0,5 × largeur).
-  double sc(double rh, double maxW) => math.min(rh * ar, maxW) / 0.5;
-  const h = {Family.top: 0.34, Family.outerwear: 0.38, Family.bottom: 0.44, Family.footwear: 0.14, Family.accessory: 0.12};
-  final tops = garments.where((g) => g.family == Family.top || g.family == Family.outerwear).toList()
-    ..sort((a, b) => a.family.index.compareTo(b.family.index));
-  final bottoms = garments.where((g) => g.family == Family.bottom).toList();
-  final shoes = garments.where((g) => g.family == Family.footwear).toList();
-  final acc = garments.where((g) => g.family == Family.accessory).toList();
-  final out = <String, Placement>{};
-  var z = 0;
-  void put(Garment g, double x, double y, double s) => out[g.id] = Placement(garment: g, x: x, y: y, scale: s, z: z++);
-
-  switch (t) {
-    case LayoutTemplate.flatLay:
-      for (final (i, g) in tops.indexed) {
-        final n = tops.length;
-        put(g, n == 1 ? 0.5 : 0.36 + 0.28 * i / (n - 1), 0.24 + i * 0.02, sc(h[g.family]!, n == 1 ? 0.7 : 0.55));
-      }
-      for (final (i, g) in bottoms.indexed) {
-        final n = bottoms.length;
-        put(g, n == 1 ? 0.5 : 0.38 + 0.24 * i / (n - 1), 0.58, sc(h[Family.bottom]!, 0.6));
-      }
-      for (final (i, g) in shoes.indexed) {
-        final n = shoes.length;
-        put(g, n == 1 ? 0.5 : 0.32 + 0.36 * i / (n - 1), 0.88, sc(h[Family.footwear]!, 0.4));
-      }
-      for (final (i, g) in acc.indexed) {
-        put(g, i.isEven ? 0.86 : 0.14, 0.1 + (i ~/ 2) * 0.16, sc(h[Family.accessory]!, 0.24));
-      }
-    case LayoutTemplate.column:
-      final mains = [...tops, ...bottoms, ...shoes];
-      final n = mains.length;
-      for (final (i, g) in mains.indexed) {
-        put(g, 0.4, n == 1 ? 0.5 : 0.1 + 0.8 * i / (n - 1), math.min(0.9, 1.5 / math.max(n, 1)));
-      }
-      for (final (i, g) in acc.indexed) {
-        put(g, 0.84, 0.12 + i * 0.2, 0.36);
-      }
-    case LayoutTemplate.stacked:
-      // Superposé : pièces principales qui se chevauchent sur l'axe central, accessoires en éventail.
-      for (final (i, g) in shoes.indexed) {
-        put(g, 0.42 + 0.16 * i, 0.82, 0.7);
-      }
-      for (final (i, g) in bottoms.indexed) {
-        put(g, 0.5 + 0.06 * i, 0.6, 1.4);
-      }
-      for (final (i, g) in tops.indexed) {
-        put(g, 0.46 + 0.08 * i, 0.3 + 0.04 * i, 1.3);
-      }
-      for (final (i, g) in acc.indexed) {
-        put(g, 0.2 + 0.2 * (i % 4), 0.08, 0.36);
-      }
-  }
-  // Ordre d'origine conservé (la liste suit la sélection), z déjà attribué par calque.
-  return [for (final g in garments) out[g.id]!];
 }
 
 /// État éditable du canvas : pièces posées, sélection, pile annuler/rétablir. Logique pure, testable sans widget.
@@ -98,6 +37,11 @@ class CanvasModel {
   List<Placement> get byZ => [..._items]..sort((a, b) => a.z.compareTo(b.z));
   List<Garment> get garments => [for (final p in _items) p.garment];
   Placement? get selected => selectedId == null ? null : _find(selectedId!);
+  void forgetHistory() {
+    _undo.clear();
+    _redo.clear();
+  }
+
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
@@ -107,14 +51,28 @@ class CanvasModel {
   _Snap _snap() => _Snap([for (final p in _items) p.copy()], template, customized);
 
   /// À appeler AVANT chaque modification annulable (un geste complet = un seul checkpoint).
-  void checkpoint() {
-    _undo.add(_snap());
+  void checkpoint() => _record(_snap());
+
+  void _record(_Snap s) {
+    _undo.add(s);
     if (_undo.length > maxHistory) _undo.removeAt(0);
     _redo.clear();
   }
 
+  /// Exécute [op] et n'enregistre une étape d'annulation que si la tenue a changé : une action sans effet
+  /// (borne atteinte, pièce déjà devant) ne vide pas la pile « rétablir ». [record] faux : suite d'un même geste.
+  bool attempt(void Function() op, {bool record = true}) {
+    final before = _snap();
+    op();
+    if (_snap().same(before)) return false;
+    if (record) _record(before);
+    return true;
+  }
+
   void _restore(_Snap s) {
-    _items = [for (final p in s.items) p.copy()];
+    // Le verrou n'est pas une étape d'historique : annuler un geste ne déverrouille rien.
+    final locks = {for (final p in _items) p.garment.id: p.locked};
+    _items = [for (final p in s.items) p.copy()..locked = locks[p.garment.id] ?? p.locked];
     template = s.template;
     customized = s.customized;
     if (selectedId != null && !contains(selectedId!)) selectedId = null;
@@ -134,17 +92,46 @@ class CanvasModel {
     return true;
   }
 
-  int get _topZ => _items.fold(-1, (m, p) => math.max(m, p.z));
+  /// Calques renumérotés 0..n-1 (le contrat refuse z > 100).
+  void _renumber() {
+    for (final (i, p) in byZ.indexed) {
+      p.z = i;
+    }
+  }
+
+  /// Disposition automatique de [garments] ; une pièce verrouillée garde sa place, sa taille et son calque.
+  void _autoLayout(List<Garment> garments) {
+    final locked = [for (final (i, p) in byZ.indexed) if (p.locked && garments.any((g) => g.id == p.garment.id)) (i, p)];
+    final auto = autoLayout(garments, template);
+    final order = [...auto]..sort((a, b) => a.z.compareTo(b.z));
+    for (final (_, p) in locked) {
+      order.removeWhere((q) => q.garment.id == p.garment.id);
+    }
+    for (final (i, p) in locked) {
+      order.insert(math.min(i, order.length), p);
+    }
+    for (final (i, p) in order.indexed) {
+      p.z = i;
+    }
+    _items = [for (final g in garments) order.firstWhere((p) => p.garment.id == g.id)];
+  }
+
+  /// Ramène dans le cadre une pièce dont le centre visible en est sorti.
+  void _keepVisible(Placement p) {
+    final c = visibleBounds(p).center;
+    p.x += c.dx.clamp(CanvasBounds.minPos, CanvasBounds.maxPos) - c.dx;
+    p.y += c.dy.clamp(CanvasBounds.minPos, CanvasBounds.maxPos) - c.dy;
+  }
 
   void add(Garment g, {bool record = true}) {
     if (contains(g.id)) return;
     if (record) checkpoint();
     final all = [...garments, g];
     if (!customized) {
-      _items = autoLayout(all, template);
+      _autoLayout(all);
     } else {
-      final slot = autoLayout(all, template).last;
-      _items.add(slot..z = _topZ + 1);
+      _renumber();
+      _items.add(autoLayout(all, template).last..z = _items.length);
     }
   }
 
@@ -153,7 +140,7 @@ class CanvasModel {
     if (record) checkpoint();
     _items.removeWhere((p) => p.garment.id == garmentId);
     if (selectedId == garmentId) selectedId = null;
-    if (!customized) _items = autoLayout(garments, template);
+    customized ? _renumber() : _autoLayout(garments);
   }
 
   /// Remplace tout le contenu (reprise d'un brouillon, ou pièce gardée en mutation).
@@ -165,45 +152,45 @@ class CanvasModel {
     if (template != null) this.template = template;
     this.customized = customized;
     selectedId = null;
+    _items.forEach(_keepVisible);
+    _renumber();
   }
 
-  /// « Recadrer » / changement de modèle : disposition automatique, verrous conservés.
+  /// « Recadrer » / changement de modèle : disposition automatique, sauf pour les pièces verrouillées.
   void applyTemplate(LayoutTemplate t) {
-    checkpoint();
-    final locks = {for (final p in _items) p.garment.id: p.locked};
-    template = t;
-    _items = autoLayout(garments, t);
-    for (final p in _items) {
-      p.locked = locks[p.garment.id] ?? false;
+    attempt(() {
+      template = t;
+      _autoLayout(garments);
+      customized = false;
+    });
+  }
+
+  /// Applique [f] à une pièce libre ; renvoie vrai si elle a vraiment changé.
+  bool _change(String id, void Function(Placement p) f) {
+    final p = _find(id);
+    if (p == null || p.locked) return false;
+    final before = (p.x, p.y, p.scale, p.rotation);
+    f(p);
+    _keepVisible(p);
+    if ((p.x - before.$1).abs() < 1e-9 && (p.y - before.$2).abs() < 1e-9 && p.scale == before.$3 && p.rotation == before.$4) {
+      p.x = before.$1; // bruit d'arrondi à la borne
+      p.y = before.$2;
+      return false;
     }
-    customized = false;
+    customized = true;
+    return true;
   }
 
   /// Déplacement en fraction du canvas. Sans effet sur une pièce verrouillée.
-  bool moveBy(String id, double dx, double dy) {
-    final p = _find(id);
-    if (p == null || p.locked) return false;
-    p.x = (p.x + dx).clamp(CanvasBounds.minPos, CanvasBounds.maxPos);
-    p.y = (p.y + dy).clamp(CanvasBounds.minPos, CanvasBounds.maxPos);
-    customized = true;
-    return true;
-  }
+  bool moveBy(String id, double dx, double dy) => _change(id, (p) {
+        p.x += dx;
+        p.y += dy;
+      });
 
-  bool setScale(String id, double s) {
-    final p = _find(id);
-    if (p == null || p.locked) return false;
-    p.scale = s.clamp(CanvasBounds.minScale, CanvasBounds.maxScale);
-    customized = true;
-    return true;
-  }
+  bool setScale(String id, double s) => _change(id, (p) => p.scale = s.clamp(CanvasBounds.minScale, CanvasBounds.maxScale));
 
-  bool setRotation(String id, double deg) {
-    final p = _find(id);
-    if (p == null || p.locked) return false;
-    p.rotation = ((deg + 180) % 360) - 180; // normalisé dans [-180, 180)
-    customized = true;
-    return true;
-  }
+  /// Rotation normalisée dans [-180, 180).
+  bool setRotation(String id, double deg) => _change(id, (p) => p.rotation = ((deg + 180) % 360) - 180);
 
   bool scaleBy(String id, double f) => _find(id) != null && setScale(id, _find(id)!.scale * f);
   bool rotateBy(String id, double d) => _find(id) != null && setRotation(id, _find(id)!.rotation + d);
@@ -252,4 +239,12 @@ class _Snap {
   final List<Placement> items;
   final LayoutTemplate template;
   final bool customized;
+
+  /// Même tenue ? Le verrou est ignoré : il n'est pas annulable.
+  bool same(_Snap o) =>
+      template == o.template && customized == o.customized && items.length == o.items.length &&
+      [for (final (i, p) in items.indexed) (p, o.items[i])].every((e) {
+        final (a, b) = e;
+        return a.garment.id == b.garment.id && a.x == b.x && a.y == b.y && a.scale == b.scale && a.rotation == b.rotation && a.z == b.z;
+      });
 }

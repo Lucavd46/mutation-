@@ -654,7 +654,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     return Column(children: [
       Expanded(
         child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
-          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel == null ? 330 : 390)), child: studio),
+          child: SizedBox(height: math.max(bounds.maxHeight, regionH + 300), child: studio),
         )),
       ),
       bar,

@@ -118,7 +118,7 @@ Future<bool> confirmDeleteOutfit(BuildContext context, WidgetRef ref, Outfit o) 
     context: context,
     builder: (d) => AlertDialog(
       backgroundColor: MuColors.s1,
-      title: const Text('Supprimer ta tenue ?', style: MuText.h2),
+      title: const Text('SUPPRIMER TA TENUE ?', style: MuText.d3),
       content: Text(
         // Une tenue mutée reste dans l'arbre comme nœud fantôme ; sans mutation, elle disparaît partout.
         o.children > 0
@@ -152,7 +152,7 @@ Future<bool> confirmBlock(BuildContext context, WidgetRef ref, UserSummary u) as
     context: context,
     builder: (d) => AlertDialog(
       backgroundColor: MuColors.s1,
-      title: Text('Bloquer @${u.handle} ?', style: MuText.h2),
+      title: Text('BLOQUER @${u.handle.toUpperCase()} ?', style: MuText.d3),
       content: const Text('Vous ne verrez plus vos tenues respectives et les abonnements entre vous sont supprimés.', style: MuText.sm),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('ANNULER', style: MuText.mono)),

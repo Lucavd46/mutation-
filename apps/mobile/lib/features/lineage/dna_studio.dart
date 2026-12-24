@@ -44,7 +44,7 @@ class DnaTools extends StatelessWidget {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (ctx) => Scaffold(
-            appBar: AppBar(title: Text(title, style: MuText.h2)),
+            appBar: AppBar(title: Text(title.toUpperCase(), style: MuText.mono)),
             body: SafeArea(child: child),
           ),
         ),

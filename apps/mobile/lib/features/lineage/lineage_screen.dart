@@ -218,7 +218,7 @@ class _TreeViewState extends ConsumerState<_TreeView> {
                     runSpacing: 6,
                     children: [
                       MuTag(
-                        '${s['descendants'] ?? 0} descendants',
+                        '${s['descendants'] ?? 0} descendant${(s['descendants'] ?? 0) > 1 ? 's' : ''}',
                         color: MuColors.cobalt,
                       ),
                       MuTag(
@@ -547,7 +547,7 @@ Future<void> _openNode(
                   const SizedBox(width: 10),
                   Expanded(
                     child: MuButton(
-                      o.myMutationId != null ? 'Déjà muté' : 'Mutate',
+                      o.myMutationId != null ? 'Déjà muté' : 'Muter',
                       key: const Key('sheet.mutate'),
                       // Invité : l'inscription s'ouvre au moment de muter, puis ramène ici (D-022).
                       onPressed: (!loggedIn && !n.ghost) || o.canMutate

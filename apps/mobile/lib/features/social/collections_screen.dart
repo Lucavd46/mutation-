@@ -114,7 +114,7 @@ class CollectionScreen extends ConsumerWidget {
       builder: (d) => AlertDialog(
         backgroundColor: MuColors.s1,
         shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
-        title: Text('Supprimer « $title » ?', style: MuText.h2),
+        title: Text('SUPPRIMER « ${title.toUpperCase()} » ?', style: MuText.d3),
         content: const Text('La collection disparaît. Les tenues qu\'elle contient restent publiées.', style: MuText.sm),
         actions: [
           TextButton(style: _action, onPressed: () => Navigator.pop(d, false), child: Text('ANNULER', style: MuText.mono.copyWith(color: MuColors.tx))),

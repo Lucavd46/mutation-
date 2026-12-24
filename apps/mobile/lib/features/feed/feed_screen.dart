@@ -210,8 +210,9 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(genLabel(o.generation), style: MuText.d1.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx)),
-            if (o.lineageCode != null) Text(o.lineageCode!, style: MuText.mono.copyWith(color: MuColors.tx)),
-            if (o.isDemo) Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const MuTag('Démo')),
+            // Fond plein : un haut clair passe derrière ces repères.
+            if (o.lineageCode != null) Container(color: MuColors.bg, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(o.lineageCode!, style: MuText.mono.copyWith(color: MuColors.tx))),
+            if (o.isDemo) Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const ColoredBox(color: MuColors.bg, child: MuTag('Démo'))),
           ]),
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: LayoutBuilder(builder: (_, bounds) => ConstrainedBox(

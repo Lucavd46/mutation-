@@ -227,13 +227,14 @@ export class OutfitsService {
   async remove(userId: string, idRaw: string) {
     if (!UUID_RE.test(idRaw)) throw notFoundOutfit();
     const id = idRaw.toLowerCase();
-    const seen = await this.db.outfit.findUnique({ where: { id }, select: { authorId: true, rootId: true, path: true } });
+    const seen = await this.db.outfit.findUnique({ where: { id }, select: { authorId: true, rootId: true, path: true, parent: { select: { id: true, authorId: true } } } });
     if (seen?.authorId !== userId) {
       await this.access.visibleOutfit(id, userId); // 404 si la tenue est invisible pour l'appelant
       throw new Problem(403, 'FORBIDDEN', 'Seul l\'auteur peut supprimer cette tenue');
     }
     let parentId: string | null = null;
     const files = await retryOnConflict(() => this.db.$transaction(async (tx) => {
+      if (seen.parent?.authorId) await this.notes.lockMutations(tx, seen.parent.authorId, seen.parent.id);
       await this.progress.lockActive(tx, userId);
       await tx.$queryRaw`SELECT 1 AS ok FROM lineages WHERE root_outfit_id = ${seen.rootId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT 1 AS ok FROM outfits WHERE id = ANY(${seen.path}::uuid[]) ORDER BY id FOR UPDATE`;

@@ -47,6 +47,7 @@ class DailyDrop {
 
   // L'horloge du téléphone peut être décalée. Le serveur fixe le temps restant.
   Duration get remaining => duration - _clock.elapsed;
+  bool get coolingDown => root.cannotMutateReason == 'cooldown';
   bool get live => status == 'live' && remaining > Duration.zero;
   String get builderRoute => Uri(
     path: '/mutate/${root.id}',
@@ -331,9 +332,10 @@ class _Challenge extends StatelessWidget {
             )
           else if (d.live)
             MuButton(
-              'Participer',
+              d.coolingDown ? 'Reviens dans 10 minutes' : 'Participer',
               key: const Key('drop.enter'),
-              onPressed: () {
+              // Participation supprimée à l'instant : le serveur refuserait la tenue une fois composée.
+              onPressed: d.coolingDown ? null : () {
                 if (d.live) {
                   context.push(d.builderRoute);
                 } else {

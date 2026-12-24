@@ -50,3 +50,8 @@
 | B-046 | apps/mobile, apps/api | Suppression de compte et mot de passe oublié absents | audit 24/12 | ouvert, avant bêta (lié à D-030 et à l'envoi d'e-mails) |
 | B-047 | apps/api | Interblocage rare sur des abonnements croisés ; doublons possibles sur signalements et collections simultanés ; heure du Drop lue sur l'API et non sur PostgreSQL ; `image_upload_id` sans index | audit 24/12 | ouvert |
 | B-048 | dépôt | Le dépôt GitHub est public : les APK et captures de la CI sont téléchargeables par tout compte GitHub | audit 24/12 | ouvert, décision de luca |
+| B-049 | apps/mobile | Tenue perdue sans avertissement si la session expire ou si on quitte le studio hors ligne | revue 24/12 | corrigé : copie gardée sur le téléphone, rendue au même compte |
+| B-050 | apps/mobile | Retour Android possible pendant la publication d'une mutation | revue 24/12 | corrigé |
+| B-051 | apps/mobile | Coupure puis légende retouchée : la même tenue pouvait être publiée deux fois | revue 24/12 | corrigé |
+| B-052 | apps/api, apps/mobile | Drop : « Participer » actif pendant les 10 minutes suivant une suppression, refus après composition | revue 24/12 | corrigé |
+| B-053 | apps/api | Alerte groupée fausse si une mutation est supprimée pendant qu'une autre arrive | revue 24/12 | corrigé |

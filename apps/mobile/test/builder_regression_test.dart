@@ -27,6 +27,13 @@ class DraftApi extends FakeApi {
     srv[k] = payload; log.add('${id == null ? 'POST' : 'PUT'} $k (${(payload['items'] as List).map((i) => i['garmentId']).join('+')})');
     return Draft(id: k, parentOutfitId: parentOutfitId, payload: payload, updatedAt: DateTime(2026));
   }
+  final keys = <String?>[];
+  final publishErrors = <ApiError>[];
+  @override
+  Future<Outfit> publish({required List<Placement> items, String? caption, Map<String, dynamic>? canvas, String? idempotencyKey}) async {
+    keys.add(idempotencyKey);
+    throw publishErrors.removeAt(0);
+  }
   @override
   Future<List<Draft>> drafts() async => [for (final e in srv.entries) Draft(id: e.key, parentOutfitId: null, payload: e.value, updatedAt: DateTime(2026))];
   @override
@@ -34,8 +41,11 @@ class DraftApi extends FakeApi {
 }
 
 class _Session extends SessionNotifier {
+  _Session([this.first = 'alice']);
+  final String first;
   @override
-  Future<Me?> build() async => _me('alice');
+  Future<Me?> build() async => _me(first);
+  void lose() => state = const AsyncData(null);
   void become(String id) => state = AsyncData(_me(id));
   static Me _me(String id) => Me(user: UserSummary(id: id, handle: id, displayName: id, level: 1, rank: 'rookie'), universes: const [], outfits: 0, mutations: 0);
 }
@@ -154,6 +164,45 @@ void main() {
     await t.pump(const Duration(seconds: 6)); await t.pumpAndSettle();
     expect(k('canvas.tee'), findsNothing);
     expect(api.log, isEmpty);
+  });
+  testWidgets('B-049 · tenue non envoyée : retrouvée par le même compte, jamais par un autre', (t) async {
+    final api = DraftApi()..fail = ApiError(0, 'NETWORK', 'hors ligne');
+    t.view.physicalSize = const Size(1080, 2340); t.view.devicePixelRatio = 2.625; addTearDown(t.view.reset);
+    Future<void> open(_Session s) async {
+      await t.pumpWidget(ProviderScope(
+        key: UniqueKey(),
+        overrides: [apiProvider.overrideWithValue(api), sessionProvider.overrideWith(() => s)],
+        child: MaterialApp(theme: buildTheme(), home: Consumer(builder: (_, ref, _) => ref.watch(sessionProvider).value == null ? const SizedBox() : const BuilderScreen())),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    final alice = _Session();
+    await open(alice);
+    await pickThree(t);
+    alice.lose(); // session expirée avant tout enregistrement : le studio se ferme
+    await t.pumpAndSettle();
+    expect(api.srv, isEmpty);
+    await open(_Session('bob'));
+    expect(k('canvas.tee'), findsNothing);
+    api.fail = null;
+    await open(_Session());
+    for (final id in ['tee', 'cargo', 'runner']) { expect(k('canvas.$id'), findsOneWidget); }
+    await t.pump(const Duration(seconds: 2)); await t.pumpAndSettle();
+    expect(api.srv.length, 1);
+    await open(_Session()); // enregistrée : la copie du téléphone n'a plus lieu d'être
+    expect(k('canvas.tee'), findsNothing);
+  });
+  testWidgets('B-051 · même clé après une coupure, même si la légende change ; déjà publiée = dit clairement', (t) async {
+    final api = await pump(t); await pickThree(t);
+    api.publishErrors.addAll([ApiError(0, 'NETWORK', 'Serveur injoignable.'), ApiError(409, 'IDEMPOTENCY_KEY_REUSED', 'x')]);
+    await t.tap(k('builder.publish')); await t.pumpAndSettle();
+    await t.enterText(k('builder.caption'), 'retouche'); await t.pumpAndSettle();
+    await t.tap(k('builder.publish')); await t.pumpAndSettle();
+    expect(api.keys.length, 2);
+    expect(api.keys.toSet().length, 1);
+    expect(find.textContaining('déjà été publiée'), findsOneWidget);
+    await t.pump(const Duration(seconds: 6)); await t.pumpAndSettle();
   });
   testWidgets('4-04 · supprimer le brouillon ouvert puis continuer en crée un neuf', (t) async {
     final api = await pump(t); await pickThree(t);

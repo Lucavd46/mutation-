@@ -207,7 +207,7 @@ jobs:
         run: |
           cd apps/mobile/shots
           file *.png | head -100
-          ! find . -name '*.png' -size -4k | grep .
+          if find . -name '*.png' -size -4k | grep .; then echo '::error::Capture vide'; exit 1; fi
           test -f 00-release-demarrage.png
           test "$(ls | grep -cE '^(01|02|03|04|05|06|07|07b|08|09|10)-')" -eq 11
           test "$(ls a56-*.png | wc -l)" -ge 50

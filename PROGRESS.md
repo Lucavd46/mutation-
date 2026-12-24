@@ -6,8 +6,8 @@ Audit par 8 agents, corrections et nouveaux tests : `docs/AUDIT_SPRINT3.md`. Spr
 
 | Contrôle | Avant | Maintenant |
 |---|---|---|
-| Tests API (PostgreSQL réel) | 38 | 65 |
-| Tests Flutter | 43 | 118 |
+| Tests API (PostgreSQL réel) | 38 | 66 |
+| Tests Flutter | 43 | 122 |
 | Contrôles du catalogue | 2, hors CI | 8, en CI |
 | Captures sur émulateur Android | 11 | parcours + tournée des écrans en deux formats (résultat dans la PR) |
 

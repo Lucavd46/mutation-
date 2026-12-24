@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.3.0
+  version: 0.4.0
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -61,6 +61,8 @@ tags:
     description: Création d'une mutation (règle D-002) et liste des enfants directs.
   - name: lineage
     description: Fashion DNA — ascendance, descendance paginée, statistiques d'arbre.
+  - name: pieces
+    description: La vie d'une pièce — porteurs successifs, bifurcations, relais (D-050 à D-052).
   - name: feed
     description: Fil vertical paginé par curseur et télémétrie d'impressions.
   - name: daily-drop
@@ -352,6 +354,9 @@ paths:
       tags: [me]
       operationId: getMySettings
       summary: Réglages (notifications, confidentialité)
+      description: |
+        Au sprint 4, sont servis `locale`, `privacy.privateAccount` et quatre alertes : `outfitMutated`, `pieceSurvival`,
+        `newFollower`, `likes`. Les autres champs du schéma sont réservés.
       responses:
         '200':
           description: Réglages.
@@ -364,6 +369,7 @@ paths:
       tags: [me]
       operationId: updateMySettings
       summary: Modifier ses réglages (merge partiel)
+      description: Un réglage réservé est refusé (`400`, erreur `NOT_SUPPORTED`) plutôt qu'accepté sans effet.
       requestBody:
         required: true
         content:
@@ -1489,6 +1495,66 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
 
+  # ------------------------------------------------------------------ PIECES
+  /pieces/{pieceId}:
+    get:
+      tags: [pieces]
+      operationId: getPiece
+      summary: La vie d'une pièce, de son introduction au dernier porteur
+      description: |
+        Une pièce est identifiée par `OutfitItem.originItemId` : l'emplacement où elle est entrée dans la lignée.
+        Le même vêtement du catalogue posé ailleurs est une autre pièce.
+        Sans `through`, la branche suivie est la plus longue (la première arrivée en cas d'égalité) ; avec `through`,
+        la plus longue de celles qui passent par cette tenue. Le curseur garde la branche de la première page.
+        Un porteur que l'appelant ne peut pas voir garde sa place, `locked`, sans auteur ni pièces. Un porteur
+        supprimé est `ghost`, sans pièces. `404 PIECE_NOT_FOUND` si l'appelant ne peut ouvrir aucune tenue qui la porte.
+        `404 OUTFIT_NOT_FOUND` si `through` ne la porte pas ou plus.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/PieceId'
+        - name: through
+          in: query
+          description: Tenue par laquelle passe la branche demandée.
+          schema: { $ref: '#/components/schemas/Uuid' }
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 30 }
+      responses:
+        '200':
+          description: Vie de la pièce.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceLife' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+  /pieces/{pieceId}/heirs/{outfitId}:
+    get:
+      tags: [pieces]
+      operationId: listPieceHeirs
+      summary: Bifurcation — ceux qui ont gardé la pièce juste après cette tenue
+      description: La branche qui va le plus loin d'abord, puis par identifiant.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/PieceId'
+        - $ref: '#/components/parameters/OutfitId'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Page d'héritiers.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PieceHeirPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+
   # ------------------------------------------------------------------ FEED
   /feed:
     get:
@@ -1600,6 +1666,48 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DailyDrop' }
         '404': { $ref: '#/components/responses/NotFound' }
+        default: { $ref: '#/components/responses/Default' }
+  /daily-drops/{dailyDropId}/relays:
+    get:
+      tags: [daily-drop]
+      operationId: listDailyDropRelays
+      summary: Bouts de chaîne à reprendre dans le Drop en cours
+      description: |
+        Trois tenues au plus : la chaîne la plus longue, celle qui attend depuis le plus longtemps, puis la suivante
+        en longueur. Seulement des tenues que l'appelant peut muter, jamais les siennes. Liste vide tant que personne
+        n'a gardé la pièce. Prendre un relais ne le réserve pas : deux personnes peuvent repartir du même bout.
+        `409 DAILY_DROP_CLOSED` après la fermeture.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - name: dailyDropId
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Relais proposés.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    maxItems: 3
+                    items:
+                      type: object
+                      required: [outfit, reason]
+                      properties:
+                        outfit: { $ref: '#/components/schemas/Outfit' }
+                        reason:
+                          type: string
+                          enum: [longest, waiting]
+                          description: '`longest` = parmi les chaînes les plus longues ; `waiting` = le bout le moins repris, le plus ancien.'
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         default: { $ref: '#/components/responses/Default' }
 
   # ------------------------------------------------------------------ SAFETY
@@ -1832,6 +1940,12 @@ components:
       name: outfitId
       in: path
       required: true
+      schema: { $ref: '#/components/schemas/Uuid' }
+    PieceId:
+      name: pieceId
+      in: path
+      required: true
+      description: '`originItemId` de la pièce.'
       schema: { $ref: '#/components/schemas/Uuid' }
     UserId:
       name: userId
@@ -2216,6 +2330,9 @@ components:
           properties:
             push: { type: boolean }
             outfitMutated: { type: boolean }
+            pieceSurvival:
+              type: boolean
+              description: Nouvelles des pièces que tu as introduites. Coupé, aucune alerte n'est créée pendant ce temps.
             lineageMilestone: { type: boolean }
             dailyDrop: { type: boolean }
             newFollower: { type: boolean }
@@ -2542,6 +2659,10 @@ components:
       required: [id, garment, role, transform, isInherited]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
+        originItemId:
+          type: [string, 'null']
+          format: uuid
+          description: Identifiant de la pièce dans la lignée (`/pieces/{pieceId}`), commun à tous ses porteurs.
         garment: { $ref: '#/components/schemas/GarmentSummary' }
         role: { type: string, enum: [principal, secondary] }
         transform: { $ref: '#/components/schemas/Transform' }
@@ -2788,6 +2909,7 @@ components:
             properties:
               garment: { $ref: '#/components/schemas/GarmentSummary' }
               isInherited: { type: boolean }
+              originItemId: { type: [string, 'null'], format: uuid }
               transform: { $ref: '#/components/schemas/Transform' }
         author:
           oneOf:
@@ -2811,6 +2933,91 @@ components:
           description: 'Pays uniquement, jamais la ville.'
         isDailyDropRoot: { type: boolean }
         publishedAt: { type: [string, 'null'], format: date-time }
+    PieceStep:
+      description: Un porteur de la pièce. La pièce elle-même est dans `PieceLife.garment`, même si le porteur est masqué.
+      allOf:
+        - $ref: '#/components/schemas/LineageNode'
+        - type: object
+          required: [heirsCount]
+          properties:
+            heirsCount:
+              type: integer
+              minimum: 0
+              description: Nombre de tenues qui ont gardé la pièce juste après celle-ci. Plus de 1 = bifurcation.
+    PieceLife:
+      type: object
+      required: [id, garment, rootId, introducedBy, stats, steps, end]
+      properties:
+        id: { $ref: '#/components/schemas/Uuid' }
+        garment: { $ref: '#/components/schemas/GarmentSummary' }
+        rootId: { $ref: '#/components/schemas/Uuid' }
+        introducedBy:
+          type: object
+          required: [outfitId, generation, author]
+          properties:
+            outfitId: { $ref: '#/components/schemas/Uuid' }
+            generation: { type: integer, minimum: 0 }
+            author:
+              description: Nul si la tenue est masquée pour l'appelant ou supprimée.
+              oneOf:
+                - $ref: '#/components/schemas/UserSummary'
+                - type: 'null'
+        stats:
+          type: object
+          description: Toutes branches confondues.
+          required: [generations, stylists, wearers, branches]
+          properties:
+            generations: { type: integer, minimum: 1, description: Porteurs successifs de la branche la plus longue. }
+            stylists: { type: integer, minimum: 0, description: Auteurs distincts. }
+            wearers: { type: integer, minimum: 1, description: Tenues qui portent la pièce. }
+            branches: { type: integer, minimum: 1, description: Bouts de branche. }
+        steps:
+          type: object
+          required: [nodes, page]
+          properties:
+            nodes:
+              type: array
+              description: Porteurs successifs de la branche, dans l'ordre des générations.
+              items: { $ref: '#/components/schemas/PieceStep' }
+            page: { $ref: '#/components/schemas/PageInfo' }
+        end:
+          type: object
+          description: Bout de la branche suivie. Pour le reprendre, muter `outfitId` avec `inheritedGarmentId = garmentId`.
+          required: [outfitId, garmentId, originItemId, generation, author, canRelay, reason, myMutationId]
+          properties:
+            outfitId: { $ref: '#/components/schemas/Uuid' }
+            garmentId: { $ref: '#/components/schemas/Uuid' }
+            originItemId: { $ref: '#/components/schemas/Uuid' }
+            generation: { type: [integer, 'null'], minimum: 0 }
+            author:
+              oneOf:
+                - $ref: '#/components/schemas/UserSummary'
+                - type: 'null'
+            canRelay: { type: boolean }
+            reason:
+              description: Pourquoi le relais est impossible, comme `OutfitViewerState.cannotMutateReason`.
+              type: [string, 'null']
+              enum: [own_limit_reached, disabled_by_author, private, blocked, ghost, cooldown, not_authenticated, null]
+            myMutationId: { type: [string, 'null'], format: uuid }
+    PieceHeirPage:
+      type: object
+      required: [data, page]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [outfitId, generation, author, reachesGeneration]
+            properties:
+              outfitId: { $ref: '#/components/schemas/Uuid' }
+              generation: { type: integer, minimum: 1 }
+              author:
+                description: Nul si la tenue est masquée pour l'appelant ou supprimée.
+                oneOf:
+                  - $ref: '#/components/schemas/UserSummary'
+                  - type: 'null'
+              reachesGeneration: { type: integer, minimum: 1, description: Dernière génération atteinte par cette branche. }
+        page: { $ref: '#/components/schemas/PageInfo' }
     CollapsedRange:
       type: object
       required: [fromGeneration, toGeneration, count]
@@ -2908,9 +3115,22 @@ components:
               openedLineage: { type: boolean }
 
     # ---------------------------------------------------------- daily drop
+    DropChain:
+      type: object
+      description: |
+        Relais de la pièce imposée, calculé sur les seules participations : même valeur pour tout le monde.
+        Aucun classement individuel.
+      required: [generations, maxGeneration, stylists, endOutfitId]
+      properties:
+        generations: { type: integer, minimum: 1, description: 'Porteurs successifs de la plus longue chaîne, racine comprise.' }
+        maxGeneration: { type: integer, minimum: 0, description: '« Chaîne la plus longue : G4 ».' }
+        stylists: { type: integer, minimum: 0, description: Participants. }
+        endOutfitId:
+          $ref: '#/components/schemas/Uuid'
+          description: Bout de cette chaîne ; la racine si personne n'a participé.
     DailyDrop:
       type: object
-      required: [id, date, market, startsAt, endsAt, serverNow, status, rootOutfit, imposedGarment, participantsCount, myParticipationOutfitId]
+      required: [id, date, market, startsAt, endsAt, serverNow, status, rootOutfit, imposedGarment, imposedPieceId, participantsCount, myParticipationOutfitId, myParticipationGeneration, chain, recap]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         date: { type: string, format: date }
@@ -2930,10 +3150,19 @@ components:
           minimum: 0
           description: Nombre de participations visibles par cet appelant.
         myParticipationOutfitId: { type: [string, 'null'], format: uuid }
+        myParticipationGeneration: { type: [integer, 'null'], minimum: 1 }
+        imposedPieceId:
+          $ref: '#/components/schemas/Uuid'
+          description: Pièce imposée, au sens de `/pieces/{pieceId}`.
+        chain: { $ref: '#/components/schemas/DropChain' }
         recap:
-          description: Récapitulatif réservé à une version ultérieure, nul au sprint 3.
+          description: |
+            Résultat du Drop, nul tant qu'il est en cours. Une mutation faite après la fermeture prolonge l'arbre sans
+            changer ce résultat : pour le rejouer, lire `/pieces/{imposedPieceId}?through={endOutfitId}` et garder
+            les `generations` premiers porteurs. Seule la suppression d'une tenue
+            participante par son auteur peut encore le modifier.
           oneOf:
-            - $ref: '#/components/schemas/LineageStats'
+            - $ref: '#/components/schemas/DropChain'
             - type: 'null'
     DailyDropPage:
       type: object
@@ -3094,6 +3323,14 @@ components:
             lineageOutfitId:
               description: Tenue à ouvrir dans la lignée ciblée par la notification.
               $ref: '#/components/schemas/Uuid'
+            originItemId:
+              description: '`piece_survival` : pièce concernée. Une seule ligne non lue par pièce, mise à jour à chaque relais ; `groupCount` compte ses porteurs annoncés.'
+              $ref: '#/components/schemas/Uuid'
+            generation: { type: integer, minimum: 0 }
+            record:
+              description: '`piece_survival` : vrai si la pièce n''était jamais allée aussi loin.'
+              type: boolean
+            garmentName: { type: [string, 'null'] }
           additionalProperties: true
         deepLink: { type: string, examples: ['mutation://outfits/01938f2a-7c1e-7d3a-9b1c-2f4e5a6b7c8d/lineage'] }
     NotificationPage:

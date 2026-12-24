@@ -99,13 +99,42 @@ export class DailyDrops {
           saves: { where: viewerId ? { userId: viewerId } : { OR: [] }, select: { userId: true } },
           children: { where: viewerId ? { authorId: viewerId } : { OR: [] }, select: { id: true }, take: 1 },
         } },
-        entries: { where: viewerId ? { userId: viewerId } : { OR: [] }, select: { outfitId: true } },
+        entries: { where: viewerId ? { userId: viewerId } : { OR: [] }, select: { outfitId: true, outfit: { select: { generation: true } } } },
         _count: { select: { entries: { where: { outfit: visibility } } } },
       },
     };
   }
 
-  private render(d: Prisma.ChallengeGetPayload<{ include: Awaited<ReturnType<DailyDrops['visible']>>['include'] }>, now: Date, viewerId?: string) {
+  /** Chaîne la plus longue et nombre de stylistes, sur les participations seules : même résultat pour tout le monde,
+   *  et stable après la fermeture (une mutation tardive de l'arbre n'est pas une participation). */
+  private async chains(ids: string[]) {
+    // IS NOT DISTINCT FROM écarte l'index par origine : sinon PostgreSQL relit tous les porteurs pour chaque participation.
+    const rows = ids.length ? await this.db.$queryRaw<{ id: string; stylists: number; generations: number | null; end: string | null }[]>`
+      SELECT e.challenge_id AS id, count(*)::int AS stylists, max(i.survival_generations)::int AS generations,
+             (array_agg(o.id ORDER BY i.survival_generations DESC, o.published_at, o.id) FILTER (WHERE i.id IS NOT NULL))[1] AS end
+        FROM challenge_entries e
+        JOIN challenges c ON c.id = e.challenge_id
+        JOIN outfits o ON o.id = e.outfit_id
+        LEFT JOIN outfit_items i ON i.outfit_id = o.id AND i.origin_item_id IS NOT DISTINCT FROM c.imposed_item_id
+       WHERE e.challenge_id = ANY(${ids}::uuid[]) GROUP BY e.challenge_id` : [];
+    const found = new Map(rows.map(r => [r.id, r]));
+    return (id: string, rootId: string) => {
+      const r = found.get(id);
+      const generations = r?.generations ?? 1; // la racine seule
+      return { generations, maxGeneration: generations - 1, stylists: r?.stylists ?? 0, endOutfitId: r?.end ?? rootId };
+    };
+  }
+
+  /** Drop en cours, pour en proposer les relais. */
+  async live(id: string) {
+    const now = new Date();
+    const drop = UUID_RE.test(id) ? await this.db.challenge.findFirst({ where: { id, kind: 'DAILY_DROP', market, startsAt: { lte: now } } }) : null;
+    if (!drop) throw noDrop();
+    if (drop.status !== 'LIVE' || drop.endsAt <= now) throw closed();
+    return drop;
+  }
+
+  private render(d: Prisma.ChallengeGetPayload<{ include: Awaited<ReturnType<DailyDrops['visible']>>['include'] }>, now: Date, chainOf: Awaited<ReturnType<DailyDrops['chains']>>, viewerId?: string) {
     const rootOutfit = this.present.outfit(d.root, {
       authenticated: !!viewerId, myMutationId: d.root.children[0]?.id ?? null,
       liked: !!d.root.likes.length, saved: !!d.root.saves.length,
@@ -113,11 +142,14 @@ export class DailyDrops {
     });
     const imposed = rootOutfit.items.find(i => i.id === d.imposedItemId);
     if (!imposed) throw noDrop();
+    const chain = chainOf(d.id, d.rootOutfitId);
+    const over = d.endsAt <= now;
     return {
       id: d.id, market: 'fr', date: d.dropDate.toISOString().slice(0, 10), title: d.title,
       startsAt: d.startsAt.toISOString(), endsAt: d.endsAt.toISOString(), serverNow: now.toISOString(),
-      status: d.endsAt <= now ? 'closed' : 'live', rootOutfit, imposedGarment: imposed.garment,
-      participantsCount: d._count.entries, myParticipationOutfitId: d.entries[0]?.outfitId ?? null, recap: null,
+      status: over ? 'closed' : 'live', rootOutfit, imposedGarment: imposed.garment, imposedPieceId: d.imposedItemId,
+      participantsCount: d._count.entries, myParticipationOutfitId: d.entries[0]?.outfitId ?? null,
+      myParticipationGeneration: d.entries[0]?.outfit.generation ?? null, chain, recap: over ? chain : null,
     };
   }
 
@@ -137,7 +169,7 @@ export class DailyDrops {
       ] }, include,
     });
     if (!d) throw noDrop();
-    return this.render(d, now, viewerId);
+    return this.render(d, now, await this.chains([d.id]), viewerId);
   }
 
   async archives(viewerId?: string, cursor?: string, rawLimit?: string) {
@@ -151,8 +183,9 @@ export class DailyDrops {
       orderBy: { dropDate: 'desc' }, take: limit + 1, include,
     });
     const hasMore = rows.length > limit;
+    const chainOf = await this.chains(rows.slice(0, limit).map(d => d.id));
     return {
-      data: rows.slice(0, limit).map(d => this.render(d, now, viewerId)),
+      data: rows.slice(0, limit).map(d => this.render(d, now, chainOf, viewerId)),
       page: { hasMore, nextCursor: hasMore ? Buffer.from(rows[limit - 1].dropDate.toISOString()).toString('base64url') : null },
     };
   }

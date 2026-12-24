@@ -6,10 +6,10 @@ import { badRequest, fromDbError, Problem } from '../common/problem';
 import { cursorDate, decodeCursor, encodeCursor, invalidCursor, queryInt, queryStr, SLUG_RE, UUID_RE, V } from '../common/validate';
 import { RateLimiter } from '../common/rate-limit';
 import { retryOnConflict, TX } from '../common/retry';
-import { authorInclude, garmentInclude, outfitInclude } from './includes';
+import { garmentInclude, nodeInclude, outfitInclude } from './includes';
 import { Access, notFoundOutfit, Viewer } from '../social/access';
 import { eraseFiles, releaseImported } from '../social/imported';
-import { NotificationsService } from '../social/notifications';
+import { NotificationsService, pieceKey } from '../social/notifications';
 import { Prisma } from '../generated/prisma/client';
 import { DailyDrops } from './daily-drops';
 import { Progress } from './progress';
@@ -211,11 +211,20 @@ export class OutfitsService {
       throw fromDbError(e) ?? e;
     }
     if (parentId && created) {
-      const child = await this.db.outfit.findUnique({ where: { id }, select: { generation: true, parent: { select: { authorId: true } }, items: { where: { inheritedFromItemId: { not: null } }, select: { garment: { select: { name: true } } } } } });
+      const child = await this.db.outfit.findUnique({ where: { id }, select: { generation: true, publishedAt: true, parent: { select: { authorId: true } }, items: { where: { inheritedFromItemId: { not: null } }, select: {
+        originItemId: true, survivalGenerations: true, garment: { select: { name: true } }, origin: { select: { outfit: { select: { authorId: true } } } },
+      } } } });
       await this.notes.mutated({
         recipientId: child?.parent?.authorId, actorId: authorId, outfitId: id, parentId,
         generation: child?.generation, garmentName: child?.items[0]?.garment.name ?? null,
       });
+      const kept = child?.items[0];
+      const introducer = kept?.origin?.outfit.authorId;
+      // L'auteur du parent vient d'être prévenu par l'alerte ci-dessus.
+      if (child && kept?.originItemId && introducer && introducer !== child.parent?.authorId) {
+        await this.notes.pieceCarried({ recipientId: introducer, actorId: authorId, originItemId: kept.originItemId, outfitId: id,
+          generation: child.generation, survival: kept.survivalGenerations, at: child.publishedAt });
+      }
     }
     return this.get(id, authorId);
   }
@@ -227,14 +236,20 @@ export class OutfitsService {
   async remove(userId: string, idRaw: string) {
     if (!UUID_RE.test(idRaw)) throw notFoundOutfit();
     const id = idRaw.toLowerCase();
-    const seen = await this.db.outfit.findUnique({ where: { id }, select: { authorId: true, rootId: true, path: true, parent: { select: { id: true, authorId: true } } } });
+    const seen = await this.db.outfit.findUnique({ where: { id }, select: {
+      authorId: true, rootId: true, path: true, parent: { select: { id: true, authorId: true } },
+      items: { select: { id: true, originItemId: true, inheritedFromItemId: true, origin: { select: { outfit: { select: { authorId: true } } } } } },
+    } });
     if (seen?.authorId !== userId) {
       await this.access.visibleOutfit(id, userId); // 404 si la tenue est invisible pour l'appelant
       throw new Problem(403, 'FORBIDDEN', 'Seul l\'auteur peut supprimer cette tenue');
     }
+    const kept = seen.items.find((i) => i.inheritedFromItemId);
+    const carried = kept?.originItemId && kept.origin?.outfit.authorId ? { recipientId: kept.origin.outfit.authorId, originItemId: kept.originItemId } : null;
     let parentId: string | null = null;
     const files = await retryOnConflict(() => this.db.$transaction(async (tx) => {
       if (seen.parent?.authorId) await this.notes.lockMutations(tx, seen.parent.authorId, seen.parent.id);
+      if (carried) await this.notes.lockPiece(tx, carried.recipientId, carried.originItemId);
       await this.progress.lockActive(tx, userId);
       await tx.$queryRaw`SELECT 1 AS ok FROM lineages WHERE root_outfit_id = ${seen.rootId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT 1 AS ok FROM outfits WHERE id = ANY(${seen.path}::uuid[]) ORDER BY id FOR UPDATE`;
@@ -252,6 +267,9 @@ export class OutfitsService {
       await tx.collectionItem.deleteMany({ where: { outfitId: id } });
       await tx.notification.deleteMany({ where: { outfitId: id } });
       if (o.parentId) await this.notes.retractMutation(tx, o.parentId, userId);
+      if (carried) await this.notes.retractPiece(tx, carried.recipientId, carried.originItemId, id);
+      // Pièces introduites par cette tenue : leur suite ne concerne plus son auteur.
+      await tx.notification.deleteMany({ where: { recipientId: userId, groupKey: { in: seen.items.map((i) => pieceKey(i.id)) } } });
       const renders = await tx.$queryRaw<{ key: string }[]>`SELECT key FROM outfit_delete(${id}::uuid, 'AUTHOR_DELETED_OUTFIT'::ghost_reason) AS key`;
       // Sans effet si la lignée entière a disparu. Appels isolés : les triggers ont déjà ajusté les enfants directs.
       await tx.$executeRaw`SELECT lineage_refresh_descendants(${seen.rootId}::uuid)`;
@@ -285,6 +303,16 @@ export class OutfitsService {
     // Fantôme d'une tenue publique : squelette visible par tous. Sinon, mêmes règles que le fil.
     if (!o || !(o.status === 'GHOST' ? o.visibility === 'PUBLIC' : this.access.canSee(v, o))) throw notFoundOutfit();
     return this.present.outfit(o, this.viewerOf(await this.viewerFlags(viewerId, [o.id]), v, o));
+  }
+
+  /** Tenues visibles par `viewerId` parmi `ids`, sans ordre garanti. */
+  async byIds(ids: string[], viewerId?: string) {
+    if (!ids.length) return [];
+    const v = await this.access.viewer(viewerId);
+    const [rows, f] = await Promise.all([
+      this.db.outfit.findMany({ where: { AND: [{ id: { in: ids } }, this.access.whereFor(v)] }, include: outfitInclude }), this.viewerFlags(viewerId, ids),
+    ]);
+    return rows.map((o) => this.present.outfit(o, this.viewerOf(f, v, o)));
   }
 
   /** Page de tenues visibles par `viewerId` (filtre de visibilité commun + `where` spécifique). */
@@ -380,7 +408,7 @@ export class OutfitsService {
     return this.pageOf({ authorId }, cursor, limit, viewerId);
   }
 
-  private node(o: any, v: Viewer) {
+  node(o: any, v: Viewer) {
     const inh = o.items.find((i: any) => i.inheritedFromItemId);
     const ghost = o.status === 'GHOST';
     // Tenue que le lecteur ne peut pas ouvrir : squelette seul, avec la pièce héritée (contrat LineageNode).
@@ -399,7 +427,7 @@ export class OutfitsService {
       // Export d'image : tenue publiée et publique, sans photo de dressing (D-034, D-037).
       exportable: !masked && !ghost && o.visibility === 'PUBLIC' && !imported,
       pieces: masked ? [] : [...o.items].sort((a: any, b: any) => a.zIndex - b.zIndex).map((i: any) => ({
-        garment: this.present.garment(i.garment, ghost), isInherited: !!i.inheritedFromItemId,
+        garment: this.present.garment(i.garment, ghost), isInherited: !!i.inheritedFromItemId, originItemId: i.originItemId,
         transform: { x: i.posX, y: i.posY, scale: i.scale, rotation: i.rotationDeg, z: i.zIndex },
       })),
     };
@@ -410,7 +438,6 @@ export class OutfitsService {
     if (!UUID_RE.test(id)) throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
     const depth = queryInt('depth', depthRaw, 6, 1, 20);
     const limit = queryInt('limit', limitRaw, 200, 1, 500);
-    const nodeInclude = { author: authorInclude, items: { include: { garment: { include: garmentInclude } } } } as const;
     const focus = await this.db.outfit.findUnique({ where: { id }, include: nodeInclude });
     if (!focus || focus.status === 'HIDDEN') throw new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
     // B-026 : ascendance bornée — la racine + les MAX_ANCESTORS plus proches, le milieu replié (CollapsedRange).

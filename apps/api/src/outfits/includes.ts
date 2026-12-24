@@ -16,3 +16,6 @@ export const outfitInclude = {
   styleTags: { include: { styleTag: true } },
   items: { include: { garment: { include: garmentInclude } } },
 } as const;
+
+/** Nœud d'arbre ou porteur d'une pièce (`OutfitsService.node`). */
+export const nodeInclude = { author: authorInclude, items: { include: { garment: { include: garmentInclude } } } } as const;

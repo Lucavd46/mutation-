@@ -59,14 +59,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
+        with: { distribution: temurin, java-version: '21', cache: gradle }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      # Clé de test stable, facultative : secrets TEST_KEYSTORE_BASE64 et TEST_KEYSTORE_PASSWORD du dépôt.
+      # Sans eux (ou depuis un fork), l'APK est signé par la clé debug du runner et ne peut pas mettre à jour une installation.
+      - name: Clé de signature de test
+        env:
+          KS: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          KP: ${{ secrets.TEST_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/test.jks"
+            echo "MUTATION_KEYSTORE=$RUNNER_TEMP/test.jks" >> "$GITHUB_ENV"
+            echo "MUTATION_KEYSTORE_PASSWORD=$KP" >> "$GITHUB_ENV"
+          else
+            echo "::notice::Pas de clé de test : APK signé par une clé debug propre à ce run."
+          fi
       - name: APK release (API par défaut = 10.0.2.2:3000, modifiable dans l'app)
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number=${{ github.run_number }}
       - uses: actions/upload-artifact@v4
         with:
           name: mutation-apk-${{ github.sha }}
@@ -77,7 +91,7 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_allowCleartext: 'true'
         run: |
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
           cp build/app/outputs/flutter-apk/app-release.apk mutation-test-lan-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -98,6 +112,13 @@ jobs:
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 2; done
           curl -sf http://127.0.0.1:3000/v1/health
           curl -sf "http://127.0.0.1:3000/v1/catalog/garments?limit=1" > /dev/null
+      - name: Redémarrage (données et secret conservés)
+        run: |
+          before=$(docker compose exec -T api sha256sum /data/secrets/jwt)
+          docker compose restart
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 2; done
+          curl -sf http://127.0.0.1:3000/v1/health
+          test "$before" = "$(docker compose exec -T api sha256sum /data/secrets/jwt)"
       - name: Journal
         if: always()
         run: docker compose logs --tail 80 api || true
@@ -135,7 +156,7 @@ jobs:
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 1; done
           curl -sf http://127.0.0.1:3000/v1/health
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '21' }
+        with: { distribution: temurin, java-version: '21', cache: gradle }
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get

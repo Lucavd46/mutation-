@@ -32,13 +32,24 @@ android {
         manifestPlaceholders["allowCleartext"] = (project.findProperty("allowCleartext") ?: "false").toString()
     }
 
+    // Clé de test stable (P1-1 de l'audit du 24/12) : sans elle, chaque machine signe avec sa propre clé debug et
+    // Android refuse la mise à jour de l'APK. La clé reste HORS du dépôt, fournie par l'environnement.
+    val keystorePath = System.getenv("MUTATION_KEYSTORE")
+    signingConfigs {
+        if (!keystorePath.isNullOrBlank()) create("mutationTest") {
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("MUTATION_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("MUTATION_KEY_ALIAS") ?: "mutation-test"
+            keyPassword = System.getenv("MUTATION_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         debug { manifestPlaceholders["allowCleartext"] = "true" }
         findByName("profile")?.apply { manifestPlaceholders["allowCleartext"] = "true" }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Sans clé de test fournie : clé debug de la machine (installation possible, mise à jour non garantie).
+            signingConfig = signingConfigs.findByName("mutationTest") ?: signingConfigs.getByName("debug")
         }
     }
 }

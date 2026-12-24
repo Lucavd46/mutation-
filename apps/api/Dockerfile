@@ -14,4 +14,4 @@ ENV NODE_ENV=development PORT=3000 UPLOAD_DIR=/data/uploads
 COPY --from=build /app /app
 EXPOSE 3000
 # Migrations + catalogue (idempotent) puis démarrage.
-CMD ["sh", "-c", "npx prisma migrate deploy && node dist/seed/seed.js && node dist/main.js"]
+CMD ["sh", "docker-start.sh"]

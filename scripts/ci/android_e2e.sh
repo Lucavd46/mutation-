@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 # Tests sur l'émulateur Android de la CI, avec la vraie API et PostgreSQL. Lancé depuis apps/mobile.
 # Les captures arrivent dans apps/mobile/shots via scripts/collect_shots.py (boucle locale du runner).
+# Usage : android_e2e.sh parcours | petit. Deux émulateurs successifs : un seul s'arrêtait après 15 à 20 minutes (B-058).
 set -euo pipefail
+partie=${1:?parcours ou petit}
 api=http://10.0.2.2:3000
-e2e() { flutter test "$1" --dart-define=API_BASE_URL=$api --dart-define=SHOTS_ON_RUNNER=true --reporter expanded "${@:2}"; }
+e2e() { flutter test "$1" --dart-define=API_BASE_URL=$api --dart-define=SHOTS_ON_RUNNER=true --reporter expanded "${@:2}"; pkill -f GradleDaemon || true; } # Gradle peut garder 8 Go, à côté de l'émulateur
 ecran() { adb shell wm size "$1"; adb shell wm density "$2"; sleep 2; adb shell wm size; adb shell wm density; }
 capture() { adb exec-out screencap -p > "shots/$1.png"; }
 mkdir -p shots
 
+if [ "$partie" = parcours ]; then
 # 1. Application telle qu'elle est distribuée : compilation release, installée puis ouverte.
 echo "::group::APK release : installation et démarrage"
 ORG_GRADLE_PROJECT_allowCleartext=true flutter build apk --release --target-platform android-x64 --dart-define=API_BASE_URL=$api
@@ -30,6 +33,9 @@ e2e integration_test/social_flow_test.dart
 
 # 3. Tous les écrans, au format du Galaxy A56 (1080 × 2340) puis sur un petit écran (360 × 640 dp).
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=a56-
+exit 0
+fi
+
 ecran 720x1280 320
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=petit-
 

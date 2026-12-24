@@ -195,6 +195,9 @@ jobs:
           script: echo "Instantané de l'AVD créé."
       - name: Recevoir les captures sur la boucle locale du runner
         run: nohup python3 scripts/collect_shots.py > /tmp/mutation-shots.log 2>&1 &
+      - name: Relever la mémoire du runner (arrêts de l'émulateur, B-058)
+        run: |
+          nohup sh -c 'while :; do echo "$(date +%T) libre=$(awk "/MemAvailable/{print int(\$2/1024)}" /proc/meminfo)Mo $(ps -eo rss,comm --sort=-rss | head -4 | tail -3 | awk "{printf \"%s=%dMo \", \$2, \$1/1024}")"; sleep 15; done' > /tmp/memoire.log 2>&1 &
       - name: APK release, parcours de bout en bout et tournée des écrans sur émulateur
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -206,7 +209,22 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
-          script: ../../scripts/ci/android_e2e.sh
+          script: ../../scripts/ci/android_e2e.sh parcours
+      - name: Petit écran et robustesse, sur un émulateur neuf
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: apps/mobile
+          script: ../../scripts/ci/android_e2e.sh petit
+      - name: Mémoire et arrêts forcés
+        if: always()
+        run: cat /tmp/memoire.log; sudo dmesg | grep -iE 'oom|killed process|segfault' || echo "Aucun arrêt forcé par le noyau."
       # Démarrage de l'APK release + 11 captures du parcours social + tournée des écrans en deux formats.
       - name: Vérifier les captures
         run: |

@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import '../../core/api.dart';
 import '../../core/models.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 
 /// Pièces importées (dressing privé). Pas de nouvel essai automatique : une erreur reste affichée.
@@ -228,12 +228,11 @@ class _WardrobeTile extends ConsumerWidget {
             child: Stack(children: [
               Positioned.fill(
                 child: Container(
-                  color: MuColors.floor,
+                  color: MuColors.floorLit,
                   padding: const EdgeInsets.all(4),
                   child: garment.imagePath == null
                       ? const SizedBox.shrink()
-                      : Image.network(api.imageUrl(garment.imagePath!), headers: Api.imageHeaders(api.imageUrl(garment.imagePath!)), fit: BoxFit.contain, excludeFromSemantics: true,
-                          errorBuilder: (_, _, _) => const Center(child: Icon(Icons.broken_image_outlined, color: MuColors.tx3))),
+                      : GarmentImage(url: api.imageUrl(garment.imagePath!), side: 160, cacheWidth: 600, fallback: const Center(child: Icon(Icons.broken_image_outlined, color: MuColors.tx3))),
                 ),
               ),
               const Positioned(left: 0, top: 0, child: MuTag('PRIVÉ')),
@@ -470,7 +469,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
 
   Widget _cropControls() {
     Widget b(String key, IconData icon, String label, VoidCallback onPressed) => Semantics(
-          button: true, label: label, excludeSemantics: true,
+          button: true, label: label, excludeSemantics: true, onTap: onPressed,
           child: SizedBox(
             width: 48, height: 48,
             child: IconButton(key: Key(key), tooltip: label, onPressed: onPressed, icon: Icon(icon, color: MuColors.tx),

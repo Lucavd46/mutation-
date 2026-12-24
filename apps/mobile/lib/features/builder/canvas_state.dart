@@ -37,6 +37,11 @@ class CanvasModel {
   List<Placement> get byZ => [..._items]..sort((a, b) => a.z.compareTo(b.z));
   List<Garment> get garments => [for (final p in _items) p.garment];
   Placement? get selected => selectedId == null ? null : _find(selectedId!);
+  void forgetHistory() {
+    _undo.clear();
+    _redo.clear();
+  }
+
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 

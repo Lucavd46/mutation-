@@ -1,0 +1,2596 @@
+{
+ "blouson_brun_fonce_zippe": {
+  "file": "blouson_brun_fonce_zippe_v2.webp",
+  "image": "0d047b70-c53a-463d-946f-c8758c2af391",
+  "cut": [
+   [
+    [
+     405,
+     0
+    ],
+    [
+     530,
+     0
+    ],
+    [
+     530,
+     60
+    ],
+    [
+     505,
+     78
+    ],
+    [
+     425,
+     78
+    ],
+    [
+     405,
+     60
+    ]
+   ],
+   [
+    [
+     683,
+     485
+    ],
+    [
+     697,
+     515
+    ],
+    [
+     712,
+     590
+    ],
+    [
+     730,
+     690
+    ],
+    [
+     735,
+     760
+    ],
+    [
+     720,
+     740
+    ],
+    [
+     704,
+     640
+    ],
+    [
+     690,
+     560
+    ]
+   ]
+  ],
+  "grabcut": 1
+ },
+ "parka_vert_menthe_a_sangles": {
+  "file": "parka_vert_menthe_a_sangles_v2.webp",
+  "image": "463bbfd1-880b-4537-abb8-8ef98c2894c5",
+  "cut": [
+   [
+    0,
+    0,
+    1000,
+    160
+   ],
+   [
+    300,
+    0,
+    358,
+    172
+   ],
+   [
+    [
+     610,
+     150
+    ],
+    [
+     800,
+     150
+    ],
+    [
+     800,
+     215
+    ],
+    [
+     680,
+     203
+    ],
+    [
+     625,
+     185
+    ],
+    [
+     600,
+     168
+    ]
+   ],
+   [
+    [
+     590,
+     862
+    ],
+    [
+     660,
+     862
+    ],
+    [
+     660,
+     890
+    ],
+    [
+     590,
+     890
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    470,
+    140,
+    540,
+    240
+   ],
+   [
+    455,
+    245,
+    520,
+    275
+   ]
+  ],
+  "post": {
+   "cut": [
+    [
+     [
+      380,
+      60
+     ],
+     [
+      445,
+      60
+     ],
+     [
+      445,
+      78
+     ],
+     [
+      425,
+      79
+     ],
+     [
+      405,
+      84
+     ],
+     [
+      380,
+      86
+     ]
+    ]
+   ],
+   "erase": [
+    [
+     476,
+     100,
+     572,
+     175
+    ]
+   ]
+  }
+ },
+ "coupe_vent_gris_ardoise_a_capuche": {
+  "file": "coupe_vent_gris_ardoise_a_capuche_v2.webp",
+  "image": "5d365198-b2e9-404a-b160-58248c136ef3",
+  "cut": [
+   [
+    [
+     380,
+     0
+    ],
+    [
+     600,
+     0
+    ],
+    [
+     600,
+     60
+    ],
+    [
+     570,
+     95
+    ],
+    [
+     545,
+     110
+    ],
+    [
+     530,
+     110
+    ],
+    [
+     520,
+     95
+    ],
+    [
+     470,
+     110
+    ],
+    [
+     455,
+     100
+    ]
+   ],
+   [
+    [
+     570,
+     60
+    ],
+    [
+     600,
+     60
+    ],
+    [
+     612,
+     85
+    ],
+    [
+     608,
+     115
+    ],
+    [
+     570,
+     115
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    [
+     500,
+     165
+    ],
+    [
+     545,
+     165
+    ],
+    [
+     545,
+     195
+    ],
+    [
+     505,
+     195
+    ]
+   ],
+   [
+    300,
+    225,
+    335,
+    290
+   ]
+  ]
+ },
+ "veste_a_capuche_bleu_acier": {
+  "file": "veste_a_capuche_bleu_acier_v2.webp",
+  "image": "ae6cf708-9abd-4422-9c4e-6cf3b6200031",
+  "cut": [
+   [
+    180,
+    100,
+    860,
+    205
+   ],
+   [
+    690,
+    100,
+    860,
+    226
+   ],
+   [
+    [
+     430,
+     160
+    ],
+    [
+     640,
+     160
+    ],
+    [
+     630,
+     232
+    ],
+    [
+     590,
+     238
+    ],
+    [
+     560,
+     250
+    ],
+    [
+     500,
+     245
+    ],
+    [
+     470,
+     235
+    ],
+    [
+     440,
+     232
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    560,
+    234,
+    655,
+    262
+   ]
+  ],
+  "post": {
+   "cut": [
+    [
+     [
+      570,
+      60
+     ],
+     [
+      680,
+      60
+     ],
+     [
+      660,
+      98
+     ],
+     [
+      628,
+      118
+     ],
+     [
+      600,
+      130
+     ],
+     [
+      570,
+      132
+     ]
+    ]
+   ]
+  }
+ },
+ "jacket_ivory_trim": {
+  "file": "jacket_ivory_trim_v2.webp",
+  "image": "349cf35c-eaad-49af-b0c9-3c88b8d0afc1",
+  "erase": [
+   [
+    425,
+    150,
+    545,
+    192
+   ]
+  ],
+  "cut": [
+   [
+    [
+     742,
+     540
+    ],
+    [
+     765,
+     600
+    ],
+    [
+     748,
+     610
+    ]
+   ]
+  ],
+  "fill": 1,
+  "post": {
+   "cut": [
+    [
+     [
+      738,
+      665
+     ],
+     [
+      752,
+      650
+     ],
+     [
+      800,
+      680
+     ],
+     [
+      775,
+      702
+     ],
+     [
+      745,
+      725
+     ]
+    ]
+   ]
+  }
+ },
+ "parka_black_hood": {
+  "file": "parka_black_hood_v2.webp",
+  "image": "66d29c71-268b-45b8-9ee9-67b280d5f52e",
+  "grabcut": 1,
+  "cut": [
+   [
+    [
+     840,
+     660
+    ],
+    [
+     1000,
+     680
+    ],
+    [
+     1000,
+     760
+    ],
+    [
+     840,
+     760
+    ]
+   ],
+   [
+    [
+     0,
+     640
+    ],
+    [
+     150,
+     690
+    ],
+    [
+     150,
+     760
+    ],
+    [
+     0,
+     760
+    ]
+   ],
+   [
+    [
+     100,
+     842
+    ],
+    [
+     300,
+     866
+    ],
+    [
+     480,
+     888
+    ],
+    [
+     508,
+     895
+    ],
+    [
+     508,
+     960
+    ],
+    [
+     100,
+     960
+    ]
+   ],
+   [
+    [
+     540,
+     890
+    ],
+    [
+     700,
+     882
+    ],
+    [
+     870,
+     862
+    ],
+    [
+     870,
+     960
+    ],
+    [
+     540,
+     960
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    500,
+    300,
+    545,
+    335
+   ]
+  ]
+ },
+ "knit_sand_roll": {
+  "file": "knit_sand_roll_v2.webp",
+  "image": "8a3b06d4-6722-490e-85c9-de0eb834883d",
+  "inset": 4,
+  "post": {
+   "cut": [
+    [
+     [
+      803,
+      398
+     ],
+     [
+      822,
+      430
+     ],
+     [
+      817,
+      475
+     ],
+     [
+      812,
+      497
+     ],
+     [
+      792,
+      497
+     ],
+     [
+      796,
+      450
+     ]
+    ]
+   ]
+  }
+ },
+ "pull_fin_bordeaux": {
+  "file": "pull_fin_bordeaux_v2.webp",
+  "image": "7fe5d50c-ff63-40f1-8629-f61937c859de",
+  "erase": [
+   [
+    425,
+    235,
+    570,
+    285
+   ]
+  ]
+ },
+ "sweat_kaki_a_col_zippe": {
+  "file": "sweat_kaki_a_col_zippe_v2.webp",
+  "image": "9618ffb2-9d35-4455-8d9b-d47efdd1fb06",
+  "speck": 0.05
+ },
+ "pull_ecru_a_losanges_et_col_montant": {
+  "file": "pull_ecru_a_losanges_et_col_montant_v2.webp",
+  "image": "357fd0d6-e474-4a40-a8fe-e80a6d5082f7"
+ },
+ "cargo_beige": {
+  "file": "cargo_beige_v2.webp",
+  "image": "0257eb81-f3d3-4704-8299-8b6ab20f1ed4"
+ },
+ "cargo_tech_grey": {
+  "file": "cargo_tech_grey_v2.webp",
+  "image": "c3580e17-9937-4131-8f15-a9c3cfaf2d33",
+  "cut": [
+   [
+    [
+     180,
+     0
+    ],
+    [
+     1000,
+     0
+    ],
+    [
+     1000,
+     85
+    ],
+    [
+     740,
+     88
+    ],
+    [
+     560,
+     66
+    ],
+    [
+     400,
+     42
+    ],
+    [
+     250,
+     20
+    ],
+    [
+     190,
+     18
+    ],
+    [
+     180,
+     60
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    222,
+    15,
+    298,
+    62
+   ],
+   [
+    678,
+    55,
+    738,
+    98
+   ]
+  ]
+ },
+ "jean_bleu_patine_aux_genoux": {
+  "file": "jean_bleu_patine_aux_genoux_v2.webp",
+  "image": "9a08cacf-dfa1-4e55-a79b-1c6a86abd76f",
+  "erase": [
+   [
+    425,
+    115,
+    480,
+    150
+   ]
+  ]
+ },
+ "jean_brut_bleu_petrole": {
+  "file": "jean_brut_bleu_petrole_v2.webp",
+  "image": "d0fcfc1e-b1ae-43c9-ac0b-c4f65467756e",
+  "cut": [
+   [
+    [
+     275,
+     0
+    ],
+    [
+     350,
+     0
+    ],
+    [
+     350,
+     37
+    ],
+    [
+     275,
+     37
+    ]
+   ]
+  ]
+ },
+ "jean_bleu_ciel_a_ourlets_bruts": {
+  "file": "jean_bleu_ciel_a_ourlets_bruts_v2.webp",
+  "image": "914abed6-9cdf-4728-afa3-9d100efda766"
+ },
+ "jean_brut_a_revers_uses": {
+  "file": "jean_brut_a_revers_uses_v2.webp",
+  "image": "14625df7-84a3-435c-90a7-e57a9dce3888",
+  "keep": [
+   [
+    430,
+    82,
+    530,
+    104
+   ]
+  ],
+  "paint": [
+   [
+    [
+     425,
+     76,
+     535,
+     106
+    ],
+    [
+     410,
+     92
+    ]
+   ],
+   [
+    [
+     565,
+     80,
+     625,
+     102
+    ],
+    [
+     555,
+     92
+    ]
+   ]
+  ],
+  "cut": [
+   [
+    690,
+    0,
+    900,
+    75
+   ]
+  ]
+ },
+ "pantalon_noir_a_bouton_contraste": {
+  "file": "pantalon_noir_a_bouton_contraste_v2.webp",
+  "image": "08f602bc-a030-4f73-b0fb-0ddd986840aa",
+  "paint": [
+   [
+    [
+     460,
+     88,
+     515,
+     110
+    ],
+    [
+     445,
+     102
+    ]
+   ]
+  ]
+ },
+ "pantalon_de_sport_noir_droit": {
+  "file": "pantalon_de_sport_noir_droit_v2.webp",
+  "image": "4ec26d10-d06d-416a-8aff-b6d7e55d567b",
+  "cut": [
+   [
+    0,
+    0,
+    1000,
+    34
+   ],
+   [
+    [
+     765,
+     40
+    ],
+    [
+     1000,
+     40
+    ],
+    [
+     1000,
+     65
+    ],
+    [
+     765,
+     65
+    ]
+   ]
+  ],
+  "paint": [
+   [
+    [
+     250,
+     28,
+     310,
+     72
+    ],
+    [
+     235,
+     60
+    ]
+   ],
+   [
+    [
+     664,
+     26,
+     726,
+     80
+    ],
+    [
+     650,
+     70
+    ]
+   ],
+   [
+    [
+     690,
+     308,
+     726,
+     360
+    ],
+    [
+     712,
+     378
+    ]
+   ]
+  ],
+  "keep": [
+   [
+    660,
+    55,
+    735,
+    90
+   ]
+  ]
+ },
+ "jogger_grey": {
+  "file": "jogger_grey_v2.webp",
+  "image": "4f240f86-4530-44ad-aae1-4e2d781ad6be",
+  "cut": [
+   [
+    [
+     150,
+     60
+    ],
+    [
+     285,
+     60
+    ],
+    [
+     290,
+     135
+    ],
+    [
+     272,
+     180
+    ],
+    [
+     256,
+     190
+    ],
+    [
+     150,
+     192
+    ]
+   ],
+   [
+    380,
+    60,
+    440,
+    130
+   ]
+  ]
+ },
+ "jacket_varsity": {
+  "file": "jacket_varsity_v2.webp",
+  "image": "79f47126-3c60-4f15-b4e0-a52307b61590",
+  "erase": [
+   [
+    540,
+    335,
+    562,
+    455
+   ]
+  ]
+ },
+ "t_shirt_sombre_a_motifs_avocats": {
+  "file": "t_shirt_sombre_a_motifs_avocats_v2.webp",
+  "image": "f8d0f7f4-88d2-401a-827b-40185f14b1ee",
+  "erase": [
+   [
+    470,
+    180,
+    540,
+    232
+   ]
+  ]
+ },
+ "t_shirt_rose_a_encolure_boutonnee": {
+  "file": "t_shirt_rose_a_encolure_boutonnee_v2.webp",
+  "image": "788825c1-9d04-4c01-bc63-312a461dca78",
+  "erase": [
+   [
+    490,
+    180,
+    550,
+    228
+   ]
+  ]
+ },
+ "t_shirt_vert_eau_a_col_rond": {
+  "file": "t_shirt_vert_eau_a_col_rond_v2.webp",
+  "image": "56d07422-f624-4412-a108-7f43c126ee3b",
+  "erase": [
+   [
+    480,
+    205,
+    520,
+    245
+   ]
+  ]
+ },
+ "pantalon_mauve_a_ourlets_effiloches": {
+  "file": "pantalon_mauve_a_ourlets_effiloches_v2.webp",
+  "image": "45d99d85-955a-4fc3-bbb8-4429e40a3233"
+ },
+ "pantalon_stretch_noir_fusele": {
+  "file": "pantalon_stretch_noir_fusele_v2.webp",
+  "image": "8db4d594-4688-4447-a5b9-cd5c68b1870e"
+ },
+ "tee_stripe": {
+  "file": "tee_stripe_v2.webp",
+  "image": "06a5caaa-f9db-45a1-9bc1-e3e1c525a216",
+  "clone": [
+   [
+    330,
+    560,
+    415,
+    622,
+    120,
+    0
+   ]
+  ],
+  "erase": [
+   [
+    475,
+    284,
+    540,
+    302
+   ]
+  ],
+  "fill": 1
+ },
+ "pull_anthracite_a_col_boutonne": {
+  "file": "pull_anthracite_a_col_boutonne_v2.webp",
+  "image": "bfb072bd-4378-47d5-ad94-e11e367fbdd0",
+  "grabcut": 1,
+  "inset": 2.5,
+  "maybe": [
+   [
+    [
+     600,
+     250
+    ],
+    [
+     1000,
+     250
+    ],
+    [
+     1000,
+     780
+    ],
+    [
+     780,
+     780
+    ]
+   ]
+  ],
+  "cut": [
+   [
+    [
+     755,
+     430
+    ],
+    [
+     795,
+     430
+    ],
+    [
+     880,
+     780
+    ],
+    [
+     800,
+     780
+    ]
+   ]
+  ]
+ },
+ "pull_chine_a_empiecements_marine": {
+  "file": "pull_chine_a_empiecements_marine_v2.webp",
+  "image": "fc2c397f-29cb-4524-b797-5bda35da7d18",
+  "grabcut": 1,
+  "inset": 2.5,
+  "maybe": [
+   [
+    0,
+    100,
+    1000,
+    860
+   ]
+  ],
+  "cut": [
+   [
+    [
+     0,
+     200
+    ],
+    [
+     95,
+     200
+    ],
+    [
+     70,
+     285
+    ],
+    [
+     48,
+     370
+    ],
+    [
+     0,
+     370
+    ]
+   ],
+   [
+    [
+     650,
+     455
+    ],
+    [
+     672,
+     455
+    ],
+    [
+     700,
+     505
+    ],
+    [
+     655,
+     510
+    ]
+   ]
+  ]
+ },
+ "bonnet_nordique_a_pompon_noir": {
+  "file": "bonnet_nordique_a_pompon_noir_v2.webp",
+  "image": "f4b03f97-5700-41cc-9479-35384ab60a2a",
+  "grabcut": 1,
+  "maybe": [
+   [
+    [
+     600,
+     680
+    ],
+    [
+     1000,
+     680
+    ],
+    [
+     1000,
+     900
+    ],
+    [
+     600,
+     900
+    ]
+   ]
+  ]
+ },
+ "slip_on_creme_perforees": {
+  "file": "slip_on_creme_perforees_v2.webp",
+  "image": "e3b615cd-c024-41b3-b9fa-5040a23b2572",
+  "grabcut": 1,
+  "cut": [
+   [
+    [
+     60,
+     700
+    ],
+    [
+     250,
+     700
+    ],
+    [
+     350,
+     690
+    ],
+    [
+     430,
+     625
+    ],
+    [
+     520,
+     500
+    ],
+    [
+     545,
+     470
+    ],
+    [
+     540,
+     560
+    ],
+    [
+     515,
+     700
+    ],
+    [
+     520,
+     820
+    ],
+    [
+     550,
+     890
+    ],
+    [
+     60,
+     900
+    ]
+   ],
+   [
+    [
+     820,
+     500
+    ],
+    [
+     870,
+     520
+    ],
+    [
+     870,
+     900
+    ],
+    [
+     800,
+     900
+    ],
+    [
+     850,
+     760
+    ],
+    [
+     845,
+     640
+    ]
+   ]
+  ]
+ },
+ "pull_torsade_taupe_a_col_roule": {
+  "file": "pull_torsade_taupe_a_col_roule_v2.webp",
+  "image": "1468e9b6-1856-4cfa-aefd-3bfc3e59d4e3",
+  "grabcut": 1,
+  "cut": [
+   [
+    650,
+    982,
+    770,
+    1000
+   ]
+  ]
+ },
+ "hoodie_black_zip": {
+  "file": "hoodie_black_zip_v2.webp",
+  "image": "efbc5815-d1d4-4d85-8df2-9d9caae4300b",
+  "keep": [
+   [
+    430,
+    290,
+    500,
+    480
+   ]
+  ],
+  "paint": [
+   [
+    [
+     446,
+     303,
+     499,
+     354
+    ],
+    [
+     425,
+     335
+    ]
+   ]
+  ],
+  "fill": 1,
+  "post": {
+   "cut": [
+    [
+     612,
+     210,
+     640,
+     238
+    ]
+   ]
+  }
+ },
+ "puffer_black": {
+  "file": "puffer_black_v2.webp",
+  "image": "d29d1b88-0268-43cb-9674-cde9cb1e4922",
+  "grabcut": 1,
+  "maybe": [
+   [
+    [
+     680,
+     440
+    ],
+    [
+     860,
+     530
+    ],
+    [
+     960,
+     650
+    ],
+    [
+     910,
+     700
+    ],
+    [
+     760,
+     620
+    ],
+    [
+     680,
+     560
+    ]
+   ],
+   [
+    [
+     300,
+     440
+    ],
+    [
+     340,
+     480
+    ],
+    [
+     260,
+     600
+    ],
+    [
+     130,
+     740
+    ],
+    [
+     30,
+     700
+    ],
+    [
+     130,
+     590
+    ]
+   ]
+  ],
+  "cut": [
+   [
+    [
+     660,
+     400
+    ],
+    [
+     720,
+     455
+    ],
+    [
+     830,
+     515
+    ],
+    [
+     960,
+     645
+    ],
+    [
+     1000,
+     600
+    ],
+    [
+     1000,
+     300
+    ],
+    [
+     660,
+     300
+    ]
+   ],
+   [
+    [
+     0,
+     680
+    ],
+    [
+     50,
+     695
+    ],
+    [
+     180,
+     560
+    ],
+    [
+     300,
+     440
+    ],
+    [
+     330,
+     400
+    ],
+    [
+     330,
+     300
+    ],
+    [
+     0,
+     300
+    ]
+   ],
+   [
+    [
+     130,
+     735
+    ],
+    [
+     225,
+     640
+    ],
+    [
+     238,
+     660
+    ],
+    [
+     238,
+     790
+    ],
+    [
+     130,
+     790
+    ]
+   ],
+   [
+    [
+     690,
+     590
+    ],
+    [
+     760,
+     625
+    ],
+    [
+     905,
+     695
+    ],
+    [
+     905,
+     790
+    ],
+    [
+     690,
+     790
+    ]
+   ]
+  ],
+  "keep": [
+   [
+    [
+     640,
+     440
+    ],
+    [
+     720,
+     490
+    ],
+    [
+     760,
+     520
+    ],
+    [
+     760,
+     590
+    ],
+    [
+     690,
+     580
+    ],
+    [
+     640,
+     560
+    ]
+   ]
+  ]
+ },
+ "pantalon_tartan_rose_et_violet": {
+  "file": "pantalon_tartan_rose_et_violet_v2.webp",
+  "image": "ba9cd233-fff5-44f2-8569-b6ba0667d6a9",
+  "grabcut": 1,
+  "inset": 2.5,
+  "cut": [
+   [
+    [
+     700,
+     0
+    ],
+    [
+     1000,
+     0
+    ],
+    [
+     1000,
+     1000
+    ],
+    [
+     860,
+     1000
+    ],
+    [
+     850,
+     940
+    ],
+    [
+     790,
+     560
+    ],
+    [
+     760,
+     400
+    ],
+    [
+     725,
+     180
+    ]
+   ],
+   [
+    [
+     528,
+     440
+    ],
+    [
+     565,
+     540
+    ],
+    [
+     600,
+     700
+    ],
+    [
+     490,
+     700
+    ],
+    [
+     500,
+     540
+    ]
+   ],
+   [
+    [
+     0,
+     700
+    ],
+    [
+     291,
+     700
+    ],
+    [
+     280,
+     900
+    ],
+    [
+     272,
+     980
+    ],
+    [
+     0,
+     980
+    ]
+   ]
+  ]
+ },
+ "short_belt_sage": {
+  "file": "short_belt_sage_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    448,
+    184,
+    552,
+    216
+   ]
+  ],
+  "bow": {
+   "left": 10
+  }
+ },
+ "vest_quilted_navy": {
+  "file": "vest_quilted_navy_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    476,
+    146,
+    502,
+    166
+   ]
+  ]
+ },
+ "doudoune_jaune_pastel_a_capuche": {
+  "file": "doudoune_jaune_pastel_a_capuche_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    530,
+    390,
+    577,
+    414
+   ]
+  ]
+ },
+ "impermeable_ivoire_a_boutons_noirs": {
+  "file": "impermeable_ivoire_a_boutons_noirs_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    [
+     464,
+     218
+    ],
+    [
+     508,
+     226
+    ],
+    [
+     506,
+     262
+    ],
+    [
+     502,
+     292
+    ],
+    [
+     486,
+     252
+    ],
+    [
+     464,
+     246
+    ]
+   ]
+  ],
+  "bow": {
+   "left": 12,
+   "right": 8
+  }
+ },
+ "doudoune_longue_vieux_rose": {
+  "file": "doudoune_longue_vieux_rose_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    463,
+    248,
+    505,
+    294
+   ]
+  ]
+ },
+ "pull_en_maille_rouille": {
+  "file": "pull_en_maille_rouille_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    554,
+    148,
+    626,
+    184
+   ]
+  ],
+  "bow": {
+   "left": 8
+  }
+ },
+ "pull_raye_rose_et_bleu_nuit": {
+  "file": "pull_raye_rose_et_bleu_nuit_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    480,
+    120,
+    552,
+    150
+   ]
+  ]
+ },
+ "gilet_court_ecru_en_maille": {
+  "file": "gilet_court_ecru_en_maille_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    486,
+    190,
+    518,
+    224
+   ]
+  ]
+ },
+ "pull_cotele_caramel": {
+  "file": "pull_cotele_caramel_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    476,
+    230,
+    528,
+    274
+   ]
+  ]
+ },
+ "jean_delave_bleu_givre": {
+  "file": "jean_delave_bleu_givre_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     478,
+     84,
+     550,
+     114
+    ],
+    [
+     465,
+     95
+    ]
+   ]
+  ]
+ },
+ "jean_ajuste_bleu_nuit": {
+  "file": "jean_ajuste_bleu_nuit_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    398,
+    120,
+    446,
+    153
+   ]
+  ],
+  "paint": [
+   [
+    [
+     476,
+     80,
+     524,
+     100
+    ],
+    [
+     468,
+     93
+    ]
+   ]
+  ]
+ },
+ "jean_noir_delave_a_zips": {
+  "file": "jean_noir_delave_a_zips_v2.webp",
+  "base": "v1",
+  "keep": [
+   [
+    [
+     548,
+     78
+    ],
+    [
+     618,
+     76
+    ],
+    [
+     618,
+     96
+    ],
+    [
+     600,
+     99
+    ],
+    [
+     548,
+     90
+    ]
+   ]
+  ],
+  "paint": [
+   [
+    [
+     544,
+     66,
+     624,
+     101
+    ],
+    [
+     530,
+     88
+    ]
+   ]
+  ]
+ },
+ "jean_noir_encre_pres_du_corps": {
+  "file": "jean_noir_encre_pres_du_corps_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    474,
+    88,
+    508,
+    114
+   ]
+  ]
+ },
+ "jean_bleu_a_poches_contrastees": {
+  "file": "jean_bleu_a_poches_contrastees_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     466,
+     70,
+     516,
+     104
+    ],
+    [
+     456,
+     92
+    ]
+   ]
+  ]
+ },
+ "jean_evase_a_rayures_verticales": {
+  "file": "jean_evase_a_rayures_verticales_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     454,
+     80,
+     524,
+     107
+    ],
+    [
+     446,
+     96
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    340,
+    132,
+    380,
+    152
+   ]
+  ]
+ },
+ "pantalon_bleu_acier_a_jambes_larges": {
+  "file": "pantalon_bleu_acier_a_jambes_larges_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     358,
+     90,
+     434,
+     110
+    ],
+    [
+     348,
+     102
+    ]
+   ]
+  ]
+ },
+ "pantalon_ivoire_droit": {
+  "file": "pantalon_ivoire_droit_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    414,
+    178,
+    438,
+    204
+   ],
+   [
+    640,
+    194,
+    668,
+    224
+   ]
+  ]
+ },
+ "jean_gris_perle_delave": {
+  "file": "jean_gris_perle_delave_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     438,
+     74,
+     509,
+     100
+    ],
+    [
+     430,
+     90
+    ]
+   ]
+  ],
+  "inset": 3
+ },
+ "legging_gris_a_rayures_fines": {
+  "file": "legging_gris_a_rayures_fines_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     498,
+     94,
+     550,
+     142
+    ],
+    [
+     485,
+     118
+    ]
+   ]
+  ]
+ },
+ "jean_sombre_a_delavage_vintage": {
+  "file": "jean_sombre_a_delavage_vintage_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     556,
+     76,
+     620,
+     100
+    ],
+    [
+     545,
+     90
+    ]
+   ]
+  ]
+ },
+ "chino_sable_a_revers_et_ceinture": {
+  "file": "chino_sable_a_revers_et_ceinture_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     484,
+     78,
+     546,
+     108
+    ],
+    [
+     476,
+     97
+    ]
+   ]
+  ]
+ },
+ "jean_indigo_coupe_droite": {
+  "file": "jean_indigo_coupe_droite_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     496,
+     88,
+     574,
+     124
+    ],
+    [
+     486,
+     112
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    [
+     358,
+     124
+    ],
+    [
+     432,
+     138
+    ],
+    [
+     432,
+     162
+    ],
+    [
+     358,
+     150
+    ]
+   ]
+  ],
+  "keep": [
+   [
+    498,
+    90,
+    572,
+    122
+   ]
+  ]
+ },
+ "pantalon_ecru_ample_et_court": {
+  "file": "pantalon_ecru_ample_et_court_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    312,
+    100,
+    366,
+    134
+   ]
+  ]
+ },
+ "jean_slim_noir_carbone": {
+  "file": "jean_slim_noir_carbone_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     446,
+     82,
+     504,
+     112
+    ],
+    [
+     436,
+     100
+    ]
+   ]
+  ]
+ },
+ "legging_bleu_nuit": {
+  "file": "legging_bleu_nuit_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    540,
+    106,
+    590,
+    142
+   ]
+  ]
+ },
+ "claquettes_ajourees_anthracite": {
+  "file": "claquettes_ajourees_anthracite_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    [
+     535,
+     225
+    ],
+    [
+     585,
+     215
+    ],
+    [
+     615,
+     290
+    ],
+    [
+     600,
+     330
+    ],
+    [
+     545,
+     300
+    ]
+   ],
+   [
+    [
+     215,
+     450
+    ],
+    [
+     285,
+     430
+    ],
+    [
+     300,
+     500
+    ],
+    [
+     225,
+     535
+    ]
+   ]
+  ]
+ },
+ "baskets_epaisses_rose_poudre": {
+  "file": "baskets_epaisses_rose_poudre_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    392,
+    425,
+    442,
+    478
+   ]
+  ]
+ },
+ "sandales_fermees_a_brides_noires": {
+  "file": "sandales_fermees_a_brides_noires_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    [
+     360,
+     318
+    ],
+    [
+     422,
+     333
+    ],
+    [
+     422,
+     377
+    ],
+    [
+     363,
+     367
+    ]
+   ]
+  ]
+ },
+ "bottines_marine_a_revers_ecru": {
+  "file": "bottines_marine_a_revers_ecru_v2.webp",
+  "base": "v1",
+  "cut": [
+   [
+    [
+     205,
+     435
+    ],
+    [
+     262,
+     440
+    ],
+    [
+     272,
+     540
+    ],
+    [
+     205,
+     540
+    ]
+   ]
+  ],
+  "bow": {
+   "left": 10
+  }
+ },
+ "slip_on_a_carreaux_ecossais": {
+  "file": "slip_on_a_carreaux_ecossais_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    340,
+    283,
+    390,
+    327
+   ],
+   [
+    612,
+    356,
+    662,
+    404
+   ]
+  ]
+ },
+ "running_noire_en_maille_chinee": {
+  "file": "running_noire_en_maille_chinee_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    360,
+    320,
+    427,
+    390
+   ],
+   [
+    626,
+    360,
+    750,
+    407
+   ]
+  ]
+ },
+ "slip_on_a_fleurs_creme": {
+  "file": "slip_on_a_fleurs_creme_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    244,
+    418,
+    297,
+    542
+   ],
+   [
+    438,
+    273,
+    530,
+    394
+   ]
+  ]
+ },
+ "mocassins_gris_a_perforations": {
+  "file": "mocassins_gris_a_perforations_v2.webp",
+  "image": "8a4f3de1-5971-48f6-ad93-64a6a1dec148",
+  "fill": 1,
+  "erase": [
+   [
+    [
+     660,
+     520
+    ],
+    [
+     790,
+     435
+    ],
+    [
+     815,
+     460
+    ],
+    [
+     690,
+     545
+    ]
+   ],
+   [
+    [
+     500,
+     350
+    ],
+    [
+     620,
+     295
+    ],
+    [
+     640,
+     315
+    ],
+    [
+     520,
+     375
+    ]
+   ]
+  ]
+ },
+ "t_shirt_framboise_a_boutons_epaule": {
+  "file": "t_shirt_framboise_a_boutons_epaule_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     436,
+     106,
+     531,
+     138
+    ],
+    [
+     425,
+     125
+    ]
+   ]
+  ],
+  "erase": [
+   [
+    724,
+    774,
+    770,
+    808
+   ]
+  ]
+ },
+ "t_shirt_blanc_a_col_boutonne": {
+  "file": "t_shirt_blanc_a_col_boutonne_v2.webp",
+  "base": "v1",
+  "cut": [
+   [
+    455,
+    40,
+    509,
+    112
+   ]
+  ],
+  "inset": 2.5
+ },
+ "t_shirt_bleu_glacier_a_lisere_noir": {
+  "file": "t_shirt_bleu_glacier_a_lisere_noir_v2.webp",
+  "base": "v1",
+  "paint": [
+   [
+    [
+     420,
+     86,
+     488,
+     103
+    ],
+    [
+     500,
+     96
+    ]
+   ],
+   [
+    [
+     422,
+     103,
+     486,
+     122
+    ],
+    [
+     450,
+     138
+    ]
+   ]
+  ],
+  "post": {
+   "paint": [
+    [
+     [
+      420,
+      88,
+      490,
+      104
+     ],
+     [
+      411,
+      95
+     ]
+    ]
+   ]
+  }
+ },
+ "t_shirt_anthracite_effet_delave": {
+  "file": "t_shirt_anthracite_effet_delave_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    446,
+    118,
+    480,
+    144
+   ]
+  ]
+ },
+ "t_shirt_raye_marine_et_corail": {
+  "file": "t_shirt_raye_marine_et_corail_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    493,
+    138,
+    552,
+    160
+   ]
+  ],
+  "fill": 1
+ },
+ "t_shirt_bleu_brume_uni": {
+  "file": "t_shirt_bleu_brume_uni_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    474,
+    112,
+    508,
+    134
+   ]
+  ]
+ },
+ "t_shirt_orange_vif": {
+  "file": "t_shirt_orange_vif_v2.webp",
+  "base": "v1",
+  "erase": [],
+  "clone": [
+   [
+    455,
+    112,
+    540,
+    178,
+    95,
+    20
+   ]
+  ],
+  "post": {
+   "paint": [
+    [
+     [
+      440,
+      107,
+      530,
+      142
+     ],
+     [
+      545,
+      150
+     ]
+    ]
+   ]
+  }
+ },
+ "pull_rouge_orange_a_col_fendu": {
+  "file": "pull_rouge_orange_a_col_fendu_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    488,
+    178,
+    514,
+    200
+   ]
+  ]
+ },
+ "derby_brown": {
+  "file": "derby_brown_v2.webp",
+  "base": "v1",
+  "cut": [
+   [
+    615,
+    455,
+    800,
+    560
+   ]
+  ]
+ },
+ "windbreaker_black": {
+  "file": "windbreaker_black_v2.webp",
+  "base": "v1",
+  "erase": [
+   [
+    250,
+    404,
+    280,
+    444
+   ]
+  ]
+ },
+ "short_denim_stone": {
+  "file": "short_denim_stone_v2.webp",
+  "base": "v1",
+  "bow": {
+   "bottom": 8
+  }
+ },
+ "knit_navy_textured": {
+  "file": "knit_navy_textured_v2.webp",
+  "base": "v1",
+  "bow": {
+   "right": 8
+  }
+ },
+ "knit_v_blue": {
+  "file": "knit_v_blue_v2.webp",
+  "base": "v1",
+  "bow": {
+   "left": 12
+  }
+ },
+ "bonnet_bleu_chine_a_torsades": {
+  "file": "bonnet_bleu_chine_a_torsades_v2.webp",
+  "base": "v1",
+  "bow": {
+   "right": 10
+  }
+ },
+ "bonnet_jacquard_ecru_et_noir": {
+  "file": "bonnet_jacquard_ecru_et_noir_v2.webp",
+  "base": "v1",
+  "bow": {
+   "left": 12,
+   "right": 12
+  }
+ },
+ "bonnet_gris_a_motifs_losanges": {
+  "file": "bonnet_gris_a_motifs_losanges_v2.webp",
+  "base": "v1",
+  "bow": {
+   "right": 16
+  }
+ },
+ "bonnet_en_crochet_turquoise": {
+  "file": "bonnet_en_crochet_turquoise_v2.webp",
+  "base": "v1",
+  "bow": {
+   "left": 14,
+   "right": 14
+  }
+ },
+ "t_shirt_large_gris_pale": {
+  "file": "t_shirt_large_gris_pale_v2.webp",
+  "base": "v1",
+  "bow": {
+   "right": 8
+  }
+ },
+ "casquette_metallisee_graphite": {
+  "file": "casquette_metallisee_graphite_v2.webp",
+  "image": "29c2d4f8-f682-4995-919b-2ce2a9a64c1d",
+  "inset": 3,
+  "saturation": 0.25
+ },
+ "casquette_leopard_gris_et_noir": {
+  "file": "casquette_leopard_gris_et_noir_v2.webp",
+  "image": "aae17fcd-a7c4-462a-8006-e0e935d34b3c",
+  "inset": 3,
+  "saturation": 0.25
+ },
+ "casquette_a_visiere_geometrique": {
+  "file": "casquette_a_visiere_geometrique_v2.webp",
+  "image": "d8283d6d-3b5b-499c-94ef-4a84407a9d3c",
+  "inset": 3,
+  "unred": 1
+ },
+ "derbies_noires_perforees": {
+  "file": "derbies_noires_perforees_v2.webp",
+  "image": "24535295-abe3-4613-91f6-a7fe87954662",
+  "inset": 3,
+  "saturation": 0.25
+ },
+ "runner_silver": {
+  "file": "runner_silver_v2.webp",
+  "image": "189a94de-6df7-4723-993c-c0c4054f1624",
+  "fill": 1,
+  "erase": [
+   [
+    205,
+    760,
+    255,
+    802
+   ],
+   [
+    600,
+    738,
+    650,
+    780
+   ]
+  ]
+ },
+ "casquette_noire_a_eclats_fluo": {
+  "file": "casquette_noire_a_eclats_fluo_v2.webp",
+  "base": "v1",
+  "inset": 5,
+  "saturation": 1,
+  "clone": [
+   [
+    432,
+    405,
+    494,
+    500,
+    120,
+    20
+   ]
+  ],
+  "unred": 1
+ },
+ "short_cuffed_indigo": {
+  "file": "short_cuffed_indigo_v2.webp",
+  "base": "v1",
+  "inset": 2.5,
+  "cut": [
+   [
+    [
+     100,
+     180
+    ],
+    [
+     235,
+     180
+    ],
+    [
+     205,
+     260
+    ],
+    [
+     170,
+     370
+    ],
+    [
+     130,
+     430
+    ],
+    [
+     122,
+     480
+    ],
+    [
+     125,
+     560
+    ],
+    [
+     100,
+     600
+    ]
+   ]
+  ]
+ },
+ "trail_khaki": {
+  "file": "trail_khaki_v2.webp",
+  "base": "v1",
+  "cut": [
+   [
+    0,
+    800,
+    158,
+    860
+   ],
+   [
+    [
+     795,
+     170
+    ],
+    [
+     900,
+     170
+    ],
+    [
+     900,
+     262
+    ],
+    [
+     838,
+     262
+    ],
+    [
+     815,
+     225
+    ]
+   ],
+   [
+    [
+     487,
+     600
+    ],
+    [
+     548,
+     560
+    ],
+    [
+     548,
+     700
+    ],
+    [
+     487,
+     700
+    ]
+   ]
+  ]
+ },
+ "t_shirt_violet_delave": {
+  "file": "t_shirt_violet_delave_v2.webp",
+  "base": "v1",
+  "cut": [
+   [
+    [
+     448,
+     150
+    ],
+    [
+     470,
+     155
+    ],
+    [
+     530,
+     172
+    ],
+    [
+     528,
+     184
+    ],
+    [
+     500,
+     186
+    ],
+    [
+     466,
+     178
+    ],
+    [
+     446,
+     162
+    ]
+   ]
+  ]
+ },
+ "parka_marine_a_liseres_blancs": {
+  "file": "parka_marine_a_liseres_blancs_v2.webp",
+  "base": "v1",
+  "bow": {
+   "left": 8,
+   "right": 8
+  }
+ }
+}

@@ -13,6 +13,9 @@ class RuleCheck {
   bool get hasBottom => pieces.any((g) => g.family == Family.bottom);
   bool get hasShoes => pieces.any((g) => g.family == Family.footwear);
 
+  /// Première famille obligatoire qui manque (haut, bas, chaussures), ou null.
+  Family? get missingFamily => !hasTop ? Family.top : !hasBottom ? Family.bottom : !hasShoes ? Family.footwear : null;
+
   /// Pièces principales du parent interdites (toutes sauf celle gardée).
   Set<String> get forbidden => parent == null
       ? const {}

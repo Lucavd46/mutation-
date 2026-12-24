@@ -1,3 +1,4 @@
+import 'dart:ui' show ImageFilter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../core/api.dart';
@@ -13,10 +14,10 @@ import 'garment_layout.dart';
 /// (repère normalisé : x, y = centre ; scale 1 = 50 % de la largeur ; rotation en degrés ; ordre z).
 /// Sans [placements], la disposition automatique du Fit Builder est utilisée, dans le même cadre 9:16.
 class FlatLay extends ConsumerWidget {
-  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true, this.fullResolution = false});
+  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true, this.background = true, this.fullResolution = false});
   final List<Piece> pieces;
   final List<Placement>? placements;
-  final bool highlightInherited, compact, marks;
+  final bool highlightInherited, compact, marks, background;
 
   /// À mettre quand le rendu est exporté en PNG plus grand que son affichage (studio, poster).
   final bool fullResolution;
@@ -42,7 +43,7 @@ class FlatLay extends ConsumerWidget {
       final frame = Alignment.center.inscribe(fitted.destination, Offset.zero & bounds);
       final byId = {for (final p in pieces) p.garment.id: p};
       return Stack(clipBehavior: Clip.hardEdge, children: [
-        const Positioned.fill(child: FlatLayBackground()),
+        if (background) const Positioned.fill(child: FlatLayBackground()),
         if (marks) const Positioned.fill(child: _Marks()),
         Positioned.fromRect(
           rect: frame,
@@ -70,7 +71,7 @@ class FlatLayBackground extends StatelessWidget {
   const FlatLayBackground({super.key});
   @override
   Widget build(BuildContext context) => const DecoratedBox(
-      decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.2), radius: 1.1, colors: [Color(0xFF262624), MuColors.floor, Color(0xFF121211)], stops: [0, 0.55, 1])));
+      decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.1), radius: 1.2, colors: [Color(0xFF55544F), Color(0xFF363633), Color(0xFF1A1A19)], stops: [0, 0.5, 1])));
 }
 
 /// Repères d'angle du flat lay.
@@ -121,17 +122,12 @@ class FlatLayPiece extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final side = c.maxWidth;
-        final inner = url == null
-            ? const SizedBox.shrink()
-            : Image.network(
-                url!,
-                headers: Api.imageHeaders(url!),
-                fit: BoxFit.contain,
-                cacheWidth: fullResolution ? null : decodeWidth(side, MediaQuery.devicePixelRatioOf(context)),
-                filterQuality: FilterQuality.medium,
-                semanticLabel: piece.garment.name,
-                errorBuilder: (_, _, _) => Center(child: Text(piece.garment.name, textAlign: TextAlign.center, style: MuText.monoSm)),
-              );
+        final width = fullResolution ? null : decodeWidth(side, MediaQuery.devicePixelRatioOf(context));
+        final inner = GarmentImage(
+          url: url, side: side, cacheWidth: width, shadow: !compact, rim: highlight ? MuColors.acc : GarmentImage.softRim,
+          label: piece.garment.name,
+          fallback: Center(child: Text(piece.garment.name, textAlign: TextAlign.center, style: MuText.monoSm)),
+        );
         if (!highlight) return inner;
         // Le cadre épouse la partie visible du vêtement, pas le carré transparent de l'image.
         final box = garmentBox(piece.garment);
@@ -145,13 +141,49 @@ class FlatLayPiece extends StatelessWidget {
           ),
           if (!compact)
             Positioned(
-              left: r.left, top: r.top,
+              left: r.left, bottom: side - r.bottom, // en bas : le haut recouvre la ceinture
               child: Container(
                 color: MuColors.acc,
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                child: Text(piece.survivalStreak > 1 ? 'HÉRITÉE · SURVIE ×${piece.survivalStreak}' : 'HÉRITÉE', style: MuText.monoSm.copyWith(color: MuColors.onAcc, fontSize: 11)),
+                child: Text(piece.survivalStreak > 1 ? 'HÉRITÉE · SURVIE ×${piece.survivalStreak}' : 'HÉRITÉE', textScaler: TextScaler.noScaling, style: MuText.monoSm.copyWith(color: MuColors.onAcc, fontSize: 11)),
               ),
             ),
         ]);
       });
+}
+
+/// Vêtement détouré avec un fin contour clair (et une ombre) : une pièce noire reste lisible sur le sol
+/// sombre. Le contour est la même image, teintée et décalée dans 4 directions : aucun téléchargement en plus.
+class GarmentImage extends StatelessWidget {
+  const GarmentImage({super.key, required this.url, this.asset, required this.side, this.cacheWidth, this.shadow = false, this.rim = softRim, this.label, this.fallback = const SizedBox.shrink()});
+  static const softRim = Color(0x8CF5F5F0);
+  final String? url, asset;
+  final double side;
+  final int? cacheWidth;
+  final bool shadow;
+  final Color rim;
+  final String? label;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    if (url == null && asset == null) return const SizedBox.shrink();
+    final source = asset != null ? AssetImage(asset!) as ImageProvider : NetworkImage(url!, headers: Api.imageHeaders(url!));
+    final image = ResizeImage.resizeIfNeeded(cacheWidth, null, source);
+    final photo = Image(image: image, fit: BoxFit.contain, filterQuality: FilterQuality.medium, semanticLabel: label, excludeFromSemantics: label == null, errorBuilder: (_, _, _) => fallback);
+    // Photo importée : fond opaque, un contour dessinerait son rectangle.
+    if (asset == null && !url!.contains('/static/garments/')) return photo;
+    final o = (side * 0.004).clamp(0.6, 1.2).toDouble();
+    Widget tint(Color c, double dx, double dy) => Positioned.fill(
+          child: Transform.translate(
+            offset: Offset(dx, dy),
+            child: Image(image: image, fit: BoxFit.contain, color: c, colorBlendMode: BlendMode.srcIn, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          ),
+        );
+    return Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+      if (shadow) ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5), child: Stack(clipBehavior: Clip.none, children: [tint(const Color(0x99000000), 4, 8)])),
+      tint(rim, -o, 0), tint(rim, o, 0), tint(rim, 0, -o), tint(rim, 0, o),
+      photo,
+    ]);
+  }
 }

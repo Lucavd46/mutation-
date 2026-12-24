@@ -135,7 +135,8 @@ Future<_Api> _boot(WidgetTester t, _Api api, {Size size = _a56, double text = 1}
 Future<void> _settle(WidgetTester t) async { for (var i = 0; i < 8; i++) { await t.pump(const Duration(milliseconds: 200)); } }
 Finder _k(String k) => find.byKey(Key(k));
 Future<void> _tap(WidgetTester t, String k) async {
-  await t.ensureVisible(_k(k).last);
+  // Déjà touchable : ne rien faire défiler (dans le fil, cela changerait de tenue).
+  if (_k(k).hitTestable().evaluate().isEmpty) await t.ensureVisible(_k(k).last);
   await t.pump();
   await t.tap(_k(k).last);
   await _settle(t);
@@ -177,6 +178,7 @@ void main() {
     await _tap(t, 'feed.mutate.o1');
     await _tap(t, 'register.login');
     await t.enterText(_k('login.email'), 'neo');
+    await t.enterText(_k('login.password'), 'mot-de-passe');
     await _tap(t, 'login.submit');
     expect(_k('keep.o1-g0'), findsOneWidget);
     await _end(t);
@@ -188,6 +190,7 @@ void main() {
     await _tap(t, 'feed.mutate.o1');
     await _tap(t, 'register.login');
     await t.enterText(_k('login.email'), 'enzo');
+    await t.enterText(_k('login.password'), 'mot-de-passe');
     await _tap(t, 'login.submit');
     expect(_k('lineage.code'), findsOneWidget);
     await _end(t);
@@ -214,6 +217,7 @@ void main() {
     expect(find.textContaining('.luca', skipOffstage: false), findsNothing);
     await _tap(t, 'welcome.login');
     await t.enterText(_k('login.email'), 'neo');
+    await t.enterText(_k('login.password'), 'mot-de-passe');
     await _tap(t, 'login.submit');
     await _tap(t, 'nav.3');
     expect(find.textContaining('.neo'), findsWidgets);
@@ -271,6 +275,18 @@ void main() {
     await _end(t);
   });
 
+  testWidgets('Retour Android : revient au fil depuis chaque onglet avant de quitter', (t) async {
+    await _boot(t, _Api()..account = 'luca');
+    for (final tab in ['nav.1', 'nav.2', 'nav.3']) {
+      await _tap(t, tab);
+      expect(_k('feed.pager').hitTestable(), findsNothing);
+      await t.binding.handlePopRoute();
+      await _settle(t);
+      expect(_k('feed.pager').hitTestable(), findsOneWidget, reason: tab);
+    }
+    await _end(t);
+  });
+
   testWidgets('Page suivante du fil en échec : visible et relançable', (t) async {
     final api = await _boot(t, _Api()..account = 'luca'..manyPages = true..failNextPage = true);
     for (var i = 0; i < 2; i++) { await t.fling(_k('feed.pager'), const Offset(0, -500), 2000); await _settle(t); }
@@ -322,6 +338,7 @@ void main() {
   testWidgets('Comptes bloqués : débloquer depuis le profil', (t) async {
     final api = await _boot(t, _Api()..account = 'luca');
     await _tap(t, 'nav.2');
+    await _tap(t, 'profile.settings');
     await _tap(t, 'profile.blocked');
     await _tap(t, 'blocked.unblock.u-yuki');
     expect(api.blocked, isEmpty);
@@ -412,6 +429,7 @@ void main() {
       await _settle(t);
       await _tap(t, 'welcome.login');
       await t.enterText(_k('login.email'), 'enzo');
+      await t.enterText(_k('login.password'), 'mot-de-passe');
       await _tap(t, 'login.submit');
       expect(t.takeException(), isNull, reason: 'fil');
       final builderErrors = t.takeException(); // le studio est vérifié dans ses propres tests

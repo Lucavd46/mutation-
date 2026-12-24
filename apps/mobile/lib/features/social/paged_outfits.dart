@@ -67,14 +67,16 @@ class PagedOutfits extends AsyncNotifier<OutfitPages> {
 
 /// Grille 2 colonnes de tenues (profil, favoris, collection), avec suite chargée en défilant.
 class OutfitGrid extends StatelessWidget {
-  const OutfitGrid({super.key, required this.pages, required this.keyPrefix, required this.onMore, required this.onRetry, this.onRemove, this.empty = 'Pas encore de tenue.'});
+  const OutfitGrid({super.key, required this.pages, required this.keyPrefix, required this.onMore, required this.onRetry, this.onRemove, this.empty = 'Pas encore de tenue.', this.action});
   final AsyncValue<OutfitPages> pages;
   final String keyPrefix, empty;
+  /// Que faire quand la grille est vide (libellé, geste).
+  final (String, VoidCallback)? action;
   final VoidCallback onMore, onRetry;
   /// Bouton « Retirer » sur chaque tenue (collections).
   final ValueChanged<Outfit>? onRemove;
 
-  Widget _message(Object text, {VoidCallback? retry}) => SliverToBoxAdapter(
+  Widget _message(Object text, {VoidCallback? retry, (String, VoidCallback)? action}) => SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(children: [
@@ -82,6 +84,10 @@ class OutfitGrid extends StatelessWidget {
             if (retry != null) ...[
               const SizedBox(height: 12),
               MuButton('Réessayer', key: Key('$keyPrefix.retry'), primary: false, expand: false, onPressed: retry),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: 16),
+              MuButton(action.$1, key: Key('$keyPrefix.empty'), expand: false, onPressed: action.$2),
             ],
           ]),
         ),
@@ -96,7 +102,7 @@ class OutfitGrid extends StatelessWidget {
         data: (p) {
           void more() { if (p.next != null && !p.loading && p.error == null) scheduleMicrotask(onMore); }
           if (p.items.isEmpty) {
-            if (p.next == null) return _message(empty);
+            if (p.next == null) return _message(empty, action: action);
             more(); // tout ce qui était chargé a été retiré
           }
           return SliverMainAxisGroup(slivers: [
@@ -131,7 +137,7 @@ class OutfitGrid extends StatelessWidget {
                 child: Stack(children: [
                   Positioned.fill(top: 32, bottom: 30, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false)),
                   Positioned(left: 8, top: 6, child: Text(genLabel(o.generation), style: MuText.d3.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx))),
-                  if (o.lineageCode != null) Positioned(left: 8, bottom: 6, child: MuTag(o.lineageCode!, color: MuColors.cobalt)),
+                  if (o.lineageCode != null) Positioned(left: 8, bottom: 6, child: MuTag(o.lineageCode!, color: MuColors.cobaltText)),
                 ]),
               ),
             ),

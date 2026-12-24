@@ -9,6 +9,8 @@ from uuid import UUID
 
 from PIL import Image
 
+from checks import COLORS, suspicions
+
 API = Path(__file__).resolve().parents[2] / "apps/api"
 GARMENTS = API / "static/garments"
 CREDITS = GARMENTS / "CREDITS.md"
@@ -35,6 +37,8 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("cutouts", type=Path)
     parser.add_argument("--apply", action="store_true", help="Write the reviewed batch")
+    parser.add_argument("--reviewed", nargs="*", default=[], metavar="SLUG",
+                        help="Straight edge or transparency accepted after looking at the image full size")
     args = parser.parse_args()
     with (args.dataset / "images.csv").open(encoding="utf-8") as file:
         labels = {r["image"]: r["label"] for r in csv.DictReader(file) if r["kids"] == "False"}
@@ -60,12 +64,16 @@ def main():
         if (row["cat"] not in {r["id"] for r in catalog["categories"]}
                 or not set(tags) <= {r["id"] for r in catalog["universes"]}
                 or len(set(tags)) != len(tags)
+                or not set(row["colors"].split(",")) <= set(COLORS)
                 or not re.fullmatch("#[0-9A-F]{6}", row["hex"])
                 or not all(row.get(k, "").strip() for k in ("name", "fit", "season", "colors"))):
             parser.error(f"Invalid metadata for {slug}")
         path = args.cutouts / f"{source}.webp"
         target = GARMENTS / f"{slug}.webp"
         verify_image(path)
+        doubts = suspicions(path)
+        if doubts and slug not in args.reviewed:
+            parser.error(f"Look at {path} ({', '.join(doubts)}), then pass --reviewed {slug}")
         payload = path.read_bytes()
         digest = hashlib.sha256(payload).digest()
         if target.exists() or digest in hashes or source in pending:

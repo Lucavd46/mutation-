@@ -197,13 +197,13 @@
   },
   {
    "slug": "tee_stripe",
-   "name": "T-shirt rayé marine et écru",
+   "name": "T-shirt rayé marine et rose",
    "cat": "tshirt",
    "colors": [
     "marine",
-    "écru"
+    "rose"
    ],
-   "hex": "#2B3550",
+   "hex": "#292C42",
    "universes": [
     "oldschool",
     "minimal"
@@ -211,7 +211,7 @@
    "fit": "regular",
    "season": "été",
    "popularity": 52,
-   "file": "tee_stripe.webp"
+   "file": "tee_stripe_v2.webp"
   },
   {
    "slug": "tee_babytee_silver",
@@ -220,9 +220,10 @@
    "colors": [
     "argent"
    ],
-   "hex": "#C9CCD1",
+   "hex": "#989BA2",
    "universes": [
-    "y2k"
+    "y2k",
+    "streetwear"
    ],
    "fit": "ajustée",
    "season": "été",
@@ -231,8 +232,8 @@
   },
   {
    "slug": "jersey_green_vintage",
-   "name": "Maillot de foot vintage vert",
-   "cat": "maillot",
+   "name": "Polo vert à liserés blancs",
+   "cat": "tshirt",
    "colors": [
     "vert",
     "blanc"
@@ -240,10 +241,10 @@
    "hex": "#1F7A45",
    "universes": [
     "football",
-    "archive"
+    "oldschool"
    ],
-   "fit": "ample",
-   "season": "toutes",
+   "fit": "regular",
+   "season": "été",
    "popularity": 93,
    "file": "jersey_green_vintage.webp"
   },
@@ -252,10 +253,10 @@
    "name": "Maillot rayé bleu ciel et blanc",
    "cat": "maillot",
    "colors": [
-    "bleu ciel",
+    "bleu",
     "blanc"
    ],
-   "hex": "#8EC3E8",
+   "hex": "#CDD9EF",
    "universes": [
     "football",
     "streetwear"
@@ -267,7 +268,7 @@
   },
   {
    "slug": "jersey_red_retro",
-   "name": "Maillot rétro rouge à manches longues",
+   "name": "Maillot rétro rouge à manches courtes",
    "cat": "maillot",
    "colors": [
     "rouge",
@@ -279,18 +280,18 @@
     "oldschool"
    ],
    "fit": "regular",
-   "season": "automne",
+   "season": "été",
    "popularity": 57,
    "file": "jersey_red_retro.webp"
   },
   {
    "slug": "hoodie_grey",
-   "name": "Hoodie heavyweight gris délavé",
+   "name": "Hoodie heavyweight gris anthracite",
    "cat": "hoodie",
    "colors": [
-    "gris chiné"
+    "gris"
    ],
-   "hex": "#8D8E8C",
+   "hex": "#3D3F3E",
    "universes": [
     "streetwear",
     "archive"
@@ -307,7 +308,7 @@
    "colors": [
     "noir"
    ],
-   "hex": "#1C1C1C",
+   "hex": "#21201F",
    "universes": [
     "opium",
     "streetwear"
@@ -315,16 +316,16 @@
    "fit": "ajustée",
    "season": "automne",
    "popularity": 72,
-   "file": "hoodie_black_zip.webp"
+   "file": "hoodie_black_zip_v2.webp"
   },
   {
    "slug": "knit_mohair_cream",
-   "name": "Pull mohair écru",
+   "name": "Pull torsadé beige",
    "cat": "pull",
    "colors": [
-    "écru"
+    "beige"
    ],
-   "hex": "#E6DCC6",
+   "hex": "#C5B4A7",
    "universes": [
     "minimal",
     "luxe"
@@ -336,11 +337,12 @@
   },
   {
    "slug": "knit_jacquard_brown",
-   "name": "Pull jacquard marron",
+   "name": "Pull rayé marron et orange",
    "cat": "pull",
    "colors": [
     "marron",
-    "écru"
+    "orange",
+    "beige"
    ],
    "hex": "#6B4A33",
    "universes": [
@@ -357,7 +359,7 @@
    "name": "Veste de travail bleue",
    "cat": "veste",
    "colors": [
-    "bleu bugatti"
+    "bleu"
    ],
    "hex": "#2F55A4",
    "universes": [
@@ -371,7 +373,7 @@
   },
   {
    "slug": "bomber_orange",
-   "name": "Bombers orange",
+   "name": "Blouson zippé orange",
    "cat": "veste",
    "colors": [
     "orange",
@@ -402,16 +404,17 @@
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 77,
-   "file": "windbreaker_black.webp"
+   "file": "windbreaker_black_v2.webp"
   },
   {
    "slug": "jacket_denim_light",
-   "name": "Veste en jean délavée",
+   "name": "Veste en jean foncé délavé",
    "cat": "veste",
    "colors": [
-    "bleu clair"
+    "bleu",
+    "beige"
    ],
-   "hex": "#8FA9C7",
+   "hex": "#4E4E50",
    "universes": [
     "oldschool",
     "skate"
@@ -423,30 +426,30 @@
   },
   {
    "slug": "jacket_varsity",
-   "name": "Veste varsity noire et écru",
+   "name": "Blouson matelassé noir à bords rayés",
    "cat": "veste",
    "colors": [
     "noir",
-    "écru"
+    "blanc"
    ],
-   "hex": "#202020",
+   "hex": "#464545",
    "universes": [
-    "oldschool",
-    "streetwear"
+    "streetwear",
+    "oldschool"
    ],
    "fit": "regular",
-   "season": "automne",
+   "season": "hiver",
    "popularity": 70,
-   "file": "jacket_varsity.webp"
+   "file": "jacket_varsity_v2.webp"
   },
   {
    "slug": "puffer_black",
-   "name": "Doudoune courte noire",
+   "name": "Doudoune courte noire à capuche",
    "cat": "manteau",
    "colors": [
     "noir"
    ],
-   "hex": "#121314",
+   "hex": "#2F2828",
    "universes": [
     "streetwear",
     "gorpcore"
@@ -454,16 +457,16 @@
    "fit": "oversize",
    "season": "hiver",
    "popularity": 86,
-   "file": "puffer_black.webp"
+   "file": "puffer_black_v2.webp"
   },
   {
    "slug": "coat_wool_grey",
    "name": "Manteau long en laine gris",
    "cat": "manteau",
    "colors": [
-    "gris anthracite"
+    "gris"
    ],
-   "hex": "#4B4C4F",
+   "hex": "#282B2A",
    "universes": [
     "opium",
     "minimal",
@@ -496,11 +499,12 @@
    "name": "Jean taille basse délavé",
    "cat": "jean",
    "colors": [
-    "bleu clair"
+    "bleu"
    ],
    "hex": "#9DB7D5",
    "universes": [
-    "y2k"
+    "y2k",
+    "streetwear"
    ],
    "fit": "évasée",
    "season": "toutes",
@@ -509,52 +513,53 @@
   },
   {
    "slug": "jeans_baggy_raw",
-   "name": "Jean baggy brut",
+   "name": "Jean évasé brut",
    "cat": "jean",
    "colors": [
-    "indigo brut"
+    "bleu"
    ],
    "hex": "#1E2A44",
    "universes": [
-    "skate",
     "streetwear",
-    "japan"
+    "oldschool"
    ],
-   "fit": "baggy",
+   "fit": "évasée",
    "season": "toutes",
    "popularity": 89,
    "file": "jeans_baggy_raw.webp"
   },
   {
    "slug": "jeans_straight_black",
-   "name": "Jean droit noir délavé",
+   "name": "Jean slim noir délavé",
    "cat": "jean",
    "colors": [
-    "noir délavé"
+    "noir",
+    "gris"
    ],
    "hex": "#2E2F31",
    "universes": [
     "minimal",
     "opium"
    ],
-   "fit": "droite",
+   "fit": "ajustée",
    "season": "toutes",
    "popularity": 62,
    "file": "jeans_straight_black.webp"
   },
   {
    "slug": "jeans_carpenter",
-   "name": "Jean carpenter écru",
+   "name": "Chino beige droit",
    "cat": "jean",
    "colors": [
-    "écru"
+    "beige"
    ],
    "hex": "#DCCFB4",
    "universes": [
+    "minimal",
     "workwear"
    ],
-   "fit": "ample",
-   "season": "été",
+   "fit": "droite",
+   "season": "toutes",
    "popularity": 55,
    "file": "jeans_carpenter.webp"
   },
@@ -577,17 +582,17 @@
   },
   {
    "slug": "baggy_cream",
-   "name": "Baggy crème plissé",
-   "cat": "baggy",
+   "name": "Jean évasé blanc",
+   "cat": "jean",
    "colors": [
-    "crème"
+    "blanc"
    ],
    "hex": "#E4DCC8",
    "universes": [
-    "luxe",
-    "minimal"
+    "minimal",
+    "y2k"
    ],
-   "fit": "baggy",
+   "fit": "évasée",
    "season": "été",
    "popularity": 48,
    "file": "baggy_cream.webp"
@@ -599,45 +604,46 @@
    "colors": [
     "beige"
    ],
-   "hex": "#C2AE8B",
+   "hex": "#806C4D",
    "universes": [
+    "streetwear",
     "workwear",
-    "archive",
-    "streetwear"
+    "gorpcore"
    ],
-   "fit": "ample",
+   "fit": "fuselée",
    "season": "toutes",
    "popularity": 94,
-   "file": "cargo_beige.webp"
+   "file": "cargo_beige_v2.webp"
   },
   {
    "slug": "cargo_tech_grey",
-   "name": "Pantalon cargo technique gris",
+   "name": "Pantalon cargo gris anthracite",
    "cat": "cargo",
    "colors": [
     "gris"
    ],
-   "hex": "#5D6066",
+   "hex": "#423E3F",
    "universes": [
     "techwear",
-    "gorpcore"
+    "workwear"
    ],
-   "fit": "fuselée",
-   "season": "mi-saison",
+   "fit": "droite",
+   "season": "toutes",
    "popularity": 68,
-   "file": "cargo_tech_grey.webp"
+   "file": "cargo_tech_grey_v2.webp"
   },
   {
    "slug": "cargo_olive",
    "name": "Cargo olive",
    "cat": "cargo",
    "colors": [
-    "olive"
+    "kaki"
    ],
    "hex": "#5B6338",
    "universes": [
     "workwear",
-    "gorpcore"
+    "gorpcore",
+    "streetwear"
    ],
    "fit": "ample",
    "season": "toutes",
@@ -646,12 +652,12 @@
   },
   {
    "slug": "jogger_grey",
-   "name": "Jogging molleton gris",
+   "name": "Jogging molleton gris clair",
    "cat": "jogging",
    "colors": [
-    "gris chiné"
+    "gris"
    ],
-   "hex": "#9A9B99",
+   "hex": "#CEC9BA",
    "universes": [
     "streetwear",
     "minimal"
@@ -659,7 +665,7 @@
    "fit": "regular",
    "season": "toutes",
    "popularity": 75,
-   "file": "jogger_grey.webp"
+   "file": "jogger_grey_v2.webp"
   },
   {
    "slug": "trackpant_black",
@@ -681,16 +687,15 @@
   },
   {
    "slug": "short_mesh_black",
-   "name": "Short de basket mesh noir",
+   "name": "Short molleton noir",
    "cat": "short",
    "colors": [
-    "noir",
-    "blanc"
+    "noir"
    ],
    "hex": "#18181A",
    "universes": [
     "streetwear",
-    "football"
+    "skate"
    ],
    "fit": "ample",
    "season": "été",
@@ -699,12 +704,13 @@
   },
   {
    "slug": "short_cargo_khaki",
-   "name": "Short cargo kaki",
+   "name": "Short ample kaki clair",
    "cat": "short",
    "colors": [
-    "kaki"
+    "kaki",
+    "beige"
    ],
-   "hex": "#7B7553",
+   "hex": "#999589",
    "universes": [
     "gorpcore",
     "workwear"
@@ -722,7 +728,7 @@
     "argent",
     "gris"
    ],
-   "hex": "#B9BDC2",
+   "hex": "#AFADA4",
    "universes": [
     "y2k",
     "gorpcore",
@@ -731,7 +737,7 @@
    "fit": "running",
    "season": "toutes",
    "popularity": 95,
-   "file": "runner_silver.webp"
+   "file": "runner_silver_v2.webp"
   },
   {
    "slug": "hightop_white_grey",
@@ -770,7 +776,7 @@
   },
   {
    "slug": "derby_brown",
-   "name": "Derbies en cuir marron",
+   "name": "Derby en cuir marron",
    "cat": "chaussures",
    "colors": [
     "marron"
@@ -784,7 +790,7 @@
    "fit": "derby",
    "season": "automne",
    "popularity": 58,
-   "file": "derby_brown.webp"
+   "file": "derby_brown_v2.webp"
   },
   {
    "slug": "platform_white",
@@ -795,7 +801,8 @@
    ],
    "hex": "#F3F2EE",
    "universes": [
-    "y2k"
+    "y2k",
+    "streetwear"
    ],
    "fit": "plateforme",
    "season": "toutes",
@@ -812,7 +819,8 @@
    ],
    "hex": "#1A1A1A",
    "universes": [
-    "skate"
+    "skate",
+    "streetwear"
    ],
    "fit": "basse",
    "season": "toutes",
@@ -827,7 +835,7 @@
     "kaki",
     "noir"
    ],
-   "hex": "#6E6B4E",
+   "hex": "#444337",
    "universes": [
     "gorpcore",
     "techwear"
@@ -835,7 +843,7 @@
    "fit": "trail",
    "season": "mi-saison",
    "popularity": 80,
-   "file": "trail_khaki.webp"
+   "file": "trail_khaki_v2.webp"
   },
   {
    "slug": "chunky_grey",
@@ -898,7 +906,8 @@
    ],
    "hex": "#A8322B",
    "universes": [
-    "oldschool"
+    "oldschool",
+    "streetwear"
    ],
    "fit": "réglable",
    "season": "été",
@@ -947,9 +956,10 @@
     "argent",
     "rose"
    ],
-   "hex": "#D9A9B8",
+   "hex": "#5F5656",
    "universes": [
-    "y2k"
+    "y2k",
+    "archive"
    ],
    "fit": "petite",
    "season": "été",
@@ -962,9 +972,9 @@
    "cat": "lunettes",
    "colors": [
     "noir",
-    "irisé"
+    "multicolore"
    ],
-   "hex": "#2B2B30",
+   "hex": "#3B4872",
    "universes": [
     "gorpcore",
     "y2k"
@@ -993,12 +1003,12 @@
   },
   {
    "slug": "backpack_black",
-   "name": "Sac à dos roll-top noir",
+   "name": "Sac à dos technique noir",
    "cat": "sac",
    "colors": [
     "noir"
    ],
-   "hex": "#161618",
+   "hex": "#38383E",
    "universes": [
     "techwear",
     "workwear"
@@ -1035,7 +1045,8 @@
    ],
    "hex": "#1F7A45",
    "universes": [
-    "football"
+    "football",
+    "oldschool"
    ],
    "fit": "longue",
    "season": "hiver",
@@ -1083,7 +1094,7 @@
    "colors": [
     "rose",
     "vert",
-    "blanc"
+    "multicolore"
    ],
    "hex": "#EAC3B9",
    "universes": [
@@ -1118,7 +1129,7 @@
    "name": "Hoodie zippé bleu chiné",
    "cat": "hoodie",
    "colors": [
-    "bleu clair",
+    "bleu",
     "gris"
    ],
    "hex": "#93A3AD",
@@ -1133,7 +1144,7 @@
   },
   {
    "slug": "puffer_blue_light",
-   "name": "Doudoune légère bleu glacier",
+   "name": "Doudoune légère bleue",
    "cat": "veste",
    "colors": [
     "bleu"
@@ -1189,7 +1200,8 @@
    "name": "Short en jean bleu glacé",
    "cat": "short",
    "colors": [
-    "bleu clair"
+    "bleu",
+    "blanc"
    ],
    "hex": "#C3C7CD",
    "universes": [
@@ -1206,7 +1218,7 @@
    "name": "Short en jean indigo à revers",
    "cat": "short",
    "colors": [
-    "indigo brut"
+    "bleu"
    ],
    "hex": "#26455A",
    "universes": [
@@ -1216,7 +1228,7 @@
    "fit": "court",
    "season": "été",
    "popularity": 0,
-   "file": "short_cuffed_indigo.webp"
+   "file": "short_cuffed_indigo_v2.webp"
   },
   {
    "slug": "short_plaid_navy",
@@ -1224,9 +1236,10 @@
    "cat": "short",
    "colors": [
     "marine",
-    "crème"
+    "blanc",
+    "bleu"
    ],
-   "hex": "#333344",
+   "hex": "#585A68",
    "universes": [
     "skate",
     "oldschool"
@@ -1238,10 +1251,10 @@
   },
   {
    "slug": "short_belt_sage",
-   "name": "Bermuda sauge à ceinture œillets",
+   "name": "Bermuda vert sauge à ceinture œillets",
    "cat": "short",
    "colors": [
-    "kaki",
+    "vert",
     "noir"
    ],
    "hex": "#687A74",
@@ -1252,13 +1265,14 @@
    "fit": "droite",
    "season": "été",
    "popularity": 0,
-   "file": "short_belt_sage.webp"
+   "file": "short_belt_sage_v2.webp"
   },
   {
    "slug": "short_denim_stone",
-   "name": "Short en jean gris délavé à revers",
+   "name": "Short en jean bleu clair à revers",
    "cat": "short",
    "colors": [
+    "bleu",
     "gris"
    ],
    "hex": "#BAB6AF",
@@ -1269,7 +1283,7 @@
    "fit": "droite",
    "season": "été",
    "popularity": 0,
-   "file": "short_denim_stone.webp"
+   "file": "short_denim_stone_v2.webp"
   },
   {
    "slug": "short_chino_blue",
@@ -1290,38 +1304,38 @@
   },
   {
    "slug": "jacket_ivory_trim",
-   "name": "Veste ivoire à liserés noirs",
+   "name": "Veste en tweed ivoire à liserés noirs",
    "cat": "veste",
    "colors": [
-    "écru",
+    "beige",
     "noir"
    ],
-   "hex": "#DFD1C9",
+   "hex": "#BFA486",
    "universes": [
-    "gorpcore",
-    "y2k"
+    "luxe",
+    "archive"
    ],
-   "fit": "ajustée",
-   "season": "hiver",
+   "fit": "courte",
+   "season": "mi-saison",
    "popularity": 0,
-   "file": "jacket_ivory_trim.webp"
+   "file": "jacket_ivory_trim_v2.webp"
   },
   {
    "slug": "parka_black_hood",
-   "name": "Parka noire à capuche bordée",
+   "name": "Doudoune longue noire à capuche",
    "cat": "manteau",
    "colors": [
     "noir"
    ],
-   "hex": "#282A2B",
+   "hex": "#1F1C1F",
    "universes": [
-    "streetwear",
-    "archive"
+    "opium",
+    "streetwear"
    ],
    "fit": "longue",
    "season": "hiver",
    "popularity": 0,
-   "file": "parka_black_hood.webp"
+   "file": "parka_black_hood_v2.webp"
   },
   {
    "slug": "vest_quilted_navy",
@@ -1338,14 +1352,15 @@
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "vest_quilted_navy.webp"
+   "file": "vest_quilted_navy_v2.webp"
   },
   {
    "slug": "short_denim_frayed",
    "name": "Short en jean bleu à bords francs",
    "cat": "short",
    "colors": [
-    "bleu"
+    "bleu",
+    "gris"
    ],
    "hex": "#636E80",
    "universes": [
@@ -1359,7 +1374,7 @@
   },
   {
    "slug": "short_palm",
-   "name": "Short de bain à palmiers bleus",
+   "name": "Short de bain à motif tropical bleu",
    "cat": "short",
    "colors": [
     "bleu",
@@ -1432,7 +1447,7 @@
    "name": "Short écru taille haute à boutons",
    "cat": "short",
    "colors": [
-    "écru"
+    "beige"
    ],
    "hex": "#DDCFB8",
    "universes": [
@@ -1446,20 +1461,20 @@
   },
   {
    "slug": "knit_sand_roll",
-   "name": "Col roulé sable à côtes obliques",
+   "name": "Pull fin beige à col montant",
    "cat": "pull",
    "colors": [
     "beige"
    ],
-   "hex": "#BFA690",
+   "hex": "#AAA59A",
    "universes": [
     "minimal",
     "luxe"
    ],
-   "fit": "ajustée",
+   "fit": "regular",
    "season": "hiver",
    "popularity": 0,
-   "file": "knit_sand_roll.webp"
+   "file": "knit_sand_roll_v2.webp"
   },
   {
    "slug": "knit_navy_textured",
@@ -1476,7 +1491,7 @@
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "knit_navy_textured.webp"
+   "file": "knit_navy_textured_v2.webp"
   },
   {
    "slug": "knit_v_blue",
@@ -1493,7 +1508,7 @@
    "fit": "ample",
    "season": "hiver",
    "popularity": 0,
-   "file": "knit_v_blue.webp"
+   "file": "knit_v_blue_v2.webp"
   },
   {
    "slug": "knit_pink_stripe",
@@ -1533,67 +1548,71 @@
   },
   {
    "slug": "blouson_brun_fonce_zippe",
-   "name": "Blouson brun foncé zippé",
+   "name": "Blouson en cuir brun zippé",
    "cat": "veste",
    "colors": [
     "marron"
    ],
-   "hex": "#4C4841",
+   "hex": "#473830",
    "universes": [
-    "archive"
+    "archive",
+    "workwear"
    ],
-   "fit": "boxy",
+   "fit": "ajustée",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "blouson_brun_fonce_zippe.webp"
+   "file": "blouson_brun_fonce_zippe_v2.webp"
   },
   {
    "slug": "parka_vert_menthe_a_sangles",
-   "name": "Parka vert menthe à sangles",
+   "name": "Parka matelassée verte à capuche",
    "cat": "manteau",
    "colors": [
     "vert"
    ],
-   "hex": "#58785C",
+   "hex": "#428772",
    "universes": [
-    "gorpcore"
+    "gorpcore",
+    "streetwear"
    ],
-   "fit": "ample",
+   "fit": "regular",
    "season": "hiver",
    "popularity": 0,
-   "file": "parka_vert_menthe_a_sangles.webp"
+   "file": "parka_vert_menthe_a_sangles_v2.webp"
   },
   {
    "slug": "coupe_vent_gris_ardoise_a_capuche",
-   "name": "Coupe-vent gris ardoise à capuche",
+   "name": "Veste à capuche gris chiné",
    "cat": "veste",
    "colors": [
     "gris"
    ],
-   "hex": "#484B53",
+   "hex": "#5B5E60",
    "universes": [
-    "gorpcore"
+    "streetwear",
+    "techwear"
    ],
-   "fit": "ample",
+   "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "coupe_vent_gris_ardoise_a_capuche.webp"
+   "file": "coupe_vent_gris_ardoise_a_capuche_v2.webp"
   },
   {
    "slug": "veste_a_capuche_bleu_acier",
-   "name": "Veste à capuche bleu acier",
+   "name": "Veste à capuche bleu marine",
    "cat": "veste",
    "colors": [
-    "bleu"
+    "marine"
    ],
-   "hex": "#4C566C",
+   "hex": "#152430",
    "universes": [
+    "techwear",
     "streetwear"
    ],
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "veste_a_capuche_bleu_acier.webp"
+   "file": "veste_a_capuche_bleu_acier_v2.webp"
   },
   {
    "slug": "manteau_gris_a_col_noir",
@@ -1605,7 +1624,8 @@
    ],
    "hex": "#716D70",
    "universes": [
-    "archive"
+    "archive",
+    "luxe"
    ],
    "fit": "droite",
    "season": "hiver",
@@ -1617,17 +1637,18 @@
    "name": "Parka marine à liserés blancs",
    "cat": "manteau",
    "colors": [
-    "bleu",
+    "marine",
     "blanc"
    ],
    "hex": "#1D2234",
    "universes": [
-    "gorpcore"
+    "gorpcore",
+    "streetwear"
    ],
    "fit": "droite",
    "season": "hiver",
    "popularity": 0,
-   "file": "parka_marine_a_liseres_blancs.webp"
+   "file": "parka_marine_a_liseres_blancs_v2.webp"
   },
   {
    "slug": "doudoune_jaune_pastel_a_capuche",
@@ -1638,29 +1659,31 @@
    ],
    "hex": "#A7AB7F",
    "universes": [
-    "streetwear"
+    "streetwear",
+    "gorpcore"
    ],
    "fit": "regular",
    "season": "hiver",
    "popularity": 0,
-   "file": "doudoune_jaune_pastel_a_capuche.webp"
+   "file": "doudoune_jaune_pastel_a_capuche_v2.webp"
   },
   {
    "slug": "impermeable_ivoire_a_boutons_noirs",
    "name": "Imperméable ivoire à boutons noirs",
    "cat": "manteau",
    "colors": [
-    "blanc",
+    "beige",
     "noir"
    ],
    "hex": "#A2A398",
    "universes": [
-    "minimal"
+    "minimal",
+    "luxe"
    ],
    "fit": "ample",
    "season": "hiver",
    "popularity": 0,
-   "file": "impermeable_ivoire_a_boutons_noirs.webp"
+   "file": "impermeable_ivoire_a_boutons_noirs_v2.webp"
   },
   {
    "slug": "doudoune_longue_vieux_rose",
@@ -1671,28 +1694,31 @@
    ],
    "hex": "#83514F",
    "universes": [
-    "streetwear"
+    "streetwear",
+    "gorpcore"
    ],
    "fit": "ample",
    "season": "hiver",
    "popularity": 0,
-   "file": "doudoune_longue_vieux_rose.webp"
+   "file": "doudoune_longue_vieux_rose_v2.webp"
   },
   {
    "slug": "pull_en_maille_rouille",
    "name": "Pull en maille rouille",
    "cat": "pull",
    "colors": [
-    "orange"
+    "orange",
+    "rouge"
    ],
    "hex": "#B33624",
    "universes": [
-    "workwear"
+    "workwear",
+    "oldschool"
    ],
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_en_maille_rouille.webp"
+   "file": "pull_en_maille_rouille_v2.webp"
   },
   {
    "slug": "pull_anthracite_a_col_boutonne",
@@ -1701,14 +1727,15 @@
    "colors": [
     "gris"
    ],
-   "hex": "#524C4E",
+   "hex": "#50494C",
    "universes": [
-    "archive"
+    "archive",
+    "workwear"
    ],
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_anthracite_a_col_boutonne.webp"
+   "file": "pull_anthracite_a_col_boutonne_v2.webp"
   },
   {
    "slug": "pull_fin_bordeaux",
@@ -1717,14 +1744,15 @@
    "colors": [
     "rouge"
    ],
-   "hex": "#351F22",
+   "hex": "#5C222B",
    "universes": [
-    "minimal"
+    "minimal",
+    "oldschool"
    ],
-   "fit": "ajustée",
+   "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_fin_bordeaux.webp"
+   "file": "pull_fin_bordeaux_v2.webp"
   },
   {
    "slug": "pull_raye_rose_et_bleu_nuit",
@@ -1732,16 +1760,17 @@
    "cat": "pull",
    "colors": [
     "rose",
-    "bleu"
+    "marine"
    ],
    "hex": "#9B3E67",
    "universes": [
-    "oldschool"
+    "oldschool",
+    "y2k"
    ],
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_raye_rose_et_bleu_nuit.webp"
+   "file": "pull_raye_rose_et_bleu_nuit_v2.webp"
   },
   {
    "slug": "pull_rouge_orange_a_col_fendu",
@@ -1753,12 +1782,13 @@
    ],
    "hex": "#AA3E38",
    "universes": [
-    "archive"
+    "oldschool",
+    "gorpcore"
    ],
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_rouge_orange_a_col_fendu.webp"
+   "file": "pull_rouge_orange_a_col_fendu_v2.webp"
   },
   {
    "slug": "cardigan_boutonne_gris_chine",
@@ -1769,7 +1799,8 @@
    ],
    "hex": "#464748",
    "universes": [
-    "minimal"
+    "minimal",
+    "archive"
    ],
    "fit": "regular",
    "season": "mi-saison",
@@ -1778,68 +1809,74 @@
   },
   {
    "slug": "gilet_court_ecru_en_maille",
-   "name": "Gilet court écru en maille",
+   "name": "Cardigan court écru à ceinture",
    "cat": "pull",
    "colors": [
     "blanc"
    ],
    "hex": "#B0B3AF",
    "universes": [
-    "y2k"
+    "y2k",
+    "luxe"
    ],
    "fit": "ajustée",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "gilet_court_ecru_en_maille.webp"
+   "file": "gilet_court_ecru_en_maille_v2.webp"
   },
   {
    "slug": "pull_torsade_taupe_a_col_roule",
    "name": "Pull torsadé taupe à col roulé",
    "cat": "pull",
    "colors": [
+    "beige",
     "marron"
    ],
-   "hex": "#676054",
+   "hex": "#645D51",
    "universes": [
-    "archive"
+    "archive",
+    "minimal"
    ],
    "fit": "oversize",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_torsade_taupe_a_col_roule.webp"
+   "file": "pull_torsade_taupe_a_col_roule_v2.webp"
   },
   {
    "slug": "sweat_kaki_a_col_zippe",
-   "name": "Sweat kaki à col zippé",
+   "name": "Col roulé côtelé kaki",
    "cat": "pull",
    "colors": [
+    "kaki",
     "vert"
    ],
-   "hex": "#494E47",
+   "hex": "#373B27",
    "universes": [
-    "workwear"
+    "workwear",
+    "archive"
    ],
-   "fit": "regular",
-   "season": "mi-saison",
+   "fit": "ample",
+   "season": "hiver",
    "popularity": 0,
-   "file": "sweat_kaki_a_col_zippe.webp"
+   "file": "sweat_kaki_a_col_zippe_v2.webp"
   },
   {
    "slug": "pull_ecru_a_losanges_et_col_montant",
-   "name": "Pull écru à losanges et col montant",
+   "name": "Cardigan torsadé écru",
    "cat": "pull",
    "colors": [
-    "écru"
+    "beige",
+    "blanc"
    ],
-   "hex": "#AEA9A8",
+   "hex": "#D1C7B7",
    "universes": [
     "minimal",
-    "luxe"
+    "oldschool"
    ],
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_ecru_a_losanges_et_col_montant.webp"
+   "file": "pull_ecru_a_losanges_et_col_montant_v2.webp"
   },
   {
    "slug": "pull_chine_a_empiecements_marine",
@@ -1847,9 +1884,9 @@
    "cat": "pull",
    "colors": [
     "gris",
-    "bleu"
+    "marine"
    ],
-   "hex": "#8B8C8B",
+   "hex": "#898988",
    "universes": [
     "oldschool",
     "streetwear"
@@ -1857,7 +1894,7 @@
    "fit": "regular",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_chine_a_empiecements_marine.webp"
+   "file": "pull_chine_a_empiecements_marine_v2.webp"
   },
   {
    "slug": "veste_polaire_rouge_vif",
@@ -1891,14 +1928,15 @@
    "fit": "ajustée",
    "season": "mi-saison",
    "popularity": 0,
-   "file": "pull_cotele_caramel.webp"
+   "file": "pull_cotele_caramel_v2.webp"
   },
   {
    "slug": "col_roule_prune_fonce",
    "name": "Col roulé prune foncé",
    "cat": "pull",
    "colors": [
-    "violet"
+    "violet",
+    "marine"
    ],
    "hex": "#332D3F",
    "universes": [
@@ -1912,7 +1950,7 @@
   },
   {
    "slug": "t_shirt_gris_a_col_fendu",
-   "name": "T-shirt gris à col fendu",
+   "name": "T-shirt gris à col fendu et manches trois-quarts",
    "cat": "tshirt",
    "colors": [
     "gris"
@@ -1959,14 +1997,14 @@
    "fit": "regular",
    "season": "hiver",
    "popularity": 0,
-   "file": "bonnet_bleu_chine_a_torsades.webp"
+   "file": "bonnet_bleu_chine_a_torsades_v2.webp"
   },
   {
    "slug": "bonnet_jacquard_ecru_et_noir",
    "name": "Bonnet jacquard écru et noir",
    "cat": "bonnet",
    "colors": [
-    "écru",
+    "blanc",
     "noir"
    ],
    "hex": "#62615E",
@@ -1977,7 +2015,7 @@
    "fit": "regular",
    "season": "hiver",
    "popularity": 0,
-   "file": "bonnet_jacquard_ecru_et_noir.webp"
+   "file": "bonnet_jacquard_ecru_et_noir_v2.webp"
   },
   {
    "slug": "bonnet_gris_a_motifs_losanges",
@@ -1985,8 +2023,8 @@
    "cat": "bonnet",
    "colors": [
     "gris",
-    "marron",
-    "bleu"
+    "bleu",
+    "marron"
    ],
    "hex": "#72797C",
    "universes": [
@@ -1996,7 +2034,7 @@
    "fit": "regular",
    "season": "hiver",
    "popularity": 0,
-   "file": "bonnet_gris_a_motifs_losanges.webp"
+   "file": "bonnet_gris_a_motifs_losanges_v2.webp"
   },
   {
    "slug": "bonnet_nordique_a_pompon_noir",
@@ -2004,9 +2042,10 @@
    "cat": "bonnet",
    "colors": [
     "noir",
-    "bleu clair"
+    "bleu",
+    "blanc"
    ],
-   "hex": "#272E3A",
+   "hex": "#1E252E",
    "universes": [
     "gorpcore",
     "streetwear"
@@ -2014,7 +2053,7 @@
    "fit": "ample",
    "season": "hiver",
    "popularity": 0,
-   "file": "bonnet_nordique_a_pompon_noir.webp"
+   "file": "bonnet_nordique_a_pompon_noir_v2.webp"
   },
   {
    "slug": "bonnet_court_anthracite_a_revers",
@@ -2038,8 +2077,8 @@
    "name": "Bob à fleurs bleu encre",
    "cat": "accessoire",
    "colors": [
-    "écru",
-    "bleu"
+    "bleu",
+    "blanc"
    ],
    "hex": "#8B8E94",
    "universes": [
@@ -2056,7 +2095,7 @@
    "name": "Chapeau crème à ruban noir",
    "cat": "accessoire",
    "colors": [
-    "écru",
+    "beige",
     "noir"
    ],
    "hex": "#C0B7AB",
@@ -2178,7 +2217,8 @@
    "name": "Bonnet en crochet turquoise",
    "cat": "bonnet",
    "colors": [
-    "bleu clair"
+    "bleu",
+    "vert"
    ],
    "hex": "#3995A3",
    "universes": [
@@ -2188,14 +2228,14 @@
    "fit": "court",
    "season": "hiver",
    "popularity": 0,
-   "file": "bonnet_en_crochet_turquoise.webp"
+   "file": "bonnet_en_crochet_turquoise_v2.webp"
   },
   {
    "slug": "chapeau_ivoire_a_bord_large",
    "name": "Chapeau ivoire à bord large",
    "cat": "accessoire",
    "colors": [
-    "écru",
+    "beige",
     "noir"
    ],
    "hex": "#C4C0AE",
@@ -2215,7 +2255,7 @@
    "colors": [
     "gris"
    ],
-   "hex": "#544B48",
+   "hex": "#4F4E4D",
    "universes": [
     "techwear",
     "y2k"
@@ -2223,7 +2263,7 @@
    "fit": "réglable",
    "season": "toutes",
    "popularity": 0,
-   "file": "casquette_metallisee_graphite.webp"
+   "file": "casquette_metallisee_graphite_v2.webp"
   },
   {
    "slug": "casquette_noire_a_eclats_fluo",
@@ -2242,7 +2282,7 @@
    "fit": "réglable",
    "season": "toutes",
    "popularity": 0,
-   "file": "casquette_noire_a_eclats_fluo.webp"
+   "file": "casquette_noire_a_eclats_fluo_v2.webp"
   },
   {
    "slug": "casquette_leopard_gris_et_noir",
@@ -2252,7 +2292,7 @@
     "gris",
     "noir"
    ],
-   "hex": "#615D5B",
+   "hex": "#5E5D5C",
    "universes": [
     "archive",
     "y2k"
@@ -2260,7 +2300,7 @@
    "fit": "réglable",
    "season": "toutes",
    "popularity": 0,
-   "file": "casquette_leopard_gris_et_noir.webp"
+   "file": "casquette_leopard_gris_et_noir_v2.webp"
   },
   {
    "slug": "casquette_a_visiere_geometrique",
@@ -2270,7 +2310,7 @@
     "noir",
     "blanc"
    ],
-   "hex": "#2C2A29",
+   "hex": "#292929",
    "universes": [
     "skate",
     "streetwear"
@@ -2278,14 +2318,14 @@
    "fit": "réglable",
    "season": "toutes",
    "popularity": 0,
-   "file": "casquette_a_visiere_geometrique.webp"
+   "file": "casquette_a_visiere_geometrique_v2.webp"
   },
   {
    "slug": "bonnet_bleu_brume_a_grosses_torsades",
    "name": "Bonnet bleu brume à grosses torsades",
    "cat": "bonnet",
    "colors": [
-    "bleu clair"
+    "bleu"
    ],
    "hex": "#8696AC",
    "universes": [
@@ -2303,7 +2343,7 @@
    "cat": "bonnet",
    "colors": [
     "marron",
-    "écru",
+    "beige",
     "gris"
    ],
    "hex": "#504A47",
@@ -2318,15 +2358,15 @@
   },
   {
    "slug": "bonnet_noir_graine_a_revers_fourre",
-   "name": "Bonnet noir grainé à revers fourré",
-   "cat": "bonnet",
+   "name": "Casquette en cuir noir à revers fourré",
+   "cat": "casquette",
    "colors": [
     "noir"
    ],
    "hex": "#2A272A",
    "universes": [
     "opium",
-    "luxe"
+    "archive"
    ],
    "fit": "regular",
    "season": "hiver",
@@ -2352,27 +2392,28 @@
   },
   {
    "slug": "jean_bleu_ciel_a_ourlets_bruts",
-   "name": "Jean bleu ciel à ourlets bruts",
+   "name": "Jean large bleu à ourlets effilochés",
    "cat": "jean",
    "colors": [
-    "bleu clair"
+    "bleu"
    ],
-   "hex": "#5B8CB0",
+   "hex": "#4F748E",
    "universes": [
     "streetwear",
     "y2k"
    ],
-   "fit": "fuselée",
+   "fit": "ample",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_bleu_ciel_a_ourlets_bruts.webp"
+   "file": "jean_bleu_ciel_a_ourlets_bruts_v2.webp"
   },
   {
    "slug": "legging_chine_brun_a_taille_haute",
-   "name": "Legging chiné brun à taille haute",
+   "name": "Legging brun chiné à taille haute",
    "cat": "jogging",
    "colors": [
-    "marron"
+    "marron",
+    "noir"
    ],
    "hex": "#4C4143",
    "universes": [
@@ -2386,27 +2427,29 @@
   },
   {
    "slug": "jean_brut_a_revers_uses",
-   "name": "Jean brut à revers usés",
+   "name": "Jean droit bleu foncé",
    "cat": "jean",
    "colors": [
-    "bleu"
+    "bleu",
+    "marine"
    ],
-   "hex": "#1B2024",
+   "hex": "#1D2229",
    "universes": [
     "workwear",
-    "skate"
+    "minimal"
    ],
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_brut_a_revers_uses.webp"
+   "file": "jean_brut_a_revers_uses_v2.webp"
   },
   {
    "slug": "jean_delave_bleu_givre",
    "name": "Jean délavé bleu givré",
    "cat": "jean",
    "colors": [
-    "bleu clair"
+    "bleu",
+    "gris"
    ],
    "hex": "#A7AFA8",
    "universes": [
@@ -2416,13 +2459,14 @@
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_delave_bleu_givre.webp"
+   "file": "jean_delave_bleu_givre_v2.webp"
   },
   {
    "slug": "jean_ajuste_bleu_nuit",
    "name": "Jean ajusté bleu nuit",
    "cat": "jean",
    "colors": [
+    "marine",
     "bleu"
    ],
    "hex": "#202B41",
@@ -2433,14 +2477,15 @@
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_ajuste_bleu_nuit.webp"
+   "file": "jean_ajuste_bleu_nuit_v2.webp"
   },
   {
    "slug": "jean_noir_delave_a_zips",
    "name": "Jean noir délavé à zips",
    "cat": "jean",
    "colors": [
-    "noir"
+    "noir",
+    "marron"
    ],
    "hex": "#2E2922",
    "universes": [
@@ -2450,7 +2495,7 @@
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_noir_delave_a_zips.webp"
+   "file": "jean_noir_delave_a_zips_v2.webp"
   },
   {
    "slug": "pantalon_tartan_rose_et_violet",
@@ -2458,9 +2503,10 @@
    "cat": "baggy",
    "colors": [
     "rose",
-    "violet"
+    "violet",
+    "noir"
    ],
-   "hex": "#73537B",
+   "hex": "#76557D",
    "universes": [
     "y2k",
     "skate"
@@ -2468,16 +2514,16 @@
    "fit": "ample",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_tartan_rose_et_violet.webp"
+   "file": "pantalon_tartan_rose_et_violet_v2.webp"
   },
   {
    "slug": "jean_bleu_patine_aux_genoux",
-   "name": "Jean bleu patiné aux genoux",
+   "name": "Jean bleu délavé aux genoux",
    "cat": "jean",
    "colors": [
     "bleu"
    ],
-   "hex": "#5F748C",
+   "hex": "#4F6B88",
    "universes": [
     "skate",
     "oldschool"
@@ -2485,7 +2531,7 @@
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_bleu_patine_aux_genoux.webp"
+   "file": "jean_bleu_patine_aux_genoux_v2.webp"
   },
   {
    "slug": "pantalon_large_rouge_a_cordon",
@@ -2496,7 +2542,8 @@
    ],
    "hex": "#B01B23",
    "universes": [
-    "streetwear"
+    "streetwear",
+    "japan"
    ],
    "fit": "ample",
    "season": "toutes",
@@ -2505,16 +2552,17 @@
   },
   {
    "slug": "jogging_noir_sans_motif",
-   "name": "Jogging noir sans motif",
-   "cat": "jogging",
+   "name": "Pantalon noir à cinq poches",
+   "cat": "jean",
    "colors": [
     "noir"
    ],
    "hex": "#1C1917",
    "universes": [
-    "minimal"
+    "minimal",
+    "opium"
    ],
-   "fit": "fuselée",
+   "fit": "droite",
    "season": "toutes",
    "popularity": 0,
    "file": "jogging_noir_sans_motif.webp"
@@ -2528,7 +2576,8 @@
    ],
    "hex": "#8F9091",
    "universes": [
-    "minimal"
+    "minimal",
+    "luxe"
    ],
    "fit": "ample",
    "season": "toutes",
@@ -2544,7 +2593,8 @@
    ],
    "hex": "#93A99B",
    "universes": [
-    "y2k"
+    "y2k",
+    "archive"
    ],
    "fit": "ajustée",
    "season": "toutes",
@@ -2561,7 +2611,8 @@
    ],
    "hex": "#8197AD",
    "universes": [
-    "y2k"
+    "y2k",
+    "techwear"
    ],
    "fit": "ajustée",
    "season": "toutes",
@@ -2570,19 +2621,21 @@
   },
   {
    "slug": "jean_brut_bleu_petrole",
-   "name": "Jean brut bleu pétrole",
+   "name": "Jean droit bleu brut",
    "cat": "jean",
    "colors": [
-    "bleu"
+    "bleu",
+    "marine"
    ],
-   "hex": "#1E2B39",
+   "hex": "#17273D",
    "universes": [
-    "workwear"
+    "workwear",
+    "oldschool"
    ],
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_brut_bleu_petrole.webp"
+   "file": "jean_brut_bleu_petrole_v2.webp"
   },
   {
    "slug": "jean_bleu_clair_classique",
@@ -2593,7 +2646,8 @@
    ],
    "hex": "#618EC0",
    "universes": [
-    "oldschool"
+    "oldschool",
+    "streetwear"
    ],
    "fit": "droite",
    "season": "toutes",
@@ -2610,7 +2664,8 @@
    ],
    "hex": "#AD9773",
    "universes": [
-    "streetwear"
+    "streetwear",
+    "minimal"
    ],
    "fit": "fuselée",
    "season": "toutes",
@@ -2619,35 +2674,38 @@
   },
   {
    "slug": "pantalon_de_sport_noir_droit",
-   "name": "Pantalon de sport noir droit",
+   "name": "Pantalon de sport noir à poches zippées",
    "cat": "jogging",
    "colors": [
     "noir"
    ],
-   "hex": "#24242B",
+   "hex": "#1F1F20",
    "universes": [
-    "minimal"
+    "streetwear",
+    "football"
    ],
-   "fit": "droite",
+   "fit": "fuselée",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_de_sport_noir_droit.webp"
+   "file": "pantalon_de_sport_noir_droit_v2.webp"
   },
   {
    "slug": "jean_noir_encre_pres_du_corps",
-   "name": "Jean noir encre près du corps",
+   "name": "Pantalon bleu nuit près du corps",
    "cat": "jean",
    "colors": [
+    "marine",
     "noir"
    ],
    "hex": "#21222A",
    "universes": [
-    "opium"
+    "opium",
+    "minimal"
    ],
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_noir_encre_pres_du_corps.webp"
+   "file": "jean_noir_encre_pres_du_corps_v2.webp"
   },
   {
    "slug": "jean_bleu_a_poches_contrastees",
@@ -2658,39 +2716,42 @@
    ],
    "hex": "#476D84",
    "universes": [
-    "archive"
+    "archive",
+    "streetwear"
    ],
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_bleu_a_poches_contrastees.webp"
+   "file": "jean_bleu_a_poches_contrastees_v2.webp"
   },
   {
    "slug": "jean_evase_a_rayures_verticales",
-   "name": "Jean évasé à rayures verticales",
-   "cat": "baggy",
+   "name": "Jean évasé bleu à rayures verticales",
+   "cat": "jean",
    "colors": [
     "bleu"
    ],
    "hex": "#414D62",
    "universes": [
-    "y2k"
+    "y2k",
+    "streetwear"
    ],
-   "fit": "ample",
+   "fit": "évasée",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_evase_a_rayures_verticales.webp"
+   "file": "jean_evase_a_rayures_verticales_v2.webp"
   },
   {
    "slug": "jogging_bouffant_bleu_nuit",
    "name": "Jogging bouffant bleu nuit",
    "cat": "jogging",
    "colors": [
-    "bleu"
+    "marine"
    ],
    "hex": "#2F333E",
    "universes": [
-    "streetwear"
+    "streetwear",
+    "japan"
    ],
    "fit": "ample",
    "season": "toutes",
@@ -2699,68 +2760,73 @@
   },
   {
    "slug": "pantalon_mauve_a_ourlets_effiloches",
-   "name": "Pantalon mauve à ourlets effilochés",
-   "cat": "baggy",
+   "name": "Jogging ample prune chiné",
+   "cat": "jogging",
    "colors": [
     "violet"
    ],
-   "hex": "#69698B",
+   "hex": "#755567",
    "universes": [
-    "y2k",
-    "skate"
+    "streetwear",
+    "oldschool"
    ],
    "fit": "ample",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_mauve_a_ourlets_effiloches.webp"
+   "file": "pantalon_mauve_a_ourlets_effiloches_v2.webp"
   },
   {
    "slug": "pantalon_bleu_acier_a_jambes_larges",
-   "name": "Pantalon bleu acier à jambes larges",
-   "cat": "baggy",
+   "name": "Chino droit bleu marine",
+   "cat": "jean",
    "colors": [
-    "bleu"
+    "marine"
    ],
    "hex": "#22354A",
    "universes": [
-    "workwear"
+    "workwear",
+    "minimal"
    ],
-   "fit": "ample",
+   "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_bleu_acier_a_jambes_larges.webp"
+   "file": "pantalon_bleu_acier_a_jambes_larges_v2.webp"
   },
   {
    "slug": "pantalon_ivoire_droit",
    "name": "Pantalon ivoire droit",
    "cat": "jean",
    "colors": [
-    "blanc"
+    "blanc",
+    "beige"
    ],
    "hex": "#C1C2BC",
    "universes": [
-    "minimal"
+    "minimal",
+    "luxe"
    ],
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_ivoire_droit.webp"
+   "file": "pantalon_ivoire_droit_v2.webp"
   },
   {
    "slug": "jean_gris_perle_delave",
-   "name": "Jean gris perle délavé",
+   "name": "Jean slim bleu gris délavé",
    "cat": "jean",
    "colors": [
+    "bleu",
     "gris"
    ],
    "hex": "#898B90",
    "universes": [
-    "archive"
+    "archive",
+    "streetwear"
    ],
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_gris_perle_delave.webp"
+   "file": "jean_gris_perle_delave_v2.webp"
   },
   {
    "slug": "pantalon_noir_a_double_boutonnage",
@@ -2771,7 +2837,8 @@
    ],
    "hex": "#1D2629",
    "universes": [
-    "archive"
+    "archive",
+    "opium"
    ],
    "fit": "ajustée",
    "season": "toutes",
@@ -2787,12 +2854,13 @@
    ],
    "hex": "#646562",
    "universes": [
-    "minimal"
+    "minimal",
+    "techwear"
    ],
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "legging_gris_a_rayures_fines.webp"
+   "file": "legging_gris_a_rayures_fines_v2.webp"
   },
   {
    "slug": "jean_sombre_a_delavage_vintage",
@@ -2804,36 +2872,38 @@
    ],
    "hex": "#20272A",
    "universes": [
-    "oldschool"
+    "oldschool",
+    "archive"
    ],
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_sombre_a_delavage_vintage.webp"
+   "file": "jean_sombre_a_delavage_vintage_v2.webp"
   },
   {
    "slug": "pantalon_noir_a_bouton_contraste",
-   "name": "Pantalon noir à bouton contrasté",
+   "name": "Jean slim noir à plis marqués",
    "cat": "jean",
    "colors": [
-    "noir"
+    "noir",
+    "gris"
    ],
-   "hex": "#211F25",
+   "hex": "#212527",
    "universes": [
-    "workwear",
+    "opium",
     "streetwear"
    ],
-   "fit": "regular",
+   "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_noir_a_bouton_contraste.webp"
+   "file": "pantalon_noir_a_bouton_contraste_v2.webp"
   },
   {
    "slug": "pantalon_large_bleu_ardoise",
    "name": "Pantalon large bleu ardoise",
    "cat": "baggy",
    "colors": [
-    "bleu",
+    "marine",
     "gris"
    ],
    "hex": "#3A424D",
@@ -2851,7 +2921,7 @@
    "name": "Pantalon ample bleu lagon",
    "cat": "baggy",
    "colors": [
-    "bleu clair"
+    "bleu"
    ],
    "hex": "#88ACB3",
    "universes": [
@@ -2865,26 +2935,27 @@
   },
   {
    "slug": "pantalon_stretch_noir_fusele",
-   "name": "Pantalon stretch noir fuselé",
-   "cat": "jogging",
+   "name": "Pantalon slim noir uni",
+   "cat": "jean",
    "colors": [
     "noir"
    ],
-   "hex": "#272625",
+   "hex": "#12151B",
    "universes": [
     "minimal",
-    "techwear"
+    "opium"
    ],
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_stretch_noir_fusele.webp"
+   "file": "pantalon_stretch_noir_fusele_v2.webp"
   },
   {
    "slug": "jean_skinny_bleu_intense",
    "name": "Jean skinny bleu intense",
    "cat": "jean",
    "colors": [
+    "marine",
     "bleu"
    ],
    "hex": "#0E2F5B",
@@ -2904,7 +2975,7 @@
    "colors": [
     "rouge",
     "blanc",
-    "gris"
+    "noir"
    ],
    "hex": "#847873",
    "universes": [
@@ -2918,8 +2989,8 @@
   },
   {
    "slug": "chino_sable_a_revers_et_ceinture",
-   "name": "Chino sable à revers et ceinture",
-   "cat": "baggy",
+   "name": "Chino sable à revers et ceinture noire",
+   "cat": "jean",
    "colors": [
     "beige",
     "noir"
@@ -2927,19 +2998,19 @@
    "hex": "#A59F93",
    "universes": [
     "workwear",
-    "skate"
+    "minimal"
    ],
-   "fit": "ample",
+   "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "chino_sable_a_revers_et_ceinture.webp"
+   "file": "chino_sable_a_revers_et_ceinture_v2.webp"
   },
   {
    "slug": "jean_indigo_coupe_droite",
    "name": "Jean indigo coupe droite",
    "cat": "jean",
    "colors": [
-    "bleu"
+    "marine"
    ],
    "hex": "#353A4D",
    "universes": [
@@ -2949,14 +3020,15 @@
    "fit": "droite",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_indigo_coupe_droite.webp"
+   "file": "jean_indigo_coupe_droite_v2.webp"
   },
   {
    "slug": "pantalon_ecru_ample_et_court",
    "name": "Pantalon écru ample et court",
    "cat": "baggy",
    "colors": [
-    "écru"
+    "blanc",
+    "beige"
    ],
    "hex": "#D3D5D5",
    "universes": [
@@ -2966,7 +3038,7 @@
    "fit": "ample",
    "season": "toutes",
    "popularity": 0,
-   "file": "pantalon_ecru_ample_et_court.webp"
+   "file": "pantalon_ecru_ample_et_court_v2.webp"
   },
   {
    "slug": "jean_slim_noir_carbone",
@@ -2983,7 +3055,7 @@
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "jean_slim_noir_carbone.webp"
+   "file": "jean_slim_noir_carbone_v2.webp"
   },
   {
    "slug": "jogging_vert_foret_a_cordon",
@@ -3007,7 +3079,7 @@
    "name": "Legging bleu nuit",
    "cat": "jogging",
    "colors": [
-    "bleu"
+    "marine"
    ],
    "hex": "#1E2647",
    "universes": [
@@ -3017,14 +3089,14 @@
    "fit": "ajustée",
    "season": "toutes",
    "popularity": 0,
-   "file": "legging_bleu_nuit.webp"
+   "file": "legging_bleu_nuit_v2.webp"
   },
   {
    "slug": "jean_destroy_bleu_clair_a_revers",
    "name": "Jean destroy bleu clair à revers",
    "cat": "jean",
    "colors": [
-    "bleu clair"
+    "bleu"
    ],
    "hex": "#688EAB",
    "universes": [
@@ -3051,11 +3123,11 @@
    "fit": "basse",
    "season": "toutes",
    "popularity": 0,
-   "file": "claquettes_ajourees_anthracite.webp"
+   "file": "claquettes_ajourees_anthracite_v2.webp"
   },
   {
    "slug": "derbies_noires_a_ornements_textiles",
-   "name": "Derbies noires à ornements textiles",
+   "name": "Mules noires à fleurs appliquées",
    "cat": "chaussures",
    "colors": [
     "noir"
@@ -3065,7 +3137,7 @@
     "opium",
     "archive"
    ],
-   "fit": "derby",
+   "fit": "mules",
    "season": "toutes",
    "popularity": 0,
    "file": "derbies_noires_a_ornements_textiles.webp"
@@ -3086,7 +3158,7 @@
    "fit": "chunky",
    "season": "toutes",
    "popularity": 0,
-   "file": "baskets_epaisses_rose_poudre.webp"
+   "file": "baskets_epaisses_rose_poudre_v2.webp"
   },
   {
    "slug": "sandales_fermees_a_brides_noires",
@@ -3103,15 +3175,15 @@
    "fit": "basse",
    "season": "toutes",
    "popularity": 0,
-   "file": "sandales_fermees_a_brides_noires.webp"
+   "file": "sandales_fermees_a_brides_noires_v2.webp"
   },
   {
    "slug": "bottines_marine_a_revers_ecru",
    "name": "Bottines marine à revers écru",
    "cat": "chaussures",
    "colors": [
-    "bleu",
-    "écru"
+    "marine",
+    "blanc"
    ],
    "hex": "#1C202E",
    "universes": [
@@ -3121,11 +3193,11 @@
    "fit": "boots",
    "season": "toutes",
    "popularity": 0,
-   "file": "bottines_marine_a_revers_ecru.webp"
+   "file": "bottines_marine_a_revers_ecru_v2.webp"
   },
   {
    "slug": "slip_on_lilas_en_toile",
-   "name": "Slip-on lilas en toile",
+   "name": "Slip-on lilas en toile à brides croisées",
    "cat": "chaussures",
    "colors": [
     "violet"
@@ -3145,9 +3217,9 @@
    "name": "Slip-on crème perforées",
    "cat": "chaussures",
    "colors": [
-    "écru"
+    "beige"
    ],
-   "hex": "#8C8983",
+   "hex": "#8E8B85",
    "universes": [
     "minimal",
     "streetwear"
@@ -3155,7 +3227,7 @@
    "fit": "basse",
    "season": "toutes",
    "popularity": 0,
-   "file": "slip_on_creme_perforees.webp"
+   "file": "slip_on_creme_perforees_v2.webp"
   },
   {
    "slug": "derbies_noires_perforees",
@@ -3164,7 +3236,7 @@
    "colors": [
     "noir"
    ],
-   "hex": "#0E100F",
+   "hex": "#0E0F0E",
    "universes": [
     "opium",
     "luxe"
@@ -3172,11 +3244,11 @@
    "fit": "derby",
    "season": "toutes",
    "popularity": 0,
-   "file": "derbies_noires_perforees.webp"
+   "file": "derbies_noires_perforees_v2.webp"
   },
   {
    "slug": "slip_on_a_carreaux_ecossais",
-   "name": "Slip-on à carreaux écossais",
+   "name": "Chaussons à carreaux écossais",
    "cat": "chaussures",
    "colors": [
     "bleu",
@@ -3185,59 +3257,63 @@
    ],
    "hex": "#4F5E62",
    "universes": [
-    "oldschool"
+    "oldschool",
+    "japan"
    ],
    "fit": "basse",
    "season": "toutes",
    "popularity": 0,
-   "file": "slip_on_a_carreaux_ecossais.webp"
+   "file": "slip_on_a_carreaux_ecossais_v2.webp"
   },
   {
    "slug": "derbies_tressees_beige_clair",
-   "name": "Derbies tressées beige clair",
+   "name": "Derbies perforées beige clair",
    "cat": "chaussures",
    "colors": [
     "beige"
    ],
    "hex": "#5F4939",
    "universes": [
-    "luxe"
+    "luxe",
+    "minimal"
    ],
-   "fit": "basse",
+   "fit": "derby",
    "season": "toutes",
    "popularity": 0,
    "file": "derbies_tressees_beige_clair.webp"
   },
   {
    "slug": "mocassins_ajoures_kaki",
-   "name": "Mocassins ajourés kaki",
+   "name": "Mocassins ajourés gris vert",
    "cat": "chaussures",
    "colors": [
+    "gris",
     "vert"
    ],
    "hex": "#656159",
    "universes": [
-    "archive"
+    "archive",
+    "gorpcore"
    ],
-   "fit": "basse",
+   "fit": "mocassin",
    "season": "toutes",
    "popularity": 0,
    "file": "mocassins_ajoures_kaki.webp"
   },
   {
    "slug": "baskets_montantes_brun_rose",
-   "name": "Baskets montantes brun rosé",
+   "name": "Bottines lacées marron fourrées",
    "cat": "chaussures",
    "colors": [
-    "marron",
-    "rose"
+    "marron"
    ],
    "hex": "#583B3A",
    "universes": [
-    "oldschool"
+    "oldschool",
+    "workwear"
    ],
-   "fit": "montante",
-   "season": "toutes",
+   "fit": "boots",
+   "season": "hiver",
    "popularity": 0,
    "file": "baskets_montantes_brun_rose.webp"
   },
@@ -3251,12 +3327,13 @@
    ],
    "hex": "#282626",
    "universes": [
-    "techwear"
+    "techwear",
+    "streetwear"
    ],
    "fit": "basse",
    "season": "toutes",
    "popularity": 0,
-   "file": "running_noire_en_maille_chinee.webp"
+   "file": "running_noire_en_maille_chinee_v2.webp"
   },
   {
    "slug": "derbies_brun_chocolat",
@@ -3267,9 +3344,10 @@
    ],
    "hex": "#423637",
    "universes": [
-    "archive"
+    "archive",
+    "luxe"
    ],
-   "fit": "basse",
+   "fit": "derby",
    "season": "toutes",
    "popularity": 0,
    "file": "derbies_brun_chocolat.webp"
@@ -3283,60 +3361,67 @@
    ],
    "hex": "#382D27",
    "universes": [
-    "workwear"
+    "workwear",
+    "gorpcore"
    ],
    "fit": "boots",
-   "season": "toutes",
+   "season": "hiver",
    "popularity": 0,
    "file": "bottines_fourrees_taupe.webp"
   },
   {
    "slug": "slip_on_a_fleurs_creme",
-   "name": "Slip-on à fleurs crème",
+   "name": "Slip-on crème à fleurs ajourées",
    "cat": "chaussures",
    "colors": [
-    "blanc"
+    "beige",
+    "marron"
    ],
    "hex": "#6C473A",
    "universes": [
-    "archive"
+    "archive",
+    "y2k"
    ],
    "fit": "basse",
    "season": "toutes",
    "popularity": 0,
-   "file": "slip_on_a_fleurs_creme.webp"
+   "file": "slip_on_a_fleurs_creme_v2.webp"
   },
   {
    "slug": "mocassins_gris_a_perforations",
-   "name": "Mocassins gris à perforations",
+   "name": "Mocassins beige clair à perforations",
    "cat": "chaussures",
    "colors": [
+    "beige",
     "gris"
    ],
-   "hex": "#898881",
+   "hex": "#8E8C85",
    "universes": [
-    "minimal"
+    "minimal",
+    "japan"
    ],
-   "fit": "basse",
+   "fit": "mocassin",
    "season": "toutes",
    "popularity": 0,
-   "file": "mocassins_gris_a_perforations.webp"
+   "file": "mocassins_gris_a_perforations_v2.webp"
   },
   {
    "slug": "t_shirt_framboise_a_boutons_epaule",
    "name": "T-shirt framboise à boutons épaule",
    "cat": "tshirt",
    "colors": [
+    "rose",
     "rouge"
    ],
    "hex": "#781A39",
    "universes": [
-    "archive"
+    "archive",
+    "minimal"
    ],
    "fit": "ajustée",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_framboise_a_boutons_epaule.webp"
+   "file": "t_shirt_framboise_a_boutons_epaule_v2.webp"
   },
   {
    "slug": "t_shirt_violet_delave",
@@ -3347,28 +3432,30 @@
    ],
    "hex": "#6E3B73",
    "universes": [
+    "streetwear",
+    "oldschool"
+   ],
+   "fit": "regular",
+   "season": "été",
+   "popularity": 0,
+   "file": "t_shirt_violet_delave_v2.webp"
+  },
+  {
+   "slug": "t_shirt_vert_eau_a_col_rond",
+   "name": "T-shirt vert turquoise à col rond",
+   "cat": "tshirt",
+   "colors": [
+    "vert"
+   ],
+   "hex": "#03999A",
+   "universes": [
+    "minimal",
     "streetwear"
    ],
    "fit": "regular",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_violet_delave.webp"
-  },
-  {
-   "slug": "t_shirt_vert_eau_a_col_rond",
-   "name": "T-shirt vert eau à col rond",
-   "cat": "tshirt",
-   "colors": [
-    "vert"
-   ],
-   "hex": "#669E99",
-   "universes": [
-    "minimal"
-   ],
-   "fit": "regular",
-   "season": "été",
-   "popularity": 0,
-   "file": "t_shirt_vert_eau_a_col_rond.webp"
+   "file": "t_shirt_vert_eau_a_col_rond_v2.webp"
   },
   {
    "slug": "t_shirt_court_rouge_cerise",
@@ -3379,7 +3466,8 @@
    ],
    "hex": "#D71343",
    "universes": [
-    "streetwear"
+    "streetwear",
+    "minimal"
    ],
    "fit": "boxy",
    "season": "été",
@@ -3388,19 +3476,20 @@
   },
   {
    "slug": "t_shirt_blanc_a_col_boutonne",
-   "name": "T-shirt blanc à col boutonné",
+   "name": "T-shirt blanc à col rond",
    "cat": "tshirt",
    "colors": [
     "blanc"
    ],
    "hex": "#BFBBBE",
    "universes": [
-    "minimal"
+    "minimal",
+    "streetwear"
    ],
    "fit": "regular",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_blanc_a_col_boutonne.webp"
+   "file": "t_shirt_blanc_a_col_boutonne_v2.webp"
   },
   {
    "slug": "t_shirt_bleu_glacier_a_lisere_noir",
@@ -3412,16 +3501,17 @@
    ],
    "hex": "#AAB7C2",
    "universes": [
-    "oldschool"
+    "oldschool",
+    "streetwear"
    ],
    "fit": "ample",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_bleu_glacier_a_lisere_noir.webp"
+   "file": "t_shirt_bleu_glacier_a_lisere_noir_v2.webp"
   },
   {
    "slug": "t_shirt_anthracite_effet_delave",
-   "name": "T-shirt anthracite effet délavé",
+   "name": "T-shirt anthracite à imprimé délavé",
    "cat": "tshirt",
    "colors": [
     "gris",
@@ -3429,12 +3519,13 @@
    ],
    "hex": "#343534",
    "universes": [
-    "opium"
+    "opium",
+    "streetwear"
    ],
    "fit": "ample",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_anthracite_effet_delave.webp"
+   "file": "t_shirt_anthracite_effet_delave_v2.webp"
   },
   {
    "slug": "t_shirt_bleu_a_fines_rayures",
@@ -3445,7 +3536,8 @@
    ],
    "hex": "#6E8BAE",
    "universes": [
-    "skate"
+    "skate",
+    "minimal"
    ],
    "fit": "ample",
    "season": "été",
@@ -3454,26 +3546,27 @@
   },
   {
    "slug": "t_shirt_rose_a_encolure_boutonnee",
-   "name": "T-shirt rose à encolure boutonnée",
+   "name": "T-shirt rose vif à ourlet arrondi",
    "cat": "tshirt",
    "colors": [
     "rose"
    ],
-   "hex": "#BF4969",
+   "hex": "#E3438A",
    "universes": [
-    "y2k"
+    "y2k",
+    "streetwear"
    ],
-   "fit": "ajustée",
+   "fit": "regular",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_rose_a_encolure_boutonnee.webp"
+   "file": "t_shirt_rose_a_encolure_boutonnee_v2.webp"
   },
   {
    "slug": "t_shirt_raye_marine_et_corail",
    "name": "T-shirt rayé marine et corail",
    "cat": "tshirt",
    "colors": [
-    "bleu",
+    "marine",
     "orange"
    ],
    "hex": "#6D4E66",
@@ -3484,52 +3577,55 @@
    "fit": "regular",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_raye_marine_et_corail.webp"
+   "file": "t_shirt_raye_marine_et_corail_v2.webp"
   },
   {
    "slug": "t_shirt_sombre_a_motifs_avocats",
-   "name": "T-shirt sombre à motifs avocats",
+   "name": "T-shirt noir à motifs baleines",
    "cat": "tshirt",
    "colors": [
     "noir",
-    "vert"
+    "blanc"
    ],
-   "hex": "#4B4C45",
+   "hex": "#312D2F",
    "universes": [
-    "skate"
+    "skate",
+    "streetwear"
    ],
-   "fit": "regular",
+   "fit": "ample",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_sombre_a_motifs_avocats.webp"
+   "file": "t_shirt_sombre_a_motifs_avocats_v2.webp"
   },
   {
    "slug": "t_shirt_large_gris_pale",
-   "name": "T-shirt large gris pâle",
+   "name": "T-shirt large blanc cassé",
    "cat": "tshirt",
    "colors": [
+    "blanc",
     "gris"
    ],
    "hex": "#B0B2AF",
    "universes": [
-    "minimal"
+    "minimal",
+    "streetwear"
    ],
    "fit": "oversize",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_large_gris_pale.webp"
+   "file": "t_shirt_large_gris_pale_v2.webp"
   },
   {
    "slug": "t_shirt_chine_brun_grise",
-   "name": "T-shirt chiné brun grisé",
+   "name": "T-shirt gris chiné",
    "cat": "tshirt",
    "colors": [
-    "marron",
     "gris"
    ],
    "hex": "#696459",
    "universes": [
-    "minimal"
+    "minimal",
+    "streetwear"
    ],
    "fit": "regular",
    "season": "été",
@@ -3545,12 +3641,13 @@
    ],
    "hex": "#92A6B0",
    "universes": [
-    "minimal"
+    "minimal",
+    "streetwear"
    ],
    "fit": "regular",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_bleu_brume_uni.webp"
+   "file": "t_shirt_bleu_brume_uni_v2.webp"
   },
   {
    "slug": "t_shirt_orange_vif",
@@ -3561,12 +3658,13 @@
    ],
    "hex": "#FE8539",
    "universes": [
-    "streetwear"
+    "streetwear",
+    "skate"
    ],
    "fit": "regular",
    "season": "été",
    "popularity": 0,
-   "file": "t_shirt_orange_vif.webp"
+   "file": "t_shirt_orange_vif_v2.webp"
   }
  ],
  "users": [

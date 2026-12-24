@@ -22,13 +22,16 @@ class MuButton extends StatelessWidget {
           SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
         else ...[
           if (icon != null) ...[Icon(icon, size: 18, color: fg), const SizedBox(width: 8)],
-          Text(label.toUpperCase(), style: TextStyle(fontFamily: MuFonts.display, fontSize: 18, letterSpacing: 1.2, color: fg)),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label.toUpperCase(), maxLines: 1, style: TextStyle(fontFamily: MuFonts.display, fontSize: 18, letterSpacing: 1.2, color: fg)))),
         ],
       ],
     );
     return Semantics(
       button: true,
-      label: label,
+      enabled: enabled,
+      label: loading ? '$label, en cours' : label,
+      excludeSemantics: true,
+      onTap: enabled ? onPressed : null,
       child: Material(
         color: bg,
         shape: primary ? const RoundedRectangleBorder() : const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
@@ -83,10 +86,17 @@ class _MarksPainter extends CustomPainter {
   bool shouldRepaint(covariant _MarksPainter old) => old.color != color;
 }
 
-void showError(BuildContext context, Object e) {
+/// [bottom] : marge sous le message, pour ne pas couvrir une barre d'action fixe (B-032).
+void showError(BuildContext context, Object e, {double? bottom}) => showNote(context, e.toString(), bottom: bottom, seconds: 4);
+
+void showNote(BuildContext context, String text, {double? bottom, int seconds = 3}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(e.toString(), style: MuText.body)));
+    ..showSnackBar(SnackBar(
+      content: Text(text, style: MuText.body),
+      duration: Duration(seconds: seconds),
+      margin: bottom == null ? null : EdgeInsets.fromLTRB(15, 5, 15, bottom),
+    ));
 }
 
 String genLabel(int g) => 'G$g';

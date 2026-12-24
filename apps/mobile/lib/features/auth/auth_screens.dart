@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,11 +36,31 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController(), _handle = TextEditingController(), _pwd = TextEditingController(), _birth = TextEditingController();
   final _universes = <String>[];
-  bool _terms = false, _busy = false;
+  bool _terms = false, _busy = false, _showPwd = false;
+  String? _universeError;
+
+  bool get _typed => [_email, _handle, _pwd, _birth].any((c) => c.text.isNotEmpty) || _universes.isNotEmpty;
+
+  Future<void> _leave() async {
+    final quit = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('ABANDONNER L\'INSCRIPTION ?', style: MuText.d3),
+        content: const Text('Ce que tu as saisi sera perdu.', style: MuText.body),
+        actions: [
+          MuButton('Continuer', key: const Key('register.stay'), expand: false, onPressed: () => Navigator.pop(d, false)),
+          MuButton('Abandonner', key: const Key('register.leave'), primary: false, expand: false, onPressed: () => Navigator.pop(d, true)),
+        ],
+        actionsOverflowButtonSpacing: 8,
+      ),
+    );
+    if (quit == true && mounted) context.canPop() ? context.pop() : context.go('/welcome');
+  }
 
   Future<void> _submit() async {
-    if (!_form.currentState!.validate()) return;
-    if (_universes.isEmpty) return showError(context, 'Choisis au moins un univers.');
+    final valid = _form.currentState!.validate();
+    setState(() => _universeError = _universes.isEmpty ? 'Choisis au moins un univers.' : null);
+    if (!valid || _universes.isEmpty) return;
     if (!_terms) return showError(context, 'Accepte les conditions pour continuer.');
     setState(() => _busy = true);
     final router = GoRouter.of(context), api = ref.read(apiProvider), next = widget.next; // l'écran peut être remplacé dès que la session s'ouvre
@@ -48,6 +69,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             email: _email.text.trim(), password: _pwd.text, handle: _handle.text.trim().toLowerCase(),
             birthDate: _birth.text.trim(), universes: _universes,
           );
+      TextInput.finishAutofillContext();
       await openAfterAuth(router, api, next);
     } catch (e) {
       if (mounted) showError(context, e);
@@ -58,74 +80,97 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(canPop: !_typed && !_busy, onPopInvokedWithResult: (didPop, _) { if (!didPop && !_busy) _leave(); }, child: Scaffold(
       appBar: AppBar(backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0),
       body: SafeArea(
         child: Form(
           key: _form,
-          child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
-            const _Header('ÉTAPE 1/1 · IDENTITÉ', 'REJOINS\nLE LAB'),
+          onChanged: () => setState(() {}), // la demande de confirmation dépend de la saisie
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          child: AutofillGroup(child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
+            const _Header('NOUVEAU COMPTE', 'REJOINS\nLE LAB'),
             const SizedBox(height: 16),
             // En tête du formulaire : visible sans défiler pour qui arrive ici depuis le fil.
             MuButton('J\'ai déjà un compte', key: const Key('register.login'), primary: false, onPressed: _busy ? null : () => context.pushReplacement(authRoute('/login', widget.next))),
             const SizedBox(height: 20),
             TextFormField(
               key: const Key('register.email'), controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false,
+              textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.email],
               decoration: const InputDecoration(labelText: 'E-MAIL'), style: MuText.body,
               validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v?.trim() ?? '') ? null : 'E-mail invalide',
             ),
             const SizedBox(height: 12),
             TextFormField(
               key: const Key('register.handle'), controller: _handle, autocorrect: false,
+              textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.newUsername],
               decoration: const InputDecoration(labelText: 'PSEUDO', prefixText: '@'), style: MuText.body,
               validator: (v) => RegExp(r'^[a-z0-9](?:[a-z0-9._]{1,22}[a-z0-9])$').hasMatch(v?.trim().toLowerCase() ?? '')
                   ? null : '3 à 24 caractères : lettres, chiffres, . et _',
             ),
             const SizedBox(height: 12),
             TextFormField(
-              key: const Key('register.password'), controller: _pwd, obscureText: true,
-              decoration: const InputDecoration(labelText: 'MOT DE PASSE (10 CARACTÈRES MIN.)'), style: MuText.body,
+              key: const Key('register.password'), controller: _pwd, obscureText: !_showPwd,
+              textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.newPassword],
+              decoration: InputDecoration(labelText: 'MOT DE PASSE (10 CARACTÈRES MIN.)', suffixIcon: _PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), style: MuText.body,
               validator: (v) => (v ?? '').length >= 10 ? null : '10 caractères minimum',
             ),
             const SizedBox(height: 12),
             TextFormField(
-              key: const Key('register.birth'), controller: _birth, keyboardType: TextInputType.datetime,
+              key: const Key('register.birth'), controller: _birth, keyboardType: TextInputType.datetime, textInputAction: TextInputAction.done,
               decoration: const InputDecoration(labelText: 'DATE DE NAISSANCE (AAAA-MM-JJ)', helperText: 'Contrôle d\'âge uniquement (15 ans min.). Seuls l\'année et le mois sont gardés.', helperMaxLines: 2),
               style: MuText.body,
               validator: (v) => RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v?.trim() ?? '') && DateTime.tryParse(v!.trim()) != null ? null : 'Format AAAA-MM-JJ',
             ),
             const SizedBox(height: 24),
-            Text('TES UNIVERS (3 MAX.)', style: MuText.mono),
+            Text('TES UNIVERS · ${_universes.length}/3', key: const Key('register.universes'), style: MuText.mono),
             const SizedBox(height: 10),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (slug, label) in kUniverses)
                 _Chip(
                   key: Key('register.universe.$slug'), label: label, selected: _universes.contains(slug),
                   onTap: () => setState(() {
+                    _universeError = null;
                     if (_universes.contains(slug)) {
                       _universes.remove(slug);
                     } else if (_universes.length < 3) {
                       _universes.add(slug);
+                    } else {
+                      _universeError = 'Trois univers au maximum : retires-en un pour changer.';
                     }
                   }),
                 ),
             ]),
+            if (_universeError != null)
+              Padding(padding: const EdgeInsets.only(top: 8), child: Semantics(liveRegion: true, child: Text(_universeError!, key: const Key('register.universeError'), style: MuText.sm.copyWith(color: MuColors.red)))),
             const SizedBox(height: 20),
-            InkWell(
+            MergeSemantics(child: InkWell(
               key: const Key('register.terms'),
               onTap: () => setState(() => _terms = !_terms),
               child: Row(children: [
                 Checkbox(value: _terms, onChanged: (v) => setState(() => _terms = v ?? false), activeColor: MuColors.acc, checkColor: MuColors.onAcc, shape: const RoundedRectangleBorder()),
                 const Expanded(child: Text('J\'accepte les conditions d\'utilisation (version 2026-12).', style: MuText.sm)),
               ]),
-            ),
+            )),
             const SizedBox(height: 24),
             MuButton('Créer mon compte', key: const Key('register.submit'), loading: _busy, onPressed: _submit),
-          ]),
+          ])),
         ),
       ),
-    );
+    ));
   }
+}
+
+/// Afficher ou masquer le mot de passe saisi.
+class _PwdEye extends StatelessWidget {
+  const _PwdEye(this.shown, this.onTap);
+  final bool shown;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => IconButton(
+        tooltip: shown ? 'Masquer le mot de passe' : 'Afficher le mot de passe',
+        icon: Icon(shown ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: MuColors.tx2),
+        onPressed: onTap,
+      );
 }
 
 class _Chip extends StatelessWidget {
@@ -140,9 +185,10 @@ class _Chip extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(color: selected ? MuColors.acc : MuColors.s1, border: Border.all(color: selected ? MuColors.acc : MuColors.line2)),
-            child: Text(label.toUpperCase(), style: MuText.mono.copyWith(color: selected ? MuColors.onAcc : MuColors.tx)),
+            child: Center(widthFactor: 1, heightFactor: 1, child: Text(label.toUpperCase(), style: MuText.mono.copyWith(color: selected ? MuColors.onAcc : MuColors.tx))),
           ),
         ),
       );
@@ -157,16 +203,22 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginState extends ConsumerState<LoginScreen> {
   final _email = TextEditingController(), _pwd = TextEditingController();
-  bool _busy = false;
+  bool _busy = false, _showPwd = false;
+  String? _error;
 
   Future<void> _submit() async {
-    setState(() => _busy = true);
+    if (_email.text.trim().isEmpty || _pwd.text.isEmpty) {
+      setState(() => _error = 'Saisis ton e-mail et ton mot de passe.');
+      return;
+    }
+    setState(() { _busy = true; _error = null; });
     final router = GoRouter.of(context), api = ref.read(apiProvider), next = widget.next;
     try {
       await ref.read(sessionProvider.notifier).login(_email.text.trim(), _pwd.text);
+      TextInput.finishAutofillContext();
       await openAfterAuth(router, api, next);
     } catch (e) {
-      if (mounted) showError(context, e);
+      if (mounted) setState(() => _error = '$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -176,17 +228,20 @@ class _LoginState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0),
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
+          child: AutofillGroup(child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
             const _Header('RETOUR AU LAB', 'CONNEXION'),
             const SizedBox(height: 24),
-            TextField(key: const Key('login.email'), controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, style: MuText.body, decoration: const InputDecoration(labelText: 'E-MAIL')),
+            TextField(key: const Key('login.email'), textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.email], controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, style: MuText.body, decoration: const InputDecoration(labelText: 'E-MAIL')),
             const SizedBox(height: 12),
-            TextField(key: const Key('login.password'), controller: _pwd, obscureText: true, style: MuText.body, decoration: const InputDecoration(labelText: 'MOT DE PASSE'), onSubmitted: (_) => _submit()),
+            TextField(key: const Key('login.password'), controller: _pwd, obscureText: !_showPwd, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.password], style: MuText.body,
+                decoration: InputDecoration(labelText: 'MOT DE PASSE', suffixIcon: _PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), onSubmitted: (_) => _submit()),
+            if (_error != null)
+              Padding(padding: const EdgeInsets.only(top: 10), child: Semantics(liveRegion: true, child: Text(_error!, key: const Key('login.error'), style: MuText.sm.copyWith(color: MuColors.red)))),
             const SizedBox(height: 24),
             MuButton('Se connecter', key: const Key('login.submit'), loading: _busy, onPressed: _submit),
             const SizedBox(height: 12),
             MuButton('Créer un compte', key: const Key('login.register'), primary: false, onPressed: _busy ? null : () => context.pushReplacement(authRoute('/register', widget.next))),
-          ]),
+          ])),
         ),
       );
 }

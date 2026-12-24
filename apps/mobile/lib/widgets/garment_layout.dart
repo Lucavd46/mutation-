@@ -102,23 +102,26 @@ List<Placement> autoLayout(List<Garment> garments, [LayoutTemplate t = LayoutTem
 
   switch (t) {
     case LayoutTemplate.flatLay:
-      const k = 0.008;
+      const k = 0.0085, tuck = 10 * k; // le haut recouvre 10 cm de la taille du bas
       // Trois rangées empilées ; une rangée vide garde sa place pour que la tenue ne saute pas.
       double rowH(List<Garment> row, double cm) => row.isEmpty ? cm * k : row.map((g) => visH(g, k)).reduce(math.max);
       final h = [rowH(tops, 70), rowH(bottoms, 104), rowH(shoes, 30)];
-      final sum = h[0] + h[1] + h[2];
-      final gap = math.min(0.05, (0.94 * _ar - sum) / 2); // négatif : les rangées se chevauchent
-      var y = (_ar - sum - 2 * gap) / 2;
+      final tucked = tops.isNotEmpty && bottoms.isNotEmpty ? tuck : 0.0;
+      final sum = h[0] + h[1] + h[2] - tucked;
+      final gap = math.min(0.03, 0.95 * _ar - sum); // négatif : les rangées se chevauchent
+      var y = (_ar - sum - gap) / 2;
       for (final (r, row) in [tops, bottoms, shoes].indexed) {
         for (final (i, g) in row.indexed) {
           final (a, b) = const [(0.34, 0.66), (0.3, 0.7), (0.3, 0.7)][r];
           put(g, inside(spread(i, row.length, a, b), visW(g, k)), (y + h[r] / 2) / _ar + (r == 0 ? i * 0.02 : 0), k);
+          out[g.id]!.z = const [100, 0, 200][r] + i; // bas, puis hauts, puis chaussures
         }
-        y += h[r] + gap;
+        y += h[r] + (r == 0 ? -tucked : gap);
       }
       // Accessoires de part et d'autre du bas, là où le canvas est libre.
       for (final (i, g) in acc.indexed) {
         put(g, inside(i.isEven ? 1 : 0, visW(g, k)), 0.54 + (i ~/ 2) * 0.2, k);
+        out[g.id]!.z = 300 + i;
       }
     case LayoutTemplate.column:
       final mains = [...tops, ...bottoms, ...shoes];
@@ -149,6 +152,9 @@ List<Placement> autoLayout(List<Garment> garments, [LayoutTemplate t = LayoutTem
       for (final (i, g) in acc.indexed) {
         put(g, inside(0.14 + 0.24 * (i % 4), visW(g, 0.008)), 0.1, 0.008);
       }
+  }
+  for (final (i, p) in (out.values.toList()..sort((a, b) => a.z.compareTo(b.z))).indexed) {
+    p.z = i;
   }
   // Ordre d'origine conservé (la liste suit la sélection), z déjà attribué par calque.
   return [for (final g in garments) out[g.id]!];

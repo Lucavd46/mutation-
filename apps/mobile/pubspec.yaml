@@ -27,6 +27,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/welcome/ # copie de trois pièces du catalogue (docs/CATALOG.md) : l'accueil s'affiche sans serveur
   fonts:
     - family: Anton
       fonts:

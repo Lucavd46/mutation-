@@ -8,6 +8,7 @@ abstract final class MuColors {
   static const s3 = Color(0xFF2A2A28);
   static const line = Color(0xFF2C2C2A);
   static const line2 = Color(0xFF3A3A37);
+  static const field = Color(0xFF6A6A64); // contour de champ (≥ 3:1 sur bg et s1)
   static const tx = Color(0xFFF5F5F0);
   static const tx2 = Color(0xFFA3A39C);
   static const tx3 = Color(0xFF87877F);
@@ -15,9 +16,11 @@ abstract final class MuColors {
   static const onAcc = Color(0xFF080808);
   static const accDim = Color(0x24C3FF00);
   static const cobalt = Color(0xFF4C6BFF); // lignée / branches — jamais une action
+  static const cobaltText = Color(0xFF7489FF); // même rôle, pour du texte (≥ 4,5:1 sur tous les fonds)
   static const cobaltDim = Color(0x2E4C6BFF);
   static const red = Color(0xFFFF3D2E); // erreurs
-  static const floor = Color(0xFF1F1F1D); // sol photo
+  static const floor = Color(0xFF1F1F1D); // sol des écrans
+  static const floorLit = Color(0xFF363633); // sol photo éclairé, sous un vêtement seul
 }
 
 abstract final class MuFonts {
@@ -40,7 +43,7 @@ abstract final class MuText {
 }
 
 ThemeData buildTheme() {
-  const border = OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: MuColors.line2));
+  const border = OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: MuColors.field));
   return ThemeData(
     brightness: Brightness.dark,
     scaffoldBackgroundColor: MuColors.bg,
@@ -48,6 +51,7 @@ ThemeData buildTheme() {
     colorScheme: const ColorScheme.dark(
       primary: MuColors.acc, onPrimary: MuColors.onAcc, secondary: MuColors.cobalt,
       surface: MuColors.s1, onSurface: MuColors.tx, error: MuColors.red,
+      outline: MuColors.line2, outlineVariant: MuColors.line, // sinon Material 3 trace des filets blancs
     ),
     textSelectionTheme: const TextSelectionThemeData(cursorColor: MuColors.acc, selectionColor: MuColors.accDim, selectionHandleColor: MuColors.acc),
     inputDecorationTheme: const InputDecorationTheme(
@@ -56,13 +60,17 @@ ThemeData buildTheme() {
       errorBorder: OutlineInputBorder(borderRadius: BorderRadius.zero, borderSide: BorderSide(color: MuColors.red)),
       labelStyle: TextStyle(fontFamily: MuFonts.mono, fontSize: 12, letterSpacing: 0.96, color: MuColors.tx2),
       floatingLabelStyle: TextStyle(fontFamily: MuFonts.mono, fontSize: 12, letterSpacing: 0.96, color: MuColors.acc),
+      helperStyle: TextStyle(fontFamily: MuFonts.ui, fontSize: 13, color: MuColors.tx2),
       contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
     ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: MuColors.s2, contentTextStyle: MuText.body, behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
     ),
-    dividerColor: MuColors.line,
+    dividerTheme: const DividerThemeData(color: MuColors.line, thickness: 1, space: 1),
+    dialogTheme: const DialogThemeData(backgroundColor: MuColors.s1, shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2))),
+    appBarTheme: const AppBarTheme(backgroundColor: MuColors.bg, surfaceTintColor: Colors.transparent, elevation: 0, scrolledUnderElevation: 0),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(color: MuColors.acc),
     splashFactory: InkRipple.splashFactory,
   );
 }

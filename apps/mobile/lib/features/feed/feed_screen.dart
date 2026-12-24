@@ -130,7 +130,10 @@ class _FeedState extends ConsumerState<FeedScreen> {
                   Text(_error?.toString() ?? (widget.dailyDrop ? 'Aucune participation visible pour le moment.' :
                     _following ? 'Abonne-toi à des stylistes pour remplir ce fil.' : 'Aucune tenue pour l\'instant.'), textAlign: TextAlign.center, style: MuText.sm),
                   const SizedBox(height: 16),
-                  MuButton('Réessayer', expand: false, primary: false, onPressed: () => _load(reset: true)),
+                  if (_error == null && _following)
+                    MuButton('Découvrir des stylistes', key: const Key('feed.discover'), expand: false, primary: false, onPressed: () => _setMode(false))
+                  else
+                    MuButton('Réessayer', key: const Key('feed.reload'), expand: false, primary: false, onPressed: () => _load(reset: true)),
                 ]),
               ),
       );
@@ -197,51 +200,41 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     final onChanged = widget.onChanged;
     void rebuild() { if (mounted) setState(() {}); }
     final me = ref.watch(sessionProvider).value;
-    return ColoredBox(
-      color: MuColors.floor,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    return Stack(fit: StackFit.expand, children: [
+      const FlatLayBackground(),
+      const FlatLayMarks(),
+      Padding(padding: const EdgeInsets.fromLTRB(8, 12, 72, 104), child: FlatLay(pieces: o.pieces, placements: o.placements, marks: false, background: false)),
+      const Align(alignment: Alignment.bottomCenter, child: IgnorePointer(child: SizedBox(height: 200, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xEB080808), Color(0xB3080808), Color(0x00080808)], stops: [0, .55, 1])))))),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text(genLabel(o.generation), style: MuText.d2.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx)),
-            if (o.lineageCode != null) MuTag(o.lineageCode!, color: MuColors.cobalt),
-            if (o.isDemo) const MuTag('Données de démonstration'),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(genLabel(o.generation), style: MuText.d1.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx)),
+            if (o.lineageCode != null) Text(o.lineageCode!, style: MuText.mono.copyWith(color: MuColors.tx)),
+            if (o.isDemo) Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const MuTag('Démo')),
           ]),
-          const SizedBox(height: 6),
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(child: LayoutBuilder(builder: (_, bounds) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: FlatLay(pieces: o.pieces, placements: o.placements)),
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: bounds.maxHeight * 0.42),
-                  child: SingleChildScrollView(child:
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      InkWell(
-                        key: Key('feed.author.${o.id}'),
-                        onTap: o.author == null ? null : () => context.push('/user/${o.author!.id}'),
-                        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2, maxLines: 1, overflow: TextOverflow.ellipsis))),
-                      ),
-                      if (o.inheritedFrom != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text('mute @${o.inheritedFrom!.handle} · garde ${o.inherited?.garment.name.toLowerCase() ?? ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.mono.copyWith(color: MuColors.acc)),
-                        ),
-                      if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                      const SizedBox(height: 6),
-                      Text('${o.children} MUTATION${o.children > 1 ? 'S' : ''} · ${o.descendants} DESCENDANT${o.descendants > 1 ? 'S' : ''}', style: MuText.monoSm),
-                    ]),
-                  ),
+            Expanded(child: LayoutBuilder(builder: (_, bounds) => ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: bounds.maxHeight * 0.42),
+              child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                InkWell(
+                  key: Key('feed.author.${o.id}'),
+                  onTap: o.author == null ? null : () => context.push('/user/${o.author!.id}'),
+                  child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.bottomLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2, maxLines: 1, overflow: TextOverflow.ellipsis))),
                 ),
-              ]);
-            })),
+                if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                if (o.inheritedFrom != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Garde ${o.inherited?.garment.name.toLowerCase() ?? ''} de @${o.inheritedFrom!.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm.copyWith(color: MuColors.acc))),
+                if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
+              ])),
+            ))),
             const SizedBox(width: 10),
             SingleChildScrollView(reverse: true, child:
               Column(mainAxisSize: MainAxisSize.min, children: [
-                RailButton(key: Key('feed.like.${o.id}'), label: '${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', semantic: o.liked ? 'Je n\'aime plus' : 'J\'aime', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, onTap: () => toggleLike(context, ref, o, rebuild)),
+                RailButton(key: Key('feed.like.${o.id}'), label: '${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', semantic: 'J\'aime, ${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, toggle: true, onTap: () => toggleLike(context, ref, o, rebuild)),
                 const SizedBox(height: 8),
-                RailButton(key: Key('feed.save.${o.id}'), label: o.saved ? 'GARDÉE' : 'GARDER', semantic: o.saved ? 'Retirer des favoris' : 'Ajouter aux favoris', icon: o.saved ? Icons.bookmark : Icons.bookmark_border, active: o.saved, onTap: () => toggleSave(context, ref, o, rebuild)),
+                RailButton(key: Key('feed.save.${o.id}'), label: o.saved ? 'GARDÉE' : 'GARDER', semantic: 'Garder dans mes favoris', icon: o.saved ? Icons.bookmark : Icons.bookmark_border, active: o.saved, toggle: true, onTap: () => toggleSave(context, ref, o, rebuild)),
                 const SizedBox(height: 8),
-                RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', icon: Icons.account_tree_outlined, color: MuColors.cobalt, onTap: () => context.push('/lineage/${o.id}')),
+                RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', semantic: 'ADN : voir la lignée', icon: Icons.account_tree_outlined, onTap: () => context.push('/lineage/${o.id}')),
                 const SizedBox(height: 8),
                 RailButton(key: Key('feed.more.${o.id}'), label: 'PLUS', semantic: 'Plus d\'actions : collection, réagir, signaler, bloquer', icon: Icons.more_horiz, onTap: () => showOutfitActions(context, ref, o, onBlocked: widget.onBlocked)),
                 const SizedBox(height: 12),
@@ -271,7 +264,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
           ])),
         ]),
       ),
-    );
+    ]);
   }
 }
 
@@ -282,14 +275,14 @@ class _MutateButton extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true, label: done ? 'Voir ma mutation' : 'Muter cette tenue',
+        button: true, label: done ? 'Voir ma mutation' : 'Muter cette tenue', excludeSemantics: true, onTap: onTap,
         child: InkWell(
           onTap: onTap,
           child: Container(
             width: 64, height: 64,
             color: enabled || done ? MuColors.acc : MuColors.s3,
             alignment: Alignment.center,
-            child: Text(done ? 'MA\nMUT.' : 'MUTER', textAlign: TextAlign.center, style: TextStyle(fontFamily: MuFonts.display, fontSize: 14, height: 1, letterSpacing: 0.8, color: enabled || done ? MuColors.onAcc : MuColors.tx3)),
+            child: FittedBox(fit: BoxFit.scaleDown, child: Text(done ? 'MA\nMUT.' : 'MUTER', textAlign: TextAlign.center, style: TextStyle(fontFamily: MuFonts.display, fontSize: 14, height: 1, letterSpacing: 0.8, color: enabled || done ? MuColors.onAcc : MuColors.tx3))),
           ),
         ),
       );

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -62,6 +61,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   Offset _gFocal = Offset.zero;
   bool _gRecorded = false;
 
+  late final TokenStore _store;
   final _boundary = GlobalKey();
 
   bool get _isMutation => widget.parentId != null;
@@ -71,9 +71,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   void initState() {
     super.initState();
     _container = ProviderScope.containerOf(context, listen: false);
+    _store = ref.read(apiProvider).store;
     _saver = _newSaver();
     WidgetsBinding.instance.addObserver(this);
-    if (_isMutation) _loadParent();
+    _isMutation ? _loadParent() : _recoverUnsent();
     _caption.addListener(_captionChanged);
   }
 
@@ -85,6 +86,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   @override
   void dispose() {
     _disposed = true;
+    if (_dirty) _keepUnsent(); // effacée si l'envoi ci-dessous aboutit
     if (!_failed) _flushDraft(); // un envoi qui vient d'échouer n'est pas répété
     _cancelTimers();
     WidgetsBinding.instance.removeObserver(this);
@@ -113,6 +115,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         _applyDraft(draft);
       } else if (widget.draftId != null) {
         _error('Ce brouillon n\'existe plus.');
+      } else {
+        await _recoverUnsent();
       }
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
@@ -211,13 +215,35 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         parentOutfitId: widget.parentId,
         allowed: () => _owner == null || _owner == _userId(),
         onChange: (s) {
-          if (_disposed || !identical(s, _saver)) return;
+          if (!identical(s, _saver)) return;
+          if (s.error == null && (_disposed || !_dirty)) unawaited(_unsent?.clear());
+          if (_disposed) return;
           setState(() {});
           if (s.error == null || _dirty) return;
+          _keepUnsent();
           _dirty = _failed = true; // à renvoyer : prochaine modification, mise en arrière-plan ou nouvel essai
           if (s.error case ApiError(code: 'NETWORK')) _draftTimer = Timer(const Duration(seconds: 10), _flushDraft);
         },
       );
+
+  UnsentDrafts? get _unsent => _owner == null ? null : UnsentDrafts(_store, _owner!, widget.parentId);
+  void _keepUnsent() {
+    if (_canvas.items.isNotEmpty && !(_isMutation && _kept == null)) unawaited(_unsent?.keep(_saver.id, _payload()));
+  }
+
+  /// Reprend la tenue que le serveur n'a jamais reçue, pour le même compte seulement.
+  Future<void> _recoverUnsent() async {
+    final me = _userId();
+    if (me == null) return;
+    final unsent = UnsentDrafts(_store, me, widget.parentId);
+    final kept = await unsent.read();
+    if (kept == null || !mounted || _canvas.items.any((p) => p.garment.id != _kept?.id)) return;
+    if (!_applyDraft(Draft(id: kept.id ?? '', parentOutfitId: widget.parentId, payload: kept.payload, updatedAt: DateTime.now()))) return;
+    if (kept.id == null) _saver.id = null;
+    _saver.saved = false;
+    _scheduleSave();
+    _snack('Tenue non enregistrée retrouvée.');
+  }
 
   String _lastCaption = '';
   void _captionChanged() {
@@ -244,7 +270,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
 
   Future<void> _flushDraft() {
     _cancelTimers();
-    if (!_dirty || _publishing || _canvas.items.isEmpty) return _saver.done;
+    if (!_dirty || _publishing || _canvas.items.isEmpty || (_isMutation && _kept == null)) return _saver.done;
     _dirty = false;
     final done = _saver.save(_payload());
     if (!_disposed) setState(() {});
@@ -256,6 +282,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _cancelTimers();
     _dirty = false;
     _saver = saver;
+    _attempt = null;
     _lastCaption = caption;
     _caption.text = caption;
   }
@@ -381,8 +408,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
 
   // ---------- Publication ----------
 
-  /// Essai de publication en cours : même contenu renvoyé = même clé (coupure réseau, double tap).
-  ({String content, String key})? _attempt;
+  /// Même clé jusqu'à la réussite (coupure réseau, double tap), même si la légende est retouchée entre-temps :
+  /// une tenue déjà reçue par le serveur n'est pas publiée deux fois.
+  String? _attempt;
 
   Future<void> _publish() async {
     if (_busy) return;
@@ -394,9 +422,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       await _saver.done; // une sauvegarde en vol ne doit pas recréer le brouillon après publication
       final api = ref.read(apiProvider);
       final items = _canvas.items;
-      final content = jsonEncode([_payload(), _dropId]);
-      if (_attempt?.content != content) _attempt = (content: content, key: newUuid());
-      final key = _attempt!.key;
+      final key = _attempt ??= newUuid();
       final (o, gain) = await withXpGain(api, () => _isMutation
           ? api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
               dailyDropId: _dropId, caption: _caption.text.trim(), idempotencyKey: key)
@@ -405,6 +431,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       unawaited(HapticFeedback.mediumImpact());
       final draftId = _saver.id;
       _dirty = false;
+      unawaited(_unsent?.clear());
       if (draftId != null) unawaited(api.deleteDraft(draftId).catchError((_) {}));
       await ref.read(sessionProvider.notifier).refreshMe();
       if (!mounted) return;
@@ -442,6 +469,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       if (!free || !mounted) return;
       setState(() => _dropId = _imposedId = null);
       return _publish();
+    }
+    if (code == 'IDEMPOTENCY_KEY_REUSED') {
+      _attempt = null; // une nouvelle publication redevient possible, en connaissance de cause
+      _error('Cette tenue a déjà été publiée avant ta dernière retouche. Retrouve-la dans ton profil.');
+      return;
     }
     if (code == 'DAILY_DROP_GARMENT_REQUIRED' && _dropId == null) {
       // Drop injoignable à l'ouverture, ou commencé pendant la composition.
@@ -485,7 +517,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         : _isMutation && _kept == null
             ? _KeepStep(parent: _parent!, onKeep: _keep)
             : _compose(catalog, rc);
-    return PopScope(canPop: !_canRechoose, onPopInvokedWithResult: (didPop, _) { if (!didPop) _rechoose(); }, child: Scaffold(
+    return PopScope(canPop: !_canRechoose && !(_isMutation && _busy), onPopInvokedWithResult: (didPop, _) { if (!didPop) _rechoose(); }, child: Scaffold(
       appBar: _isMutation
           ? AppBar(
               backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
@@ -622,7 +654,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     return Column(children: [
       Expanded(
         child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
-          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel == null ? 330 : 390)), child: studio),
+          child: SizedBox(height: math.max(bounds.maxHeight, regionH + 300), child: studio),
         )),
       ),
       bar,

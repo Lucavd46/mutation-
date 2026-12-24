@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Tests sur l'émulateur Android de la CI, avec la vraie API et PostgreSQL. Lancé depuis apps/mobile.
+# Les captures arrivent dans apps/mobile/shots via scripts/collect_shots.py (boucle locale du runner).
+set -euo pipefail
+api=http://10.0.2.2:3000
+e2e() { flutter test "$1" --dart-define=API_BASE_URL=$api --dart-define=SHOTS_ON_RUNNER=true --reporter expanded "${@:2}"; }
+ecran() { adb shell wm size "$1"; adb shell wm density "$2"; sleep 2; adb shell wm size; adb shell wm density; }
+capture() { adb exec-out screencap -p > "shots/$1.png"; }
+mkdir -p shots
+
+# 1. Application telle qu'elle est distribuée : compilation release, installée puis ouverte.
+echo "::group::APK release : installation et démarrage"
+ORG_GRADLE_PROJECT_allowCleartext=true flutter build apk --release --target-platform android-x64 --dart-define=API_BASE_URL=$api
+ecran 1080x2340 420
+adb install -r build/app/outputs/flutter-apk/app-release.apk
+paquet=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package://p' | grep -i mutation | head -1)
+adb logcat -c
+adb shell monkey -p "$paquet" -c android.intent.category.LAUNCHER 1
+sleep 15
+capture 00-release-demarrage
+adb shell pidof "$paquet" || { echo "::error::L'APK release ne reste pas ouvert"; adb logcat -d | tail -80; exit 1; }
+if adb logcat -d | grep -E "FATAL EXCEPTION|E flutter "; then echo "::error::Erreur au démarrage de l'APK release"; exit 1; fi
+adb shell dumpsys gfxinfo "$paquet" | sed -n '1,40p' || true
+adb uninstall "$paquet"
+echo "::endgroup::"
+
+# 2. Parcours complets : compte, tenue, mutation entre comptes, trois générations, arbre, notifications.
+e2e integration_test/app_flow_test.dart
+e2e integration_test/social_flow_test.dart
+
+# 3. Tous les écrans, au format du Galaxy A56 (1080 × 2340) puis sur un petit écran (360 × 640 dp).
+e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=a56-
+ecran 720x1280 320
+e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=petit-

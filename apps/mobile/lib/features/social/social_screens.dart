@@ -286,7 +286,7 @@ class ProfileHeader extends StatelessWidget {
           if (p.isPrivate) const MuTag('PRIVÉ'),
         ]),
         const SizedBox(height: 8),
-        Text('@${p.user.handle}'.toUpperCase(), key: const Key('user.handle'), style: MuText.d1),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('@${p.user.handle}'.toUpperCase(), key: const Key('user.handle'), style: MuText.d1)),
         if ((p.bio ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(p.bio!, style: MuText.body)),
         const SizedBox(height: 12),
         Wrap(spacing: 24, runSpacing: 8, children: [

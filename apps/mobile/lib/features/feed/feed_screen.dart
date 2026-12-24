@@ -211,8 +211,9 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(genLabel(o.generation), style: MuText.d1.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx)),
-            if (o.lineageCode != null) Text(o.lineageCode!, style: MuText.mono.copyWith(color: MuColors.tx)),
-            if (o.isDemo) Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const MuTag('Démo')),
+            // Fond plein : un haut clair passe derrière ces repères.
+            if (o.lineageCode != null) Container(color: MuColors.bg, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(o.lineageCode!, style: MuText.mono.copyWith(color: MuColors.tx))),
+            if (o.isDemo) Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const ColoredBox(color: MuColors.bg, child: MuTag('Démo'))),
           ]),
           Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: LayoutBuilder(builder: (_, bounds) => ConstrainedBox(
@@ -228,8 +229,14 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                 if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
               ])),
             ))),
-            const SizedBox(width: 10),
-            SingleChildScrollView(reverse: true, child:
+            const SizedBox(width: 74),
+          ])),
+        ]),
+      ),
+      // Sur toute la hauteur, et non sous les repères : sur un petit écran, le cœur était coupé en deux.
+      Align(alignment: Alignment.bottomRight, child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 4, 12, 12),
+        child: SingleChildScrollView(reverse: true, child:
               Column(mainAxisSize: MainAxisSize.min, children: [
                 RailButton(key: Key('feed.like.${o.id}'), label: '${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', semantic: 'J\'aime, ${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, toggle: true, onTap: () => toggleLike(context, ref, o, rebuild)),
                 SizedBox(height: railGap),
@@ -261,10 +268,8 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                   },
                 ),
               ]),
-            ),
-          ])),
-        ]),
-      ),
+        ),
+      )),
     ]);
   }
 }

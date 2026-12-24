@@ -66,6 +66,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21', cache: gradle }
+      - name: Miroir de Maven Central (429 fréquents sur les runners)
+        run: mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/ci/maven-mirror.init.gradle.kts" ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
@@ -110,6 +112,7 @@ jobs:
     name: Image Docker de l'API (test local)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env: { JWT_SECRET: '' } # comme chez luca : le secret est créé par l'image
     steps:
       - uses: actions/checkout@v4
       - name: Construire et démarrer la pile locale
@@ -132,7 +135,7 @@ jobs:
   android-e2e:
     name: E2E émulateur Android
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     needs: [api]
     services:
       postgres:
@@ -158,11 +161,13 @@ jobs:
           npx prisma migrate deploy
           npm run build
           node dist/seed/seed.js
-          nohup node dist/main.js > api.log 2>&1 &
+          RATE_LIMIT_FACTOR=20 nohup node dist/main.js > api.log 2>&1 & # les parcours créent beaucoup de comptes depuis une seule adresse
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 1; done
           curl -sf http://127.0.0.1:3000/v1/health
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21', cache: gradle }
+      - name: Miroir de Maven Central (429 fréquents sur les runners)
+        run: mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/ci/maven-mirror.init.gradle.kts" ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
@@ -190,7 +195,7 @@ jobs:
           script: echo "Instantané de l'AVD créé."
       - name: Recevoir les captures sur la boucle locale du runner
         run: nohup python3 scripts/collect_shots.py > /tmp/mutation-shots.log 2>&1 &
-      - name: Parcours de bout en bout sur émulateur (alpha + social Luca → Enzo → Yuki)
+      - name: APK release, parcours de bout en bout et tournée des écrans sur émulateur
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -201,14 +206,19 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
-          script: |
-            flutter test integration_test/app_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --reporter expanded
-            flutter test integration_test/social_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000 --dart-define=SHOTS_ON_RUNNER=true --reporter expanded
-      - name: Vérifier les onze PNG du parcours
+          script: ../../scripts/ci/android_e2e.sh
+      # Démarrage de l'APK release + 11 captures du parcours social + tournée des écrans en deux formats.
+      - name: Vérifier les captures
         run: |
-          test "$(find apps/mobile/shots -name '*.png' -type f | wc -l)" -eq 11
-          file apps/mobile/shots/*.png
+          cd apps/mobile/shots
+          file *.png | head -100
+          if find . -name '*.png' -size -4k | grep .; then echo '::error::Capture vide'; exit 1; fi
+          test -f 00-release-demarrage.png
+          test "$(ls | grep -cE '^(01|02|03|04|05|06|07|07b|08|09|10)-')" -eq 11
+          test "$(ls a56-*.png | wc -l)" -ge 50
+          test "$(ls petit-*.png | wc -l)" -ge 50
       - uses: actions/upload-artifact@v4
+        if: always() # utile surtout quand un parcours échoue
         with:
           name: mutation-captures-${{ github.sha }}
           path: apps/mobile/shots/*.png

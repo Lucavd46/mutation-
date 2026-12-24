@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
+import { RateLimiter } from '../common/rate-limit';
 import { Problem } from '../common/problem';
 import { cursorDate, queryInt, queryStr, UUID_RE } from '../common/validate';
 import { Access } from '../social/access';
@@ -18,7 +19,8 @@ type Tx = Prisma.TransactionClient;
 
 @Injectable()
 export class DailyDrops {
-  constructor(private readonly db: PrismaService, private readonly access: Access, private readonly present: Present) {}
+  constructor(private readonly db: PrismaService, private readonly access: Access, private readonly present: Present,
+    private readonly limiter: RateLimiter) {}
 
   /** Fenêtre [19 h, 19 h le lendemain[ en heure civile, y compris les changements d'heure.
    *  L'horloge de PostgreSQL est aussi la source de published_at. */
@@ -107,6 +109,7 @@ export class DailyDrops {
     const rootOutfit = this.present.outfit(d.root, {
       authenticated: !!viewerId, myMutationId: d.root.children[0]?.id ?? null,
       liked: !!d.root.likes.length, saved: !!d.root.saves.length,
+      cooldown: !!viewerId && this.limiter.coolingDown(viewerId, d.root.id),
     });
     const imposed = rootOutfit.items.find(i => i.id === d.imposedItemId);
     if (!imposed) throw noDrop();

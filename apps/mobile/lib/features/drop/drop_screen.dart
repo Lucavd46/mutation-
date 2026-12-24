@@ -21,6 +21,9 @@ final _currentDrop = FutureProvider.autoDispose<DailyDrop?>((ref) async {
   }
 });
 
+/// « 2026-12-23 » → « 23/12/2026 ».
+String _day(String iso) => iso.split('-').reversed.join('/');
+
 class DailyDrop {
   DailyDrop.fromJson(Map<String, dynamic> data)
     : root = Outfit.fromJson(data['rootOutfit'] as Map<String, dynamic>),
@@ -47,6 +50,7 @@ class DailyDrop {
 
   // L'horloge du téléphone peut être décalée. Le serveur fixe le temps restant.
   Duration get remaining => duration - _clock.elapsed;
+  bool get coolingDown => root.cannotMutateReason == 'cooldown';
   bool get live => status == 'live' && remaining > Duration.zero;
   String get builderRoute => Uri(
     path: '/mutate/${root.id}',
@@ -263,7 +267,7 @@ class _Challenge extends StatelessWidget {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              MuTag(d.date),
+              MuTag(_day(d.date)),
               _Clock(drop: d, onEnd: onEnd),
             ],
           ),
@@ -331,9 +335,10 @@ class _Challenge extends StatelessWidget {
             )
           else if (d.live)
             MuButton(
-              'Participer',
+              d.coolingDown ? 'Reviens dans 10 minutes' : 'Participer',
               key: const Key('drop.enter'),
-              onPressed: () {
+              // Participation supprimée à l'instant : le serveur refuserait la tenue une fois composée.
+              onPressed: d.coolingDown ? null : () {
                 if (d.live) {
                   context.push(d.builderRoute);
                 } else {
@@ -421,7 +426,7 @@ class _ArchivesState extends ConsumerState<_Archives> {
                 ListTile(
                   title: Text(item.title, style: MuText.h2),
                   subtitle: Text(
-                    '${item.date} · ${item.count} participation${item.count > 1 ? 's' : ''}',
+                    '${_day(item.date)} · ${item.count} participation${item.count > 1 ? 's' : ''}',
                     style: MuText.sm,
                   ),
                   trailing: const Icon(Icons.arrow_forward),

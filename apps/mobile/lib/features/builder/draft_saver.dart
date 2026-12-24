@@ -1,3 +1,4 @@
+import 'dart:convert';
 import '../../core/api.dart';
 
 /// Enregistrement d'UN brouillon : une requête à la fois, la dernière version en attente part ensuite.
@@ -56,6 +57,29 @@ class DraftSaver {
 
   /// Oublie la version en attente (la requête en vol, elle, se termine).
   void dropPending() => _pending = null;
+}
+
+/// Copie sur le téléphone de la tenue que le serveur n'a pas reçue (hors ligne, session perdue, app tuée).
+/// Une par compte et par studio (CRÉER, ou mutation d'une tenue donnée) ; jamais proposée à un autre compte.
+class UnsentDrafts {
+  UnsentDrafts(this._store, this.owner, this.parentId);
+  final TokenStore _store;
+  final String owner;
+  final String? parentId;
+  String get _key => 'draft.unsent.$owner.${parentId ?? 'new'}';
+
+  Future<void> keep(String? draftId, Map<String, dynamic> payload) => _store.write(_key, jsonEncode({'id': draftId, 'payload': payload}));
+  Future<void> clear() => _store.write(_key, null);
+  Future<({String? id, Map<String, dynamic> payload})?> read() async {
+    final raw = await _store.read(_key);
+    if (raw == null) return null;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return (id: j['id'] as String?, payload: (j['payload'] as Map).cast<String, dynamic>());
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// Statut court affiché au-dessus du canvas. Le travail reste toujours à l'écran.

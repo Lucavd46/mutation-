@@ -153,7 +153,7 @@ class WardrobeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-        title: Text('MON DRESSING', style: MuText.d3),
+        title: Text('MON DRESSING', style: MuText.mono),
       ),
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

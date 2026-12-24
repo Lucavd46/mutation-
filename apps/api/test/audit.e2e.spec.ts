@@ -373,6 +373,21 @@ describe('notifications', () => {
     await call('DELETE', `/outfits/${kids[4].id}`, us[4].token);
     expect((await list())[0]).toEqual([1, look.id]);
   });
+
+  it('suppressions et mutations simultanées : le groupe reste juste (B-053)', async () => {
+    const [a, ...us] = await many(11);
+    const look = await publish(a, [fam('TOP'), fam('BOTTOM'), fam('FOOTWEAR')]);
+    const go = (u: User, i: number) => mutate(u, look.id, fam('BOTTOM'), [fam('TOP', 1 + i), fam('BOTTOM'), fam('FOOTWEAR', 1)]);
+    const kids: any[] = [];
+    for (const [i, u] of us.slice(0, 7).entries()) kids.push((await go(u, i)).body);
+    const res = await Promise.all([
+      ...us.slice(7).map((u, i) => go(u, 7 + i)), // 3 de plus dans le groupe
+      ...[3, 4].map((i) => call('DELETE', `/outfits/${kids[i].id}`, us[i].token)), // 2 de moins
+    ]);
+    expect(res.map((r) => r.status)).toEqual([201, 201, 201, 204, 204]);
+    const group = await db.notification.findFirstOrThrow({ where: { recipientId: a.id, groupKey: `mutated:${look.id}` } });
+    expect([group.groupCount, new Set((group.payload as any).actorIds).size]).toEqual([5, 5]);
+  });
 });
 
 it('Pour toi : utilise les univers choisis tant que l’ADN est vide (1.16)', async () => {
@@ -525,6 +540,16 @@ describe('limites de débit', () => {
     expect((await call('GET', `/outfits/${root.id}`, u.token, undefined, {}, a)).body.viewer).toMatchObject({ canMutate: false, cannotMutateReason: 'cooldown' });
     await again();
     expect((await again()).body.code).toBe('RATE_LIMITED');
+    // Le Drop l'annonce aussi : « Participer » ne mène pas à un refus après composition.
+    const v = await register();
+    const drop = async () => (await call('GET', '/daily-drops/current', v.token, undefined, {}, a)).body;
+    const d = await drop();
+    const kept = d.imposedGarment.id;
+    const other = (f: string) => d.imposedGarment.family === f ? kept : G.find((g) => g.family === f && !d.rootOutfit.items.some((x: any) => x.garment.id === g.id))!.id;
+    const entry = await call('POST', `/outfits/${d.rootOutfit.id}/mutations`, v.token, { items: items(other('TOP'), other('BOTTOM'), other('FOOTWEAR')), inheritedGarmentId: kept }, {}, a);
+    expect(entry.status).toBe(201);
+    expect((await call('DELETE', `/outfits/${entry.body.id}`, v.token, undefined, {}, a)).status).toBe(204);
+    expect((await drop()).rootOutfit.viewer).toMatchObject({ canMutate: false, cannotMutateReason: 'cooldown' });
     expect((await call('POST', '/outfits', author.token, { items: items(fam('TOP'), fam('BOTTOM'), fam('FOOTWEAR')) }, {}, a)).status).toBe(201);
   });
 });

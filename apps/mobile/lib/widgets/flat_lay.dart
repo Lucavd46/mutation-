@@ -48,13 +48,19 @@ class FlatLay extends ConsumerWidget {
         Positioned.fromRect(
           rect: frame,
           child: ClipRect(child: Stack(children: [
-            for (final t in [...pl]..sort((a, b) => a.z.compareTo(b.z)))
+            // L'étiquette passe après toutes les pièces : une veste posée au-dessus ne la coupe pas.
+            for (final (t, tag) in [
+              for (final t in [...pl]..sort((a, b) => a.z.compareTo(b.z))) (t, false),
+              if (highlightInherited && !compact)
+                for (final t in pl) if (byId[t.garment.id]?.isInherited ?? false) (t, true),
+            ])
               Positioned.fromRect(
                 rect: rectFor(t, frame.size),
                 child: Transform.rotate(
                   angle: t.rotation * 3.141592653589793 / 180,
                   child: Builder(builder: (_) {
                     final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
+                    if (tag) return _InheritedTag(piece: p);
                     return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact, fullResolution: fullResolution);
                   }),
                 ),
@@ -130,24 +136,38 @@ class FlatLayPiece extends StatelessWidget {
         );
         if (!highlight) return inner;
         // Le cadre épouse la partie visible du vêtement, pas le carré transparent de l'image.
-        final box = garmentBox(piece.garment);
-        final margin = compact ? 2.0 : 6.0;
-        final r = Rect.fromLTWH(box.left * side, box.top * side, box.width * side, box.height * side).inflate(margin);
+        final r = frameOf(piece.garment, side, compact ? 2 : 6);
         return Stack(clipBehavior: Clip.none, children: [
           Positioned.fill(child: inner),
           Positioned.fromRect(
             rect: r,
             child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: MuColors.acc, width: 1.4)))),
           ),
-          if (!compact)
-            Positioned(
-              left: r.left, bottom: side - r.bottom, // en bas : le haut recouvre la ceinture
-              child: Container(
-                color: MuColors.acc,
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                child: Text(piece.survivalStreak > 1 ? 'HÉRITÉE · SURVIE ×${piece.survivalStreak}' : 'HÉRITÉE', textScaler: TextScaler.noScaling, style: MuText.monoSm.copyWith(color: MuColors.onAcc, fontSize: 11)),
-              ),
+        ]);
+      });
+
+  static Rect frameOf(Garment g, double side, double margin) {
+    final box = garmentBox(g);
+    return Rect.fromLTWH(box.left * side, box.top * side, box.width * side, box.height * side).inflate(margin);
+  }
+}
+
+/// « HÉRITÉE », en bas du cadre de la pièce : le haut recouvre la ceinture.
+class _InheritedTag extends StatelessWidget {
+  const _InheritedTag({required this.piece});
+  final Piece piece;
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (_, c) {
+        final r = FlatLayPiece.frameOf(piece.garment, c.maxWidth, 6);
+        return Stack(clipBehavior: Clip.none, children: [
+          Positioned(
+            left: r.left, bottom: c.maxWidth - r.bottom,
+            child: Container(
+              color: MuColors.acc,
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              child: Text(piece.survivalStreak > 1 ? 'HÉRITÉE · SURVIE ×${piece.survivalStreak}' : 'HÉRITÉE', textScaler: TextScaler.noScaling, style: MuText.monoSm.copyWith(color: MuColors.onAcc, fontSize: 11)),
             ),
+          ),
         ]);
       });
 }

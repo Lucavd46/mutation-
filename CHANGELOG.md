@@ -1,4 +1,17 @@
 # CHANGELOG
+## [0.5.1] — 2026-12-24 · reprise du sprint 3
+
+Détail et preuves : `docs/AUDIT_SPRINT3.md`.
+### Corrigé
+- API : mutations simultanées, vie privée des photos importées, comptes privés, jeton expiré, blocage, notifications regroupées, comptes suspendus, entrées invalides en 400.
+- App : reprise de la mutation après inscription, données d'un ancien compte, mode hors ligne au démarrage, légende du studio, gestes sur une pièce tournée, brouillons, retour Android, TalkBack, débordements sur petit écran, feuille de réactions.
+- Catalogue : 95 images corrigées, logos retirés, noms et couleurs vérifiés.
+### Ajouté
+- Supprimer sa tenue, écrans Collections et Comptes bloqués, synthèse des réactions, recherche par plusieurs mots avec filtres couleur et univers, idempotence et limites de débit, gain d'XP affiché à la publication, réglages du profil.
+- CI : APK release réellement démarré, tournée de tous les écrans en deux formats sur l'émulateur, contrôle du catalogue.
+### Changé
+- Fil plein écran, vêtements à l'échelle avec contour et ombre, studio qui indique la pièce manquante. Le réglage « compte privé », les comptes bloqués et la déconnexion sont dans Profil → Réglages.
+
 ## Sprint 3 · Catalogue et recherche
 
 - Ajout de 121 photos CC0 pour atteindre 200 pièces. Pagination par curseur pour les clients de l’API.

@@ -46,12 +46,21 @@ export class NotificationsService {
     });
   }
 
+  /** Sans ce verrou, des likes ou des mutations simultanés créent chacun leur ligne. */
+  private lock(tx: Prisma.TransactionClient, recipientId: string, groupKey: string) {
+    return tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${recipientId}:${groupKey}`}, 0))`;
+  }
+
+  /** À prendre avant tout verrou de ligne : `guarded` tient ce verrou quand il attend la ligne de la tenue. */
+  lockMutations(tx: Prisma.TransactionClient, recipientId: string, parentId: string) {
+    return this.lock(tx, recipientId, `mutated:${parentId}`);
+  }
+
   private async guarded(n: Note, run: (tx: Prisma.TransactionClient) => Promise<void>) {
     if (!n.recipientId || n.recipientId === n.actorId) return;
     try {
       await this.db.$transaction(async (tx) => {
-        // Sans ce verrou, des likes simultanés créent chacun leur ligne.
-        if (n.groupKey) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${n.recipientId}:${n.groupKey}`}, 0))`;
+        if (n.groupKey) await this.lock(tx, n.recipientId!, n.groupKey);
         const pref = await tx.notificationPreference.findUnique({ where: { userId_type: { userId: n.recipientId!, type: n.type } } });
         if (pref?.inApp !== false) await run(tx);
       }, TX);

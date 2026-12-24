@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +19,7 @@ Map<String, dynamic> _outfit(String id, List<Garment> pieces) => {
 class _DropApi extends FakeApi {
   final old = [g('p-tee', Family.top), g('p-jean', Family.bottom), g('p-shoes', Family.footwear)];
   bool dropLive = true, dropReachable = true, catalogDown = false, parentDown = false;
+  Completer<void>? gate;
   final sent = <String?>[];
   final srv = <Draft>[];
 
@@ -39,6 +41,7 @@ class _DropApi extends FakeApi {
   @override
   Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId, String? idempotencyKey}) async {
     sent.add(dailyDropId);
+    await gate?.future;
     if (dailyDropId != null && !dropLive) throw ApiError(409, 'DAILY_DROP_CLOSED', 'Terminé');
     if (dropLive && inheritedGarmentId != 'p-jean') throw ApiError(422, 'DAILY_DROP_GARMENT_REQUIRED', 'Pièce imposée');
     return Outfit.fromJson(_outfit('child', old));
@@ -172,5 +175,20 @@ void main() {
     expect(k('canvas.tee'), findsOneWidget);
     expect(k('canvas.p-shoes'), findsNothing);
     await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('B-050 · retour Android pendant la publication d\'une mutation : l\'écran attend la réponse', (t) async {
+    final api = _DropApi()..gate = Completer();
+    await _pump(t, api, '/mutate/root');
+    await _addTopAndShoes(t);
+    await t.tap(k('builder.publish'));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(api.sent, ['drop']);
+    await t.binding.handlePopRoute();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byType(BuilderScreen), findsOneWidget);
+    api.gate!.complete();
+    await t.pumpAndSettle();
+    expect(find.text('ARBRE child'), findsOneWidget);
   });
 }

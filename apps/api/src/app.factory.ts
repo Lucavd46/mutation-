@@ -6,8 +6,16 @@ import { AppModule } from './app.module';
 
 export const STATIC_DIR = join(__dirname, '..', 'static');
 
+/** Derrière un proxy, TRUST_PROXY = adresse(s) ou CIDR du proxy, séparés par des virgules. Absent : X-Forwarded-For est
+ *  ignoré, sinon n'importe qui falsifierait son adresse et contournerait les limites de débit. */
+export function trustProxy(raw = process.env.TRUST_PROXY): boolean | string {
+  const v = raw?.trim();
+  if (!v || v === 'false') return false;
+  return v === 'true' ? true : v;
+}
+
 export async function createApp(logger = true): Promise<NestFastifyApplication> {
-  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter({ trustProxy: true }), { logger: logger ? undefined : false });
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, new FastifyAdapter({ trustProxy: trustProxy() }), { logger: logger ? undefined : false });
   app.setGlobalPrefix('v1', { exclude: ['static/(.*)'] });
   app.enableCors({ origin: true });
   // Fichiers du catalogue maison (photos CC0 détourées) — remplacés par un CDN plus tard.

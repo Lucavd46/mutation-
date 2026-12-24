@@ -14,6 +14,7 @@ export class Problem extends HttpException {
     readonly detail?: string,
     readonly errors?: FieldError[],
     readonly extra?: Record<string, unknown>,
+    readonly headers?: Record<string, string>,
   ) {
     super(title, status);
   }
@@ -103,6 +104,7 @@ export class ProblemFilter implements ExceptionFilter {
     if (p.detail) body.detail = p.detail;
     if (p.errors) body.errors = p.errors;
     if (p.extra) Object.assign(body, p.extra);
+    if (p.headers) reply.headers(p.headers);
     reply.status(p.getStatus()).header('content-type', 'application/problem+json').send(body);
   }
 }

@@ -3,10 +3,11 @@ import { CritiqueTag, ReportReason, ReportTargetType } from '../generated/prisma
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
 import { fromDbError, Problem } from '../common/problem';
-import { HANDLE_RE, UUID_RE, V } from '../common/validate';
+import { decodeCursor, encodeCursor, HANDLE_RE, queryInt, UUID_RE, V } from '../common/validate';
 import { AuthUser, CurrentUser, Public } from '../auth/auth.guard';
 import { OutfitsService } from '../outfits/outfits.service';
-import { Access, notFoundUser } from './access';
+import { Access, notFoundOutfit, notFoundUser } from './access';
+import { retryOnConflict, TX } from '../common/retry';
 import { NotificationsService } from './notifications';
 
 const CRITIQUE_TAGS = Object.values(CritiqueTag) as string[];
@@ -23,16 +24,19 @@ export class SocialService {
 
   // ---------------------------------------------------------------- likes / saves
   async like(userId: string, outfitId: string, on: boolean) {
-    const o = await this.access.visibleOutfit(outfitId, userId);
+    if (!UUID_RE.test(outfitId)) throw notFoundOutfit();
+    // Retirer reste possible même si la tenue est devenue invisible (compte privé, blocage).
     if (!on) { await this.db.like.deleteMany({ where: { userId, outfitId } }); return; }
+    const o = await this.access.visibleOutfit(outfitId, userId);
     // createMany + skipDuplicates : idempotent, aucun doublon même en double-tap concurrent.
     const r = await this.db.like.createMany({ data: [{ userId, outfitId }], skipDuplicates: true });
     if (r.count) await this.notes.notify({ recipientId: o.authorId, actorId: userId, type: 'LIKES_GROUPED', outfitId, groupKey: `likes:${outfitId}`, data: { lineageOutfitId: outfitId } });
   }
 
   async save(userId: string, outfitId: string, on: boolean) {
-    await this.access.visibleOutfit(outfitId, userId);
+    if (!UUID_RE.test(outfitId)) throw notFoundOutfit();
     if (!on) { await this.db.save.deleteMany({ where: { userId, outfitId } }); return; }
+    await this.access.visibleOutfit(outfitId, userId);
     await this.db.save.createMany({ data: [{ userId, outfitId }], skipDuplicates: true });
   }
 
@@ -80,7 +84,8 @@ export class SocialService {
     const status = t.profile.isPrivate ? 'PENDING' : 'ACCEPTED';
     const r = await this.db.follow.createMany({ data: [{ followerId: userId, followeeId: targetId, status }], skipDuplicates: true });
     if (r.count) {
-      await this.notes.notify({ recipientId: targetId, actorId: userId, type: status === 'PENDING' ? 'FOLLOW_REQUEST' : 'NEW_FOLLOWER' });
+      // Clé par personne : suivre et ne plus suivre en boucle ne crée pas plusieurs alertes.
+      await this.notes.notify({ recipientId: targetId, actorId: userId, type: status === 'PENDING' ? 'FOLLOW_REQUEST' : 'NEW_FOLLOWER', groupKey: `${status === 'PENDING' ? 'request' : 'follow'}:${userId}` });
       return { status: status.toLowerCase() };
     }
     const f = await this.db.follow.findUnique({ where: { followerId_followeeId: { followerId: userId, followeeId: targetId } } });
@@ -94,7 +99,7 @@ export class SocialService {
 
   async followRequests(userId: string) {
     const rows = await this.db.follow.findMany({
-      where: { followeeId: userId, status: 'PENDING' }, orderBy: { createdAt: 'desc' }, take: 100,
+      where: { followeeId: userId, status: 'PENDING', follower: { status: 'ACTIVE' } }, orderBy: { createdAt: 'desc' }, take: 100,
       include: { follower: { select: { id: true, role: true, profile: true } } },
     });
     return { data: rows.filter((r) => r.follower.profile).map((r) => ({ user: this.present.user(r.follower, r.follower.profile!), createdAt: r.createdAt.toISOString() })) };
@@ -102,32 +107,38 @@ export class SocialService {
 
   async answerRequest(userId: string, followerId: string, accept: boolean) {
     if (!UUID_RE.test(followerId)) throw notFoundUser();
-    const where = { followerId_followeeId: { followerId, followeeId: userId } };
-    const f = await this.db.follow.findUnique({ where });
-    if (!f || f.status !== 'PENDING') throw new Problem(404, 'FOLLOW_REQUEST_NOT_FOUND', 'Demande introuvable');
-    if (accept) {
-      await this.db.follow.update({ where, data: { status: 'ACCEPTED' } });
-      await this.notes.notify({ recipientId: followerId, actorId: userId, type: 'NEW_FOLLOWER', data: { accepted: true } });
-    } else await this.db.follow.delete({ where });
+    // La condition PENDING est dans l'écriture : de deux réponses simultanées, une seule agit.
+    const where = { followerId, followeeId: userId, status: 'PENDING' as const };
+    const { count } = accept ? await this.db.follow.updateMany({ where, data: { status: 'ACCEPTED' } }) : await this.db.follow.deleteMany({ where });
+    if (!count) throw new Problem(404, 'FOLLOW_REQUEST_NOT_FOUND', 'Demande introuvable');
+    if (accept) await this.notes.notify({ recipientId: followerId, actorId: userId, type: 'NEW_FOLLOWER', data: { accepted: true } });
   }
 
   async followList(viewerId: string | undefined, userId: string, dir: 'followers' | 'following', cursor?: string, limitRaw?: string) {
     const u = await this.access.activeUser(userId, viewerId);
     if (!(await this.access.canSeeProfileContent(viewerId, userId, u.profile.isPrivate))) throw new Problem(403, 'PROFILE_PRIVATE', 'Ce compte est privé');
-    const limit = Math.min(Math.max(Number(limitRaw) || 30, 1), 100);
-    const skip = Math.max(Number(cursor) || 0, 0);
+    const limit = queryInt('limit', limitRaw, 30, 1, 100);
+    const c = decodeCursor(cursor);
     const blocked = await this.access.blockedIds(viewerId);
-    const where = dir === 'followers'
-      ? { followeeId: userId, status: 'ACCEPTED' as const, follower: { status: 'ACTIVE' as const }, ...(blocked.length ? { followerId: { notIn: blocked } } : {}) }
-      : { followerId: userId, status: 'ACCEPTED' as const, followee: { status: 'ACTIVE' as const }, ...(blocked.length ? { followeeId: { notIn: blocked } } : {}) };
+    // Curseur (date, id de la personne) : une arrivée ou un départ entre deux pages ne décale rien.
+    const [mine, other] = dir === 'followers' ? ['followeeId', 'followerId'] as const : ['followerId', 'followeeId'] as const;
     const rows = await this.db.follow.findMany({
-      where, orderBy: [{ createdAt: 'desc' }, { followerId: 'asc' }, { followeeId: 'asc' }], skip, take: limit + 1,
+      where: {
+        [mine]: userId, status: 'ACCEPTED', [dir === 'followers' ? 'follower' : 'followee']: { status: 'ACTIVE' },
+        AND: [
+          blocked.length ? { [other]: { notIn: blocked } } : {},
+          c ? { OR: [{ createdAt: { lt: c.at } }, { createdAt: c.at, [other]: { lt: c.id } }] } : {},
+        ],
+      },
+      orderBy: [{ createdAt: 'desc' }, { [other]: 'desc' }], take: limit + 1,
       include: { follower: { select: { id: true, role: true, profile: true } }, followee: { select: { id: true, role: true, profile: true } } },
     });
     const page = rows.slice(0, limit);
+    const last = page[page.length - 1];
+    const hasMore = rows.length > limit;
     return {
       data: page.map((r) => (dir === 'followers' ? r.follower : r.followee)).filter((x) => x.profile).map((x) => this.present.user(x, x.profile!)),
-      page: { nextCursor: rows.length > limit ? String(skip + limit) : null, hasMore: rows.length > limit },
+      page: { nextCursor: hasMore ? encodeCursor(last.createdAt, last[other]) : null, hasMore },
     };
   }
 
@@ -208,18 +219,20 @@ export class SocialService {
 
   async updateProfile(userId: string, body: any) {
     const v = new V(body);
-    const displayName = v.str('displayName', { optional: true, min: 1, max: 40 });
+    const displayName = v.str('displayName', { optional: true, min: 1, max: 40, trim: true });
     const bio = v.str('bio', { optional: true, max: 160 });
     const isPrivate = body?.isPrivate;
     if (isPrivate !== undefined && typeof isPrivate !== 'boolean') v.add('isPrivate', 'TYPE');
     v.done();
-    await this.db.$transaction(async (tx) => {
+    await retryOnConflict(() => this.db.$transaction(async (tx) => {
       await tx.profile.update({ where: { userId }, data: { ...(displayName !== undefined ? { displayName } : {}), ...(bio !== undefined ? { bio } : {}), ...(isPrivate !== undefined ? { isPrivate } : {}) } });
       // Compte privé : tenues réservées aux abonnés acceptés (et inversement au retour en public).
+      // Verrou par id, comme à la publication : une mutation en cours sur l'une de ces tenues ne s'interbloque pas.
+      if (isPrivate !== undefined) await tx.$queryRaw`SELECT 1 AS ok FROM outfits WHERE author_id = ${userId}::uuid ORDER BY id FOR NO KEY UPDATE`;
       if (isPrivate !== undefined) await tx.outfit.updateMany({ where: { authorId: userId, status: 'PUBLISHED' }, data: { visibility: isPrivate ? 'FOLLOWERS' : 'PUBLIC' } });
       // Repasser en public accepte les demandes en attente.
       if (isPrivate === false) await tx.follow.updateMany({ where: { followeeId: userId, status: 'PENDING' }, data: { status: 'ACCEPTED' } });
-    });
+    }, TX));
     return this.publicProfile(userId, userId);
   }
 
@@ -235,11 +248,10 @@ export class SocialService {
 
   private parseCollection(body: any, partial: boolean) {
     const v = new V(body);
-    const title = v.str('title', { optional: partial, min: 1, max: 60 })?.trim();
+    const title = v.str('title', { optional: partial, min: 1, max: 60, trim: true });
     const description = v.str('description', { optional: true, max: 200 });
     const vis = body?.visibility;
     if (vis !== undefined && vis !== 'private' && vis !== 'public') v.add('visibility', 'ENUM');
-    if (title !== undefined && !title) v.add('title', 'TOO_SHORT');
     v.done();
     return { title, description, visibility: vis === undefined ? undefined : (vis.toUpperCase() as 'PRIVATE' | 'PUBLIC') };
   }
@@ -281,10 +293,16 @@ export class SocialService {
     } catch (e) { throw fromDbError(e) ?? e; }
   }
 
+  /** Une collection publique suit la confidentialité de son propriétaire (compte privé, blocage, suspension). */
+  private async ownerVisible(viewerId: string | undefined, ownerId: string) {
+    const u = await this.access.activeUser(ownerId, viewerId).catch(() => null);
+    return !!u && this.access.canSeeProfileContent(viewerId, ownerId, u.profile.isPrivate);
+  }
+
   async collection(viewerId: string | undefined, id: string, cursor?: string, limit?: string) {
     if (!UUID_RE.test(id)) throw new Problem(404, 'COLLECTION_NOT_FOUND', 'Collection introuvable');
     const c = await this.db.collection.findUnique({ where: { id } });
-    if (!c || (c.ownerId !== viewerId && (c.visibility !== 'PUBLIC' || (await this.access.isBlocked(viewerId, c.ownerId))))) throw new Problem(404, 'COLLECTION_NOT_FOUND', 'Collection introuvable');
+    if (!c || (c.ownerId !== viewerId && (c.visibility !== 'PUBLIC' || !(await this.ownerVisible(viewerId, c.ownerId))))) throw new Problem(404, 'COLLECTION_NOT_FOUND', 'Collection introuvable');
     return { collection: this.presentCollection(c), outfits: await this.outfits.pageOf({ collectionItems: { some: { collectionId: id } } }, cursor, limit, viewerId) };
   }
 }

@@ -5,6 +5,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { PrismaService } from '../prisma.service';
 import { Problem } from '../common/problem';
 import { Present } from '../common/present';
+import { LOGIN_FAILURES, RateLimiter } from '../common/rate-limit';
 
 const ACCESS_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000;
@@ -18,7 +19,8 @@ export interface RegisterInput {
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly db: PrismaService, private readonly jwt: JwtService, private readonly present: Present) {}
+  constructor(private readonly db: PrismaService, private readonly jwt: JwtService, private readonly present: Present,
+    private readonly limiter: RateLimiter) {}
 
   /** Âge en années révolues à la date du jour (D-006 : minimum 15 ans). */
   /** Mineur tant que le mois des 18 ans n'est pas TERMINÉ : seule l'année et le mois sont connus (D-006, D-030). */
@@ -69,12 +71,17 @@ export class AuthService {
     return this.openSession(user.id, userAgent);
   }
 
-  async login(emailRaw: string, password: string, userAgent?: string) {
+  async login(emailRaw: string, password: string, userAgent?: string, ip = '') {
     const email = emailRaw.trim().toLowerCase();
+    const who = `${ip}|${email}`;
+    // Compté avant la vérification (des essais simultanés ne passent pas), remis à zéro en cas de succès.
+    this.limiter.check(LOGIN_FAILURES, who);
+    this.limiter.count(LOGIN_FAILURES, who);
     const user = await this.db.user.findUnique({ where: { email } });
     // Même coût argon2 que l'e-mail existe ou non (pas d'énumération des comptes par le temps de réponse).
     const ok = await argon2.verify(user?.passwordHash ?? (await DUMMY_HASH), password) && !!user?.passwordHash;
     if (!user || !ok) throw new Problem(401, 'INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect');
+    this.limiter.reset(LOGIN_FAILURES, who);
     if (user.status !== 'ACTIVE') throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
     return this.openSession(user.id, userAgent);
   }

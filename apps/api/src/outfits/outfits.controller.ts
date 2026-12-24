@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Headers, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { AuthUser, CurrentUser, Public } from '../auth/auth.guard';
 import { OutfitsService } from './outfits.service';
 import { DailyDrops } from './daily-drops';
 import { Progress } from './progress';
+import { RateLimit } from '../common/rate-limit';
 
 @Controller()
 export class OutfitsController {
@@ -29,9 +30,9 @@ export class OutfitsController {
     return this.progress.read(u.id);
   }
 
-  @Post('outfits') @HttpCode(201)
-  publish(@CurrentUser() u: AuthUser, @Body() body: any) {
-    return this.outfits.publish(u.id, this.outfits.parse(body, false));
+  @RateLimit('publish', 20, 60_000, 'user') @Post('outfits') @HttpCode(201)
+  publish(@CurrentUser() u: AuthUser, @Body() body: any, @Headers('idempotency-key') key?: string) {
+    return this.outfits.publish(u.id, this.outfits.parse(body, false), undefined, key);
   }
 
   @Public() @Get('outfits/:id')
@@ -39,9 +40,14 @@ export class OutfitsController {
     return this.outfits.get(id, u?.id);
   }
 
-  @Post('outfits/:id/mutations') @HttpCode(201)
-  async mutate(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() body: any, @Res({ passthrough: true }) res: FastifyReply) {
-    const child = await this.outfits.publish(u.id, this.outfits.parse(body, true), id);
+  @Delete('outfits/:id') @HttpCode(204)
+  remove(@Param('id') id: string, @CurrentUser() u: AuthUser) {
+    return this.outfits.remove(u.id, id);
+  }
+
+  @RateLimit('publish', 20, 60_000, 'user') @Post('outfits/:id/mutations') @HttpCode(201)
+  async mutate(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body() body: any, @Res({ passthrough: true }) res: FastifyReply, @Headers('idempotency-key') key?: string) {
+    const child = await this.outfits.publish(u.id, this.outfits.parse(body, true), id, key);
     res.header('location', `/v1/outfits/${child.id}`);
     return child;
   }

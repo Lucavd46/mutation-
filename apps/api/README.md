@@ -29,8 +29,32 @@ Base : n'importe quel PostgreSQL ≥ 16 avec l'extension `vector` (paquet `postg
 | `GET /v1/catalog/garments` · `categories` · `universes` | catalogue maison |
 | `POST /v1/outfits` | publier une tenue racine (G0) |
 | `GET /v1/outfits/{id}` | tenue + état du lecteur (`canMutate`, `myMutationId`) |
+| `DELETE /v1/outfits/{id}` | suppression par l'auteur : physique, ou nœud fantôme s'il y a des mutations |
 | `POST /v1/outfits/{id}/mutations` · `GET` | muter (garder exactement 1 pièce principale) · enfants directs |
 | `GET /v1/outfits/{id}/lineage` | Fashion DNA : ancêtres, sous-arbre (`depth`, `limit`), statistiques |
 | `GET /v1/feed` · `/v1/me/outfits` · `/v1/users/{id}/outfits` | fils paginés par curseur |
 
-Écarts connus avec le contrat (voir `BUGS.md`) : pas encore d'upload ni de rendu de couverture (`coverUploadId` facultatif, `cover: null`), validation manuelle au lieu d'Ajv compilé depuis le contrat (D-017), pas d'`Idempotency-Key`, pas de rate limiting, worker de statistiques remplacé par une mise à jour synchrone.
+## Limites de débit et proxy
+
+Compteurs **en mémoire** (`src/common/rate-limit.ts`) : une seule instance d'API, remis à zéro au redémarrage.
+
+| Action | Limite |
+|---|---|
+| Inscription | 30 par heure et par adresse IP |
+| Connexion | 30 par minute et par IP ; 10 échecs par quart d'heure pour un même couple IP + e-mail |
+| Refresh | 60 par minute et par IP |
+| Publication et mutation (ensemble) | 20 par minute et par compte |
+| Envoi de photo (ticket, puis contenu) | 30 par 10 minutes et par compte, chacun |
+| Refaire une mutation supprimée | 10 minutes après la suppression |
+
+- `RATE_LIMIT_FACTOR` multiplie les limites (défaut `1`, `10` = dix fois plus, `0` = désactivées, pour les tests et la CI).
+- `TRUST_PROXY` : adresse(s) IP ou CIDR du proxy, séparées par des virgules (`loopback` accepté). Vide par défaut : `X-Forwarded-For` est ignoré. **À renseigner derrière un proxy**, sinon tous les clients partagent la même adresse et la même limite.
+- `UPLOAD_DIR` : dossier des photos importées.
+
+## Règles d'écriture
+
+Toute transaction qui touche une tenue prend ses verrous dans le même ordre : profil → lignée → tenues (par id) → pièces (par id). S'en écarter ramène les interblocages (`test/audit.e2e.spec.ts`, « concurrence »).
+
+## Écarts connus avec le contrat
+
+Voir `BUGS.md`. **Suppression de compte absente** (`DELETE /v1/me` et `/v1/me/deletion/cancel` répondent 404) : elle dépend de la conservation des données (D-030) ; la fonction SQL `user_purge` existe. `PATCH /v1/outfits/{id}` et `GET /v1/catalog/garments/{id}` absents. Pas de rendu de couverture (`cover: null`), validation manuelle au lieu d'Ajv compilé depuis le contrat (D-017), worker de statistiques remplacé par une mise à jour synchrone, purge des envois abandonnés faite à l'envoi suivant du même compte.

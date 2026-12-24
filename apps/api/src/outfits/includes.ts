@@ -5,12 +5,12 @@ export const garmentInclude = {
   styleTags: { include: { styleTag: true } },
 } as const;
 
-/** Auteur : jamais l'e-mail, le hash ni la date de naissance (minimisation). */
-export const authorInclude = { select: { id: true, role: true, profile: true } } as const;
+/** `status` sert au contrôle d'accès et n'est jamais renvoyé. Auteur : jamais l'e-mail, le hash ni la date de naissance (minimisation). */
+export const authorInclude = { select: { id: true, role: true, status: true, profile: true } } as const;
 
 export const outfitInclude = {
   author: authorInclude,
-  parent: { select: { id: true, status: true, author: authorInclude } },
+  parent: { select: { id: true, status: true, visibility: true, deletedAt: true, authorId: true, author: authorInclude } },
   root: { select: { lineage: { select: { code: true } } } },
   lineage: { select: { code: true } },
   styleTags: { include: { styleTag: true } },

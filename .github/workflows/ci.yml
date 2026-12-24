@@ -21,6 +21,7 @@ concurrency:
 env:
   NODE_VERSION: '22'
   FLUTTER_VERSION: '3.50.3'
+  EMULATEUR: '14472402' # B-058 : la version 37.3.10 se fige puis s'arrête sur le petit écran
   DATABASE_URL: postgresql://mutation:mutation@127.0.0.1:5432/mutation
   JWT_SECRET: ci-only-secret-0123456789abcdef0123456789
 
@@ -133,10 +134,19 @@ jobs:
         run: docker compose logs --tail 80 api || true
 
   android-e2e:
-    name: E2E émulateur Android
+    name: E2E émulateur Android (${{ matrix.essai }})
     runs-on: ubuntu-latest
     timeout-minutes: 75
     needs: [api]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { essai: parcours, partie: parcours, ecran: '' }
+          # Provisoire : trois essais pour vérifier B-058, un seul ensuite.
+          - { essai: petit, partie: petit, ecran: '-skin 720x1280' }
+          - { essai: petit-2, partie: petit, ecran: '-skin 720x1280' }
+          - { essai: petit-3, partie: petit, ecran: '-skin 720x1280' }
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -180,11 +190,12 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-google_apis-x86_64-pixel_6
+          key: avd-34-google_apis-x86_64-pixel_6-emu${{ env.EMULATEUR }}
       - name: Créer l'instantané de l'AVD
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          emulator-build: ${{ env.EMULATEUR }}
           api-level: 34
           target: google_apis
           arch: x86_64
@@ -198,37 +209,26 @@ jobs:
       - name: Relever la mémoire du runner (arrêts de l'émulateur, B-058)
         run: |
           nohup sh -c 'while :; do echo "$(date +%T) libre=$(awk "/MemAvailable/{print int(\$2/1024)}" /proc/meminfo)Mo $(ps -eo rss,comm --sort=-rss | head -4 | tail -3 | awk "{printf \"%s=%dMo \", \$2, \$1/1024}")"; sleep 15; done' > /tmp/memoire.log 2>&1 &
-      - name: APK release, parcours de bout en bout et tournée des écrans sur émulateur
+      - name: Tests sur l'émulateur
         uses: reactivecircus/android-emulator-runner@v2
         with:
+          emulator-build: ${{ env.EMULATEUR }}
           api-level: 34
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: true
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot ${{ matrix.ecran }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
-          script: ../../scripts/ci/android_e2e.sh parcours
-      - name: Tous les écrans sur un petit écran réel de 720 × 1280
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 34
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          disable-animations: true
-          force-avd-creation: false
-          emulator-options: -no-snapshot -skin 720x1280 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          working-directory: apps/mobile
-          script: ../../scripts/ci/android_e2e.sh petit
+          script: ../../scripts/ci/android_e2e.sh ${{ matrix.partie }}
       - name: Mémoire et arrêts forcés
         if: always()
         run: cat /tmp/memoire.log; sudo dmesg | grep -iE 'oom|killed process|segfault' || echo "Aucun arrêt forcé par le noyau."
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: emulateur-arret-${{ github.sha }}
+          name: emulateur-arret-${{ matrix.essai }}-${{ github.sha }}
           path: /tmp/android-runner/emu-crash*
           if-no-files-found: ignore
           retention-days: 7
@@ -238,14 +238,14 @@ jobs:
           cd apps/mobile/shots
           file *.png | head -100
           if find . -name '*.png' -size -4k | grep .; then echo '::error::Capture vide'; exit 1; fi
+          if [ "${{ matrix.partie }}" = petit ]; then test "$(ls petit-*.png | wc -l)" -ge 50; exit 0; fi
           test -f 00-release-demarrage.png
           test "$(ls | grep -cE '^(01|02|03|04|05|06|07|07b|08|09|10)-')" -eq 11
           test "$(ls a56-*.png | wc -l)" -ge 50
-          test "$(ls petit-*.png | wc -l)" -ge 50
       - uses: actions/upload-artifact@v4
         if: always() # utile surtout quand un parcours échoue
         with:
-          name: mutation-captures-${{ github.sha }}
+          name: mutation-captures-${{ matrix.essai }}-${{ github.sha }}
           path: apps/mobile/shots/*.png
           if-no-files-found: error
           retention-days: 14

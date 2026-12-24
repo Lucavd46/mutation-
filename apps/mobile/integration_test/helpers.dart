@@ -53,6 +53,7 @@ Future<void> typeKey(WidgetTester t, String key, String text) async {
 
 Future<void> goBack(WidgetTester t) async {
   // l'écran le plus haut de la pile porte le dernier bouton retour
+  await pumpUntil(t, find.byType(BackButton)); // la transition peut ne pas avoir commencé
   await t.tap(find.byType(BackButton).last);
   await t.pump(const Duration(milliseconds: 600));
 }

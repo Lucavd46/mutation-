@@ -70,22 +70,28 @@ void main() {
     // 3. Mutation de la tenue d'un autre utilisateur, depuis le fil
     await tapKey(t, 'nav.0');
     final feed = (await api.get('/feed', queryParameters: {'limit': 50}, options: auth)).data['data'] as List;
-    final idx = feed.indexWhere((f) => f['outfit']['author']?['handle'] != handle && f['outfit']['viewer']['canMutate'] == true);
-    expect(idx, greaterThanOrEqualTo(0), reason: 'aucune tenue d\'un autre utilisateur à muter');
-    final target = feed[idx]['outfit'] as Map;
+    final candidates = {
+      for (final f in feed)
+        if (f['outfit']['author']?['handle'] != handle && f['outfit']['viewer']['canMutate'] == true) f['outfit']['id'] as String: f['outfit'] as Map,
+    };
+    expect(candidates, isNotEmpty, reason: 'aucune tenue d\'un autre utilisateur à muter');
     // le fil de l'app a été chargé avant la publication : on le rafraîchit en tirant vers le bas
     await pumpUntil(t, find.byKey(const Key('feed.pager')));
     await t.fling(find.byKey(const Key('feed.pager')), const Offset(0, 600), 1500);
     // le rafraîchissement est terminé quand ma propre tenue est en tête du fil
     await pumpUntil(t, find.byKey(Key('feed.mutate.${mine.first['id']}')));
-    final mutateBtn = find.byKey(Key('feed.mutate.${target['id']}'));
-    for (var i = 0; i < 50 && mutateBtn.evaluate().isEmpty; i++) {
-      final visible = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.mutate.')).evaluate().map((e) => (e.widget.key as ValueKey<String>).value).toList();
-      debugPrint('fil, page $i : $visible (cible ${target['id']}, index API $idx)');
-      await t.fling(find.byKey(const Key('feed.pager')), const Offset(0, -500), 2000);
+    // Première tenue mutable rencontrée : l'ordre du fil varie d'un appel à l'autre, viser une tenue précise le rendait instable.
+    final buttons = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.mutate.'));
+    String shown() => buttons.evaluate().isEmpty ? '' : (buttons.evaluate().last.widget.key as ValueKey<String>).value.substring('feed.mutate.'.length);
+    final height = t.view.physicalSize.height / t.view.devicePixelRatio;
+    for (var i = 0; i < 50 && !candidates.containsKey(shown()); i++) {
+      await t.fling(find.byKey(const Key('feed.pager')), Offset(0, -height * 0.4), 2000);
       await t.pump(const Duration(milliseconds: 900));
+      await t.pump(const Duration(milliseconds: 300));
     }
-    await pumpUntil(t, mutateBtn);
+    expect(candidates.keys, contains(shown()));
+    final target = candidates[shown()]!;
+    final mutateBtn = find.byKey(Key('feed.mutate.${target['id']}'));
     await t.pump(const Duration(seconds: 1)); // fin de l'animation de page
     await t.tap(mutateBtn);
     await t.pump(const Duration(milliseconds: 500));

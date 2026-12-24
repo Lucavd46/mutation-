@@ -96,6 +96,9 @@ class MutationApp extends ConsumerWidget {
         theme: buildTheme(),
         scaffoldMessengerKey: messengerKey,
         routerConfig: ref.watch(routerProvider),
+        locale: const Locale('fr'),
+        supportedLocales: const [Locale('fr')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
       );
 }
 
@@ -139,19 +142,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
   Widget build(BuildContext context) {
     final pages = [const FeedScreen(), const BuilderScreen(), const ProfileScreen(), const NotificationsScreen()];
     final unread = ref.watch(unreadProvider);
-    return Scaffold(
+    // Retour Android : on revient d'abord au fil, puis on quitte l'application.
+    return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (didPop, _) { if (!didPop) setState(() => _tab = 0); }, child: Scaffold(
       body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: pages)),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
         child: SafeArea(
           top: false,
-          child: SizedBox(
+          child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: SizedBox(
             height: 60,
             child: Row(children: [
               // Ordre visuel : FIL, CRÉER, ALERTES, PROFIL (clés nav.<index de page> stables pour les tests).
               for (final (i, label, icon) in [(0, 'FIL', Icons.view_day_outlined), (1, 'CRÉER', Icons.add_box_outlined), (3, 'ALERTES', Icons.notifications_none), (2, 'PROFIL', Icons.person_outline)])
                 Expanded(
-                  child: InkWell(
+                  child: Semantics(button: true, selected: _tab == i, child: InkWell(
                     key: Key('nav.$i'),
                     onTap: () {
                       if (i > 0 && ref.read(sessionProvider).value == null) {
@@ -177,12 +181,12 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
                       const SizedBox(height: 2),
                       Text(label, style: MuText.monoSm.copyWith(color: _tab == i ? MuColors.tx : MuColors.tx3)),
                     ]),
-                  ),
+                  )),
                 ),
             ]),
-          ),
+          )),
         ),
       ),
-    );
+    ));
   }
 }

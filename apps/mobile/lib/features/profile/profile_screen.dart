@@ -30,6 +30,31 @@ class ProfileScreen extends ConsumerWidget {
     if (accept) ref.invalidate(myProfileProvider);
   }
 
+  static const _accesses = [
+    ('profile.wardrobe', 'DRESSING', Icons.checkroom_outlined, '/wardrobe'),
+    ('profile.saves', 'FAVORIS', Icons.bookmark_border, '/saves'),
+    ('profile.collections', 'COLLECTIONS', Icons.collections_bookmark_outlined, '/collections'),
+    ('profile.progress', 'PROGRÈS', Icons.trending_up, '/progress'),
+  ];
+
+  Future<void> _logout(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('TE DÉCONNECTER ?', style: MuText.d3),
+        content: const Text('Tes tenues, tes brouillons et ta progression restent sur ton compte.', style: MuText.body),
+        actions: [
+          MuButton('Rester', primary: false, expand: false, onPressed: () => Navigator.pop(d, false)),
+          MuButton('Déconnexion', key: const Key('logout.confirm'), expand: false, onPressed: () => Navigator.pop(d, true)),
+        ],
+        actionsOverflowButtonSpacing: 8,
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(sessionProvider.notifier).logout();
+    if (context.mounted) context.go('/welcome');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(sessionProvider).value;
@@ -51,10 +76,18 @@ class ProfileScreen extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              SizedBox(width: double.infinity, child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                MuTag('NIV. ${me.user.level} · ${me.user.rank}', color: MuColors.acc),
-                TextButton(key: const Key('profile.logout'), onPressed: () async { await ref.read(sessionProvider.notifier).logout(); if (context.mounted) context.go('/welcome'); }, child: const Text('DÉCONNEXION', style: MuText.monoSm)),
-              ])),
+              Row(children: [
+                Flexible(child: MuTag('NIV. ${me.user.level} · ${me.user.rank}', color: MuColors.acc)),
+                const Spacer(),
+                IconButton(
+                  key: const Key('profile.settings'), tooltip: 'Réglages', constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: const Icon(Icons.settings_outlined, color: MuColors.tx),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: MuColors.s1, shape: const RoundedRectangleBorder(),
+                    builder: (_) => _Settings(onBlocked: () => context.push('/blocked'), onLogout: () => _logout(context, ref)),
+                  ),
+                ),
+              ]),
               const SizedBox(height: 8),
               Text('@${me.user.handle}'.toUpperCase(), key: const Key('profile.handle'), style: MuText.d1),
               const SizedBox(height: 8),
@@ -71,39 +104,12 @@ class ProfileScreen extends ConsumerWidget {
                 Text('ADN · ${[for (final (n, p) in pr.dna.take(3)) '${n.toUpperCase()} $p %'].join(' · ')}', style: MuText.mono.copyWith(color: MuColors.acc)),
               ],
               const SizedBox(height: 16),
-              // Deux colonnes, ou l'un sous l'autre si la police est grande.
-              Flex(direction: big ? Axis.vertical : Axis.horizontal, spacing: 8, children: [
-                Flexible(flex: big ? 0 : 1, child: MuButton('DRESSING', key: const Key('profile.wardrobe'), primary: false, icon: Icons.checkroom_outlined, onPressed: () => context.push('/wardrobe'))),
-                Flexible(flex: big ? 0 : 1, child: MuButton('FAVORIS', key: const Key('profile.saves'), primary: false, icon: Icons.bookmark_border, onPressed: () => context.push('/saves'))),
-              ]),
-              const SizedBox(height: 8),
-              MuButton('Collections', key: const Key('profile.collections'), primary: false,
-                icon: Icons.collections_bookmark_outlined, onPressed: () => context.push('/collections')),
-              const SizedBox(height: 8),
-              MuButton('Progression', key: const Key('profile.progress'), primary: false,
-                icon: Icons.trending_up, onPressed: () => context.push('/progress')),
-              const SizedBox(height: 8),
-              Semantics(
-                toggled: pr?.isPrivate ?? false,
-                child: SwitchListTile(
-                  key: const Key('profile.private'),
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: MuColors.acc,
-                  title: const Text('Compte privé', style: MuText.body),
-                  subtitle: const Text('Tes tenues sont réservées aux abonné·es que tu acceptes.', style: MuText.sm),
-                  value: pr?.isPrivate ?? false,
-                  onChanged: pr == null ? null : (v) async {
-                    try { await ref.read(apiProvider).updateProfile(isPrivate: v); } catch (e) { if (context.mounted) showError(context, e.toString()); }
-                    ref.invalidate(myProfileProvider);
-                  },
+              // Quatre accès sur une rangée (2 × 2 si la police est grande) : les tenues remontent d'autant.
+              for (final row in big ? [[0, 1], [2, 3]] : [[0, 1, 2, 3]])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(spacing: 8, children: [for (final i in row) Expanded(child: _Access(_accesses[i]))]),
                 ),
-              ),
-              TextButton(
-                key: const Key('profile.blocked'),
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
-                onPressed: () => context.push('/blocked'),
-                child: Text('COMPTES BLOQUÉS →', style: MuText.mono.copyWith(color: MuColors.tx)),
-              ),
               ...switch (ref.watch(followRequestsProvider)) {
                 AsyncData(:final value) when value.isNotEmpty => [
                     const SizedBox(height: 8),
@@ -130,6 +136,75 @@ class ProfileScreen extends ConsumerWidget {
       ]),
     );
   }
+}
+
+/// Réglages du compte : confidentialité, comptes bloqués, déconnexion.
+class _Settings extends ConsumerWidget {
+  const _Settings({required this.onBlocked, required this.onLogout});
+  final VoidCallback onBlocked, onLogout;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pr = ref.watch(myProfileProvider).value;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('RÉGLAGES', style: MuText.d3),
+          const SizedBox(height: 8),
+          Semantics(
+            toggled: pr?.isPrivate ?? false,
+            child: SwitchListTile(
+              key: const Key('profile.private'),
+              contentPadding: EdgeInsets.zero,
+              activeThumbColor: MuColors.acc,
+              title: const Text('Compte privé', style: MuText.body),
+              subtitle: const Text('Tes tenues sont réservées aux abonné·es que tu acceptes.', style: MuText.sm),
+              value: pr?.isPrivate ?? false,
+              onChanged: pr == null ? null : (v) async {
+                try { await ref.read(apiProvider).updateProfile(isPrivate: v); } catch (e) { if (context.mounted) showError(context, e.toString()); }
+                ref.invalidate(myProfileProvider);
+              },
+            ),
+          ),
+          TextButton(
+            key: const Key('profile.blocked'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+            onPressed: () { Navigator.pop(context); onBlocked(); },
+            child: Text('COMPTES BLOQUÉS →', style: MuText.mono.copyWith(color: MuColors.tx)),
+          ),
+          TextButton(
+            key: const Key('profile.logout'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+            onPressed: () { Navigator.pop(context); onLogout(); },
+            child: Text('DÉCONNEXION', style: MuText.mono.copyWith(color: MuColors.red)),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Access extends StatelessWidget {
+  const _Access(this.a);
+  final (String, String, IconData, String) a;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true, label: a.$2.toLowerCase(), excludeSemantics: true, onTap: () => context.push(a.$4),
+        child: InkWell(
+          key: Key(a.$1),
+          onTap: () => context.push(a.$4),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 68),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2)),
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(a.$3, size: 24, color: MuColors.tx),
+              const SizedBox(height: 6),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(a.$2, style: MuText.monoSm.copyWith(color: MuColors.tx))),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _Stat extends StatelessWidget {

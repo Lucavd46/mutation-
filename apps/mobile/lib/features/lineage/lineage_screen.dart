@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 import '../social/outfit_actions.dart';
+import '../social/social_screens.dart';
 import 'dna_studio.dart';
 import 'transmission.dart';
 
@@ -49,7 +50,7 @@ class LineageScreen extends ConsumerWidget {
         scrolledUnderElevation: 0,
         title: Text(
           'FASHION DNA',
-          style: MuText.mono.copyWith(color: MuColors.cobalt),
+          style: MuText.mono.copyWith(color: MuColors.cobaltText),
         ),
       ),
       body: data.when(
@@ -87,7 +88,7 @@ class TreeLayout {
   double width = 0, height = 0;
 }
 
-const _nodeW = 112.0, _nodeH = 150.0, _gapX = 20.0, _gapY = 56.0;
+const _nodeW = 128.0, _nodeH = 196.0, _gapX = 20.0, _gapY = 56.0;
 
 /// Disposition « tidy » simple : feuilles en séquence, parent centré au-dessus de ses enfants.
 TreeLayout layoutTree(List<LineageNode> nodes) {
@@ -224,8 +225,8 @@ class _TreeViewState extends ConsumerState<_TreeView> {
                         'G0 → G${s['maxGeneration'] ?? 0}',
                         color: MuColors.cobalt,
                       ),
-                      MuTag('${s['distinctStylists'] ?? 1} stylistes'),
-                      MuTag('${s['branches'] ?? 1} branches'),
+                      MuTag('${s['distinctStylists'] ?? 1} styliste${(s['distinctStylists'] ?? 1) > 1 ? 's' : ''}'),
+                      MuTag('${s['branches'] ?? 1} branche${(s['branches'] ?? 1) > 1 ? 's' : ''}'),
                     ],
                   ),
                   if (paths.isNotEmpty) ...[
@@ -516,6 +517,20 @@ Future<void> _openNode(
                   child: Text(o.caption!, style: MuText.body),
                 ),
               if (mine) _Reactions(outfitId: o.id),
+              // Favori modifiable ici aussi : la fiche s'ouvre depuis FAVORIS.
+              if (loggedIn && !n.ghost)
+                StatefulBuilder(builder: (_, set) => Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: MuButton(
+                    o!.saved ? 'Gardée en favori' : 'Garder en favori',
+                    key: const Key('sheet.save'), primary: false,
+                    icon: o.saved ? Icons.bookmark : Icons.bookmark_border,
+                    onPressed: () async {
+                      await toggleSave(context, ref, o!, () { if (ctx.mounted) set(() {}); });
+                      ref.invalidate(savesProvider);
+                    },
+                  ),
+                )),
               const SizedBox(height: 14),
               Row(
                 children: [

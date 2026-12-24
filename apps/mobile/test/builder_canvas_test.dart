@@ -108,9 +108,9 @@ void main() {
     });
     test('calques : avant / arrière jusqu\'aux extrémités', () {
       final m = three();
-      expect(m.shiftLayer('tee', -1), isFalse, reason: 'déjà au fond');
-      expect(m.shiftLayer('tee', 1), isTrue);
-      expect(m.byZ.map((p) => p.garment.id), ['cargo', 'tee', 'runner']);
+      expect(m.shiftLayer('cargo', -1), isFalse, reason: 'déjà au fond');
+      expect(m.shiftLayer('cargo', 1), isTrue);
+      expect(m.byZ.map((p) => p.garment.id), ['tee', 'cargo', 'runner']);
       expect(m.shiftLayer('runner', 1), isFalse);
     });
     test('après personnalisation, une nouvelle pièce ne déplace pas les autres', () {

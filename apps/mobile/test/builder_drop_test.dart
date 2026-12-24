@@ -159,4 +159,18 @@ void main() {
     await _tap(t, 'builder.retryParent');
     expect(find.text('MUTATION · 1/2 GARDER'), findsOneWidget);
   });
+
+  testWidgets('Retour à l\'étape 2/2 : on rechoisit la pièce gardée, les autres pièces restent', (t) async {
+    await _pump(t, _DropApi(), '/mutate/autre');
+    await _tap(t, 'keep.p-shoes');
+    await _tap(t, 'garment.tee');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('MUTATION · 1/2 GARDER'), findsOneWidget);
+    await _tap(t, 'keep.p-jean');
+    expect(k('canvas.p-jean'), findsOneWidget);
+    expect(k('canvas.tee'), findsOneWidget);
+    expect(k('canvas.p-shoes'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
 }

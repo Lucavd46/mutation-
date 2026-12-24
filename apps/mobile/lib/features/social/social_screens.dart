@@ -166,7 +166,7 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
                         final n = items[i];
                         return Semantics(
                           button: true, label: '${n.read ? '' : 'Non lue. '}${notificationText(n)}',
-                          excludeSemantics: true,
+                          excludeSemantics: true, onTap: () => _open(n),
                           child: InkWell(
                             key: Key('notif.${n.type}.$i'),
                             onTap: () => _open(n),
@@ -183,7 +183,7 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     Text(notificationText(n), style: MuText.body),
                                     const SizedBox(height: 2),
-                                    Text('${_ago(n.createdAt)}${n.lineageOutfitId != null && n.type == 'outfit_mutated' ? ' · VOIR LA LIGNÉE' : ''}', style: MuText.monoSm),
+                                    Text('${_ago(n.createdAt)}${n.lineageOutfitId != null && n.type == 'outfit_mutated' ? ' · VOIR LA LIGNÉE' : ''}', style: n.read ? MuText.monoSm : MuText.monoSm.copyWith(color: MuColors.tx2)),
                                   ]),
                                 ),
                               ]),
@@ -335,7 +335,7 @@ class SavesScreen extends ConsumerWidget {
         appBar: AppBar(backgroundColor: MuColors.bg, title: const Text('FAVORIS · PRIVÉS', style: MuText.mono)),
         body: CustomScrollView(slivers: [
           OutfitGrid(
-            pages: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche GARDER dans le fil pour retrouver une tenue ici.',
+            pages: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche GARDER dans le fil pour retrouver une tenue ici.', action: ('Voir le fil', () => context.go('/')),
             onMore: () => ref.read(savesProvider.notifier).more(), onRetry: () => ref.invalidate(savesProvider),
           ),
         ]),

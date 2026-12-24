@@ -79,7 +79,7 @@ void main() {
     await pump(t); await pickThree(t);
     await t.tap(k('builder.undo')); await t.pumpAndSettle(); // runner annulé -> rétablir le ramènerait
     expect(btn(t, 'builder.redo').onPressed, isNotNull);
-    await t.tap(k('canvas.cargo')); await t.pumpAndSettle();
+    await t.tap(k('canvas.tee')); await t.pumpAndSettle();
     await t.tap(k('tool.front')); await t.pumpAndSettle(); // déjà devant : sans effet
     await t.tap(k('builder.redo')); await t.pumpAndSettle();
     final back = k('canvas.runner').evaluate().isNotEmpty;

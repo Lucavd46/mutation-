@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,28 +22,25 @@ const kReportReasons = <(String, String)>[
 
 /// Bouton carré 56 dp du rail d'actions (cible tactile confortable à une main).
 class RailButton extends StatelessWidget {
-  const RailButton({super.key, required this.label, required this.icon, required this.onTap, this.color = MuColors.tx, this.active = false, this.semantic});
+  const RailButton({super.key, required this.label, required this.icon, required this.onTap, this.active = false, this.semantic, this.toggle = false});
   final String label;
   final IconData icon;
   final VoidCallback onTap;
-  final Color color;
-  final bool active;
+  final bool active, toggle;
   final String? semantic;
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true, toggled: active, label: semantic ?? label, excludeSemantics: true,
+        button: true, toggled: toggle ? active : null, label: semantic ?? label, excludeSemantics: true, onTap: onTap,
         child: InkWell(
           onTap: onTap,
           child: SizedBox(
             width: 64,
             child: Column(children: [
               Container(
-                width: 52, height: 52,
-                decoration: BoxDecoration(border: Border.all(color: active ? MuColors.acc : color), color: active ? MuColors.accDim : const Color(0x99080808)),
-                child: Icon(icon, color: active ? MuColors.acc : color),
+                width: 52, height: 52, alignment: Alignment.center,
+                child: Icon(icon, size: 28, color: active ? MuColors.acc : MuColors.tx),
               ),
-              const SizedBox(height: 3),
-              Text(label, style: MuText.monoSm.copyWith(color: MuColors.tx)),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: MuText.monoSm.copyWith(color: MuColors.tx))),
             ]),
           ),
         ),
@@ -53,6 +51,7 @@ class RailButton extends StatelessWidget {
 Future<void> toggleLike(BuildContext context, WidgetRef ref, Outfit o, VoidCallback rebuild) async {
   if (ref.read(sessionProvider).value == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final on = !o.liked;
+  unawaited(HapticFeedback.lightImpact());
   o.liked = on;
   rebuild();
   try {
@@ -67,6 +66,7 @@ Future<void> toggleLike(BuildContext context, WidgetRef ref, Outfit o, VoidCallb
 Future<void> toggleSave(BuildContext context, WidgetRef ref, Outfit o, VoidCallback rebuild) async {
   if (ref.read(sessionProvider).value == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final on = !o.saved;
+  unawaited(HapticFeedback.lightImpact());
   o.saved = on;
   rebuild();
   try {
@@ -180,6 +180,7 @@ Future<void> _pickCollection(BuildContext context, WidgetRef ref, Outfit o) asyn
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => Padding(
@@ -187,14 +188,15 @@ Future<void> _pickCollection(BuildContext context, WidgetRef ref, Outfit o) asyn
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('COLLECTIONS · PRIVÉES PAR DÉFAUT', style: MuText.mono)),
-          for (final c in list)
+          // La liste défile ; la création reste visible au-dessus du clavier.
+          Flexible(child: ListView(shrinkWrap: true, children: [for (final c in list)
             _SheetItem(key: Key('collection.${c.id}'), icon: Icons.folder_outlined, label: '${c.title} · ${c.itemsCount}', onTap: () async {
               Navigator.pop(sheet);
               try {
                 await api.addToCollection(c.id, o.id);
                 if (context.mounted) _snack(context, 'Ajoutée à « ${c.title} »');
               } catch (e) { if (context.mounted) showError(context, e.toString()); }
-            }),
+            })])),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Row(children: [

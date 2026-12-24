@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,7 +112,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       if (draft != null) {
         _applyDraft(draft);
       } else if (widget.draftId != null) {
-        showError(context, 'Ce brouillon n\'existe plus.');
+        _error('Ce brouillon n\'existe plus.');
       }
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
@@ -147,16 +148,36 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         if (_kept != null) _canvas.remove(_kept!.id, record: false);
         _kept = g;
         _canvas.add(g, record: false);
+        _canvas.forgetHistory(); // annuler ne doit pas ramener la pièce gardée précédente
         _tab = g.family == Family.top || g.family == Family.outerwear ? Family.bottom : Family.top;
       });
+
+  /// Retour depuis 2/2 : on rechoisit la pièce gardée, les nouvelles pièces restent sur le canvas.
+  bool get _canRechoose => _isMutation && _parent != null && _kept != null && _dropId == null;
+  void _rechoose() {
+    // Dans l'onglet CRÉER, le retour de l'accueil passe aussi par ici : rien à rechoisir.
+    if (_busy || !_canRechoose) return;
+    unawaited(_flushDraft());
+    setState(() {
+      _canvas.remove(_kept!.id, record: false);
+      _canvas.forgetHistory();
+      _canvas.selectedId = null;
+      _kept = null;
+    });
+  }
 
   void _toggle(Garment g, RuleCheck rc) {
     if (g.id == _kept?.id) return;
     if (rc.forbidden.contains(g.id)) {
-      showError(context, 'Une seule pièce du parent peut survivre : celle-ci est déjà dans la tenue d\'origine.');
+      _error('Une seule pièce du parent peut survivre : celle-ci est déjà dans la tenue d\'origine.');
       return;
     }
+    final before = rc.missingFamily;
     _edit(() => _canvas.contains(g.id) ? _canvas.remove(g.id) : _canvas.add(g));
+    unawaited(HapticFeedback.selectionClick());
+    // La pièce vient de combler un manque : on ouvre la famille suivante à choisir.
+    final next = RuleCheck(_selected, parent: _parent, kept: _kept).missingFamily;
+    if (!_wardrobeTab && _canvas.contains(g.id) && next != null && next != before) setState(() => _tab = next);
   }
 
   /// Applique une modification du canvas, rafraîchit et planifie la sauvegarde du brouillon.
@@ -242,7 +263,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   bool _applyDraft(Draft draft) {
     final d = CanvasModel.parsePayload(draft.payload);
     if (_dropId != null && (d.keptGarmentId != _imposedId || !d.items.any((p) => p.garment.id == _imposedId))) {
-      showError(context, 'Ce brouillon ne garde pas la pièce du jour.');
+      _error('Ce brouillon ne garde pas la pièce du jour.');
       return false;
     }
     setState(() {
@@ -329,7 +350,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       await ref.read(apiProvider).saveDraft(parentOutfitId: widget.parentId, payload: _payload());
       if (mounted) _snack('Copie enregistrée dans BROUILLONS.');
     } catch (e) {
-      if (mounted) showError(context, draftErrorMessage(e));
+      if (mounted) _error(draftErrorMessage(e));
     }
   }
 
@@ -349,13 +370,14 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       final saved = await exportPng(bytes!.buffer.asUint8List(), filename);
       if (mounted && saved) _snack('PNG exporté · $filename');
     } catch (e) {
-      if (mounted) showError(context, 'Export impossible : $e');
+      if (mounted) _error('Export impossible : $e');
     }
   }
 
-  void _snack(String m) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(m, style: MuText.body)));
+  /// Au-dessus de la barre légende + PUBLIER, qui reste utilisable pendant le message.
+  static const _overBar = 92.0;
+  void _snack(String m) => showNote(context, m, bottom: _overBar);
+  void _error(Object e) => showError(context, e, bottom: _overBar);
 
   // ---------- Publication ----------
 
@@ -380,6 +402,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
               dailyDropId: _dropId, caption: _caption.text.trim(), idempotencyKey: key)
           : api.publish(items: items, caption: _caption.text.trim(), idempotencyKey: key));
       _attempt = null;
+      unawaited(HapticFeedback.mediumImpact());
       final draftId = _saver.id;
       _dirty = false;
       if (draftId != null) unawaited(api.deleteDraft(draftId).catchError((_) {}));
@@ -429,12 +452,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         final imposed = _imposedIn(_parent!);
         if (imposed != null) {
           _keep(imposed);
-          showError(context, 'Cette tenue lance le Daily Drop : la pièce imposée est remise. Vérifie, puis publie.');
+          _error('Cette tenue lance le Daily Drop : la pièce imposée est remise. Vérifie, puis publie.');
           return;
         }
       }
     }
-    showError(context, e);
+    _error(e);
   }
 
   Future<void> _search(List<Garment> source, RuleCheck rc) async {
@@ -462,7 +485,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         : _isMutation && _kept == null
             ? _KeepStep(parent: _parent!, onKeep: _keep)
             : _compose(catalog, rc);
-    return Scaffold(
+    return PopScope(canPop: !_canRechoose, onPopInvokedWithResult: (didPop, _) { if (!didPop) _rechoose(); }, child: Scaffold(
       appBar: _isMutation
           ? AppBar(
               backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
@@ -471,12 +494,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             )
           : null,
       body: SafeArea(top: !_isMutation, child: body),
-    );
+    ));
   }
 
   Widget _compose(AsyncValue<List<Garment>> catalog, RuleCheck rc) {
     final screenH = MediaQuery.sizeOf(context).height;
-    final regionH = (screenH * 0.36).clamp(150.0, 380.0);
+    final regionH = (screenH * 0.40).clamp(150.0, 400.0);
     final sel = _canvas.selected;
     final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
     final available = source.asData?.value;
@@ -570,8 +593,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
           },
         ),
       ),
-      Container(
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: MuColors.line))),
+    ]);
+    final missing = rc.missingFamily;
+    // Barre toujours visible, hors du défilement : le clavier ne la cache pas.
+    final bar = Container(
+        decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
         child: Row(children: [
           Expanded(
@@ -583,18 +609,24 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
           const SizedBox(width: 10),
           SizedBox(
             width: 150,
-            child: MuButton(_isMutation ? 'Muter' : 'Publier', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
+            // Incomplète : le bouton dit ce qui manque et y conduit.
+            child: missing != null && !_busy
+                ? MuButton(switch (missing) { Family.bottom => 'Ajoute un bas', Family.footwear => 'Ajoute des chaussures', _ => 'Ajoute un haut' },
+                    key: const Key('builder.missing'), primary: false, onPressed: () => setState(() { _tab = missing; _wardrobeTab = false; }))
+                : MuButton(_isMutation ? 'Muter' : 'Publier', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
           ),
         ]),
+      );
+    // Le clavier réduit la hauteur disponible : même arbre dans tous les cas, sinon le champ de légende
+    // était recréé à son ouverture, perdait le focus et le clavier se refermait.
+    return Column(children: [
+      Expanded(
+        child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
+          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel == null ? 330 : 390)), child: studio),
+        )),
       ),
+      bar,
     ]);
-    // Le clavier peut réduire le Scaffold parent, y compris derrière la recherche.
-    // Garder les gestes et le cadrage du studio, et permettre de rejoindre la légende.
-    return LayoutBuilder(builder: (_, bounds) {
-      final minHeight = regionH + (sel == null ? 420 : 480);
-      if (bounds.maxHeight >= minHeight) return studio;
-      return SingleChildScrollView(child: SizedBox(height: minHeight, child: studio));
-    });
   }
 
   /// Canvas 9:16 : un doigt déplace la pièce, deux doigts règlent taille et rotation.
@@ -629,8 +661,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final selected = _canvas.selectedId == id;
     void select() => setState(() => _canvas.selectedId = id);
     void nudge(double dx, double dy) => _tool((i) => _canvas.moveBy(i, dx, dy));
+    final rect = FlatLay.rectFor(p, size);
+    final pad = math.max(0.0, (48 - rect.width) / 2); // petite pièce : zone de toucher d'au moins 48 dp
     return Positioned.fromRect(
-      rect: FlatLay.rectFor(p, size),
+      rect: rect.inflate(pad),
       child: Transform.rotate(
         angle: p.rotation * math.pi / 180,
         child: Semantics(
@@ -679,13 +713,13 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             onScaleEnd: (_) {
               if (_gRecorded) _scheduleSave();
             },
-            child: AnimatedContainer(
+            child: Padding(padding: EdgeInsets.all(pad), child: AnimatedContainer(
               duration: reduce ? Duration.zero : const Duration(milliseconds: 140),
               decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.tx : Colors.transparent, width: 1.5)),
               child: p.locked && selected
                   ? const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 14, color: MuColors.tx))
                   : null,
-            ),
+            )),
           ),
         ),
       ),
@@ -824,7 +858,7 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                             child: Semantics(
                               button: true,
                               label: 'Reprendre le brouillon${d.parentOutfitId == null ? '' : ' de mutation'} : $label',
-                              excludeSemantics: true,
+                              excludeSemantics: true, onTap: () => Navigator.of(context).pop(d),
                               child: InkWell(
                                 onTap: () => Navigator.of(context).pop(d),
                                 child: Padding(
@@ -922,8 +956,9 @@ class _RulesBar extends StatelessWidget {
         color: MuColors.s1,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Wrap(spacing: 12, runSpacing: 4, children: [
+          if (rc.ok) Text('✓ TENUE COMPLÈTE · ${rc.pieces.length} PIÈCES', key: const Key('builder.complete'), style: MuText.monoSm.copyWith(color: MuColors.acc)),
           for (final (label, ok) in rc.lines)
-            Text('${ok ? '✓' : '·'} ${label.toUpperCase()}', style: MuText.monoSm.copyWith(color: ok ? MuColors.acc : MuColors.tx3)),
+            if (!ok) Text('· ${label.toUpperCase()}', style: MuText.monoSm.copyWith(color: MuColors.tx2)),
         ]),
       );
 }
@@ -1094,10 +1129,10 @@ class _FamilyTabs extends StatelessWidget {
   final VoidCallback onWardrobe;
   @override
   Widget build(BuildContext context) => SizedBox(
-        height: 44,
+        height: 48,
         child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
           for (final f in Family.values)
-            InkWell(
+            Semantics(button: true, selected: f == value, child: InkWell(
               key: Key('tab.${f.name}'),
               onTap: () => onChanged(f),
               child: Container(
@@ -1106,7 +1141,7 @@ class _FamilyTabs extends StatelessWidget {
                 decoration: BoxDecoration(border: Border(bottom: BorderSide(color: f == value ? MuColors.acc : Colors.transparent, width: 2))),
                 child: Text('${familyLabel(f)}${counts[f]! > 0 ? ' ${counts[f]}' : ''}', style: MuText.mono.copyWith(color: f == value ? MuColors.tx : MuColors.tx3)),
               ),
-            ),
+            )),
           Semantics(
             button: true, selected: value == null, label: 'Mon dressing, pièces importées privées',
             child: InkWell(
@@ -1131,11 +1166,11 @@ class _Thumb extends ConsumerWidget {
   final Garment garment;
   @override
   Widget build(BuildContext context, WidgetRef ref) => Container(
-        color: MuColors.floor,
+        color: MuColors.floorLit,
         padding: const EdgeInsets.all(4),
         child: garment.imagePath == null
             ? const SizedBox.shrink()
-            : Image.network(ref.watch(apiProvider).imageUrl(garment.imagePath!), headers: Api.imageHeaders(ref.watch(apiProvider).imageUrl(garment.imagePath!)), fit: BoxFit.contain, cacheWidth: 360, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            : GarmentImage(url: ref.watch(apiProvider).imageUrl(garment.imagePath!), side: 110, cacheWidth: 360),
       );
 }
 
@@ -1146,7 +1181,8 @@ class _GarmentTile extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => Semantics(
-        button: true, selected: selected, label: garment.name,
+        button: true, selected: selected, excludeSemantics: true, onTap: onTap,
+        label: '${garment.name}${kept ? ', pièce héritée' : forbidden ? ', indisponible : déjà dans la tenue d\'origine' : ''}',
         child: InkWell(
           onTap: onTap,
           child: Opacity(

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.2.0
+  version: 0.3.0
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -16,8 +16,12 @@ info:
       tant que `page.hasMore` vaut vrai. Un curseur mal formé provoque `400 CURSOR_INVALID`.
     - **Erreurs** : RFC 9457 `application/problem+json`, schéma unique `Problem`, champ `code` stable (SCREAMING_SNAKE_CASE)
       que le client utilise pour la traduction ; `type` = `/problems/{code-en-kebab}` (référence relative).
-    - **Idempotence** : `Idempotency-Key` réservé pour le rejeu des créations. Au sprint 3, pas de rejeu garanti (D-032).
+    - **Session** : un jeton présent mais expiré ou invalide donne `401 TOKEN_EXPIRED`, même sur une route publique. Exceptions :
+      `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` et `/health`, qui l'ignorent. Un compte suspendu garde la lecture jusqu'à
+      l'expiration du jeton ; toute écriture répond `403 ACCOUNT_SUSPENDED`.
+    - **Idempotence** : `Idempotency-Key` permet de renvoyer sans risque une publication ou une mutation (voir le paramètre).
     - **Rate limiting** : en-têtes `RateLimit-Policy` / `RateLimit` (draft IETF) et `Retry-After` sur 429.
+      S'applique à inscription, connexion, refresh, publication, mutation et envoi de photo.
     - **Accessibilité/i18n** : `Accept-Language` (`fr`, `en`) pour les libellés renvoyés (catégories, tags de critique).
     - `x-release` sur une opération : `mvp` (défaut) ou `v1` (contrat figé, implémentation après le MVP → `501`).
   contact:
@@ -289,6 +293,7 @@ paths:
       operationId: requestAccountDeletion
       summary: Demander la suppression du compte (RGPD art. 17)
       description: |
+        **Pas encore implémenté** (le serveur répond 404), ainsi que `/me/deletion/cancel` : dépend de la conservation des données (D-030).
         Désactivation immédiate (profil invisible, sessions révoquées), effacement définitif après 30 jours de délai de
         rétractation. Les tenues publiées deviennent des **nœuds fantômes** (D-006 / GAME_DESIGN §1.5).
         Ré-authentification exigée (`password` ou jeton OAuth récent).
@@ -1095,7 +1100,7 @@ paths:
       tags: [wardrobe]
       operationId: deleteWardrobeGarment
       summary: Retirer une pièce de mon dressing
-      description: Les tenues déjà publiées conservent leurs pièces.
+      description: Les tenues déjà publiées conservent leurs pièces. Si plus aucune ne montre une pièce importée, sa photo est effacée définitivement.
       parameters:
         - $ref: '#/components/parameters/GarmentId'
       responses:
@@ -1149,6 +1154,8 @@ paths:
               schema: { $ref: '#/components/schemas/Outfit' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
@@ -1157,7 +1164,9 @@ paths:
       tags: [outfits]
       operationId: getOutfit
       summary: Détail d'une tenue
-      description: Une tenue supprimée/modérée renvoie 200 avec `visibility = ghost` si elle a des descendants, 404 sinon.
+      description: |
+        Une tenue publique supprimée renvoie 200 avec `status = ghost` si elle a des descendants, 404 sinon. Une tenue que
+        l'appelant ne peut pas voir (compte privé, blocage, modération, compte suspendu, fantôme d'une tenue privée) : 404.
       security:
         - bearerAuth: []
         - {}
@@ -1210,11 +1219,19 @@ paths:
       description: |
         Sans descendant : suppression physique (et ramassage des ancêtres fantômes devenus feuilles). Avec
         descendants : **nœud fantôme** (auteur, légende, couverture et visuels de dressing retirés, squelette conservé).
-        Permet de refaire une mutation du même parent après 10 min (GAME_DESIGN §1.4).
+        Les mutations faites à partir d'elle sont conservées. La participation au Daily Drop, les likes, favoris, présences en
+        collection et notifications liées disparaissent ; les compteurs sont recalculés. Les XP acquis restent.
+        Une photo importée déjà retirée du dressing est effacée dès qu'aucune tenue ne la montre plus.
+
+        Auteur seulement : `403` pour un tiers qui voit la tenue, `404` s'il ne la voit pas. Un second appel répond `404`,
+        à traiter par le client comme une suppression réussie.
+        Permet de refaire une mutation du même parent après 10 min (GAME_DESIGN §1.4), sinon `429 MUTATION_COOLDOWN`.
+        Ce délai est tenu en mémoire : un redémarrage du serveur l'annule.
       parameters:
         - $ref: '#/components/parameters/OutfitId'
       responses:
         '204': { description: Supprimée. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
@@ -1298,7 +1315,11 @@ paths:
                   uniqueItems: true
                   items: { $ref: '#/components/schemas/Slug' }
       responses:
-        '204': { description: Critique enregistrée. }
+        '200':
+          description: Critique enregistrée, synthèse à jour.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CritiqueSummary' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
@@ -1338,12 +1359,15 @@ paths:
         - `MUTATION_INHERITED_NOT_IN_PARENT` : `inheritedGarmentId` n'est pas une pièce du parent ;
         - `MUTATION_INHERITED_NOT_PRINCIPAL` : la pièce héritée est un accessoire ;
         - `MUTATION_TOO_MANY_INHERITED` : une autre pièce principale du parent est présente ;
+        - `MUTATION_INHERITED_PRIVATE` : la pièce héritée est une photo importée d'un dressing (`isPrivate`) et la tenue parente
+          n'est pas `public` (D-041). Son propriétaire reste libre de la transmettre ;
         - `MUTATION_INHERITED_MISSING` : la mutation ne conserve pas exactement une pièce ;
         - `OUTFIT_COMPOSITION_INVALID` : 3–6 principales (≥ 1 haut ou couche ext., ≥ 1 bas, ≥ 1 chaussure), 0–4 secondaires.
 
         Un `inheritedGarmentId` absent de `items` entraîne `400 VALIDATION_FAILED`.
         Autres refus possibles : `403 MUTATION_NOT_ALLOWED`, `409 MUTATION_ALREADY_EXISTS`
-        (une mutation publiée par personne et par parent), `422 GARMENT_NOT_FOUND`.
+        (une mutation publiée par personne et par parent), `422 GARMENT_NOT_FOUND`,
+        `429 MUTATION_COOLDOWN` (mutation du même parent supprimée il y a moins de 10 min).
         Les compteurs de lignée sont mis à jour dans la transaction de publication (D-032).
 
         Daily Drop (D-015) — la première mutation de la lignée contenant la pièce imposée durant la fenêtre
@@ -1412,7 +1436,9 @@ paths:
         L'ascendance et les statistiques portent sur la lignée. La page de descendants est triée par
         génération, date de publication puis identifiant. Pour la page suivante, reprendre
         `descendants.page.nextCursor` avec la même tenue et la même profondeur (B-026).
-        Un nœud verrouillé conserve la pièce héritée, avec un auteur nul et une liste de pièces vide.
+        Un nœud que l'appelant ne peut pas ouvrir est `locked` : auteur nul, liste de pièces vide, seule la pièce héritée
+        reste (sauf photo de dressing). Les tenues d'un compte privé (`visibility = followers`) sont normales pour leur
+        auteur et ses abonnés acceptés, `locked` pour les autres.
       security:
         - bearerAuth: []
         - {}
@@ -1471,8 +1497,8 @@ paths:
       summary: Fil vertical
       description: |
         Les tenues visibles sont triées par date de publication décroissante. `following` regroupe
-        les abonnements acceptés et les tenues de l'appelant connecté. Sans session, le fil général
-        est renvoyé. `daily_drop` expose les participations visibles du Drop en cours.
+        les abonnements acceptés et les tenues de l'appelant connecté ; sans session, `401 AUTH_REQUIRED`.
+        `for_you` classe chaque page selon l'ADN du profil, ou les univers choisis à l'inscription tant qu'il est vide. `daily_drop` expose les participations visibles du Drop en cours.
       security:
         - bearerAuth: []
         - {}
@@ -1489,6 +1515,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/FeedPage' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
   /feed/impressions:
@@ -1610,7 +1637,7 @@ paths:
       tags: [uploads]
       operationId: createUpload
       summary: Préparer un import privé de photo
-      description: Envoyer ensuite les octets à l’URL relative reçue avec les en-têtes indiqués et le jeton du propriétaire (D-034).
+      description: Envoyer ensuite les octets à l’URL relative reçue avec les en-têtes indiqués et le jeton du propriétaire (D-034). Le ticket vaut 15 min, 30 en attente au plus. Une photo jamais ajoutée au dressing est effacée après 24 h.
       requestBody:
         required: true
         content:
@@ -1676,7 +1703,7 @@ paths:
       tags: [uploads]
       operationId: getUploadMedia
       summary: Lire une photo du dressing au format WebP
-      description: Accès au propriétaire ou à tous si une tenue publique publiée utilise la pièce. Les autres accès renvoient 404.
+      description: Accès au propriétaire, et à qui peut ouvrir une tenue publiée portant la pièce (tenue publique, ou compte privé dont l'appelant est abonné accepté). Blocage, tenue masquée ou auteur suspendu ferment cet accès. Les autres accès renvoient 404.
       security:
         - bearerAuth: []
         - {}
@@ -1784,7 +1811,11 @@ components:
       name: Idempotency-Key
       in: header
       required: false
-      description: Réservé au rejeu des requêtes. Le serveur ignore cette valeur au sprint 3.
+      description: |
+        Publication et mutation uniquement (ignoré ailleurs). Générer un UUID par tentative de publication et le renvoyer
+        à l'identique après une coupure : le serveur répond `201` avec la tenue déjà créée. Même clé avec d'autres
+        pièces, une autre légende ou un autre parent : `409 IDEMPOTENCY_KEY_REUSED`. Une clé qui n'est pas un UUID : `400`.
+        La clé n'expire pas ; elle redevient libre si la tenue est supprimée sans laisser de fantôme.
       schema: { type: string, format: uuid }
     IfMatch:
       name: If-Match
@@ -1847,7 +1878,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: Action interdite pour cet appelant (`FORBIDDEN`, `MUTATION_DISABLED`, `MUTATION_NOT_ALLOWED`, `ACCOUNT_RESTRICTED`).
+      description: Action interdite pour cet appelant (`FORBIDDEN`, `MUTATION_DISABLED`, `MUTATION_NOT_ALLOWED`, `ACCOUNT_SUSPENDED`, `ACCOUNT_RESTRICTED`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2472,8 +2503,8 @@ components:
         z:
           type: integer
           minimum: 0
-          maximum: 100
-          description: 'Ordre d''empilement, unique par tenue.'
+          maximum: 32767
+          description: 'Ordre d''empilement, unique par tenue. Si une valeur envoyée dépasse 100, le serveur garde l''ordre et renumérote à partir de 0.'
         flipX: { type: boolean, default: false }
     Canvas:
       type: object
@@ -2568,6 +2599,7 @@ components:
         fromOutfitId: { $ref: '#/components/schemas/Uuid' }
         fromGeneration: { type: integer, minimum: 0 }
         fromAuthor:
+          description: Nul si l'appelant ne peut pas voir la tenue parente (compte privé, blocage, modération) ou si elle est supprimée.
           oneOf:
             - $ref: '#/components/schemas/UserSummary'
             - type: 'null'
@@ -2738,6 +2770,9 @@ components:
       type: object
       required: [id, generation, visibility, status, pieces, childrenCount, descendantsCount]
       properties:
+        exportable:
+          type: boolean
+          description: 'Vrai si l''image de cette tenue peut quitter l''app (poster) : tenue publiée, `visibility = public`, sans photo de dressing. Toujours faux pour un nœud `followers`, `locked` ou `ghost`, même pour l''auteur.'
         freeLayout: { type: boolean, description: 'Utiliser les placements du studio dans un cadre 9:16.' }
         id: { $ref: '#/components/schemas/Uuid' }
         parentId: { type: [string, 'null'], format: uuid }
@@ -2763,7 +2798,7 @@ components:
             - $ref: '#/components/schemas/ImageAsset'
             - type: 'null'
         inheritedGarment:
-          description: Pièce reçue du parent (visible même pour un nœud `locked` ou `ghost`).
+          description: Pièce reçue du parent (visible même pour un nœud `locked` ou `ghost`). Nulle sur un nœud `locked` si c'est une photo de dressing.
           oneOf:
             - $ref: '#/components/schemas/GarmentSummary'
             - type: 'null'
@@ -3042,7 +3077,7 @@ components:
         groupCount:
           type: integer
           minimum: 1
-          description: 'Regroupement (> 3/heure → 1 notification).'
+          description: 'Nombre de personnes distinctes. Likes et critiques sont toujours regroupés ; les mutations d''une même tenue le sont au-delà de 3 par heure (`data.garmentName` est alors nul et `outfitId` désigne la tenue mutée).'
         actors:
           type: array
           maxItems: 3

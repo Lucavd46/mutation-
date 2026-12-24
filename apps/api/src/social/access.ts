@@ -7,6 +7,8 @@ import { UUID_RE } from '../common/validate';
 export const notFoundOutfit = () => new Problem(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable');
 export const notFoundUser = () => new Problem(404, 'USER_NOT_FOUND', 'Utilisateur introuvable');
 
+export interface Viewer { id?: string; blocked: Set<string>; followees: Set<string> }
+
 /** Règles de visibilité partagées : blocages (bilatéraux), comptes privés, tenues réservées aux abonnés. */
 @Injectable()
 export class Access {
@@ -40,18 +42,34 @@ export class Access {
     return (await this.db.follow.count({ where: { followerId: viewerId, followeeId: userId, status: 'ACCEPTED' } })) > 0;
   }
 
-  /** Filtre Prisma des tenues visibles par `viewerId` (publiées, non supprimées, auteur non bloqué). */
-  async outfitWhere(viewerId?: string): Promise<Prisma.OutfitWhereInput> {
+  /** Ce que `viewerId` a le droit de voir, chargé une fois par requête. */
+  async viewer(viewerId?: string): Promise<Viewer> {
     const [blocked, followees] = await Promise.all([this.blockedIds(viewerId), this.followeeIds(viewerId)]);
+    return { id: viewerId, blocked: new Set(blocked), followees: new Set(followees) };
+  }
+
+  /** Filtre Prisma des tenues visibles : publiées, non supprimées, auteur actif et non bloqué.
+   *  Même règle que `canSee` : modifier les deux ensemble. */
+  whereFor(v: Viewer): Prisma.OutfitWhereInput {
     return {
-      status: 'PUBLISHED', deletedAt: null,
-      ...(blocked.length ? { NOT: { authorId: { in: blocked } } } : {}),
+      status: 'PUBLISHED', deletedAt: null, author: { status: 'ACTIVE' },
+      ...(v.blocked.size ? { NOT: { authorId: { in: [...v.blocked] } } } : {}),
       OR: [
         { visibility: 'PUBLIC' },
-        ...(viewerId ? [{ authorId: viewerId }] : []),
-        ...(followees.length ? [{ visibility: 'FOLLOWERS' as const, authorId: { in: followees } }] : []),
+        ...(v.id ? [{ authorId: v.id }] : []),
+        ...(v.followees.size ? [{ visibility: 'FOLLOWERS' as const, authorId: { in: [...v.followees] } }] : []),
       ],
     };
+  }
+
+  /** `whereFor` appliqué à une tenue déjà chargée (nœud d'arbre, parent d'une mutation). */
+  canSee(v: Viewer, o: { status: string; deletedAt: Date | null; visibility: string; authorId: string | null; author: { status: string } | null }): boolean {
+    if (o.status !== 'PUBLISHED' || o.deletedAt || !o.authorId || o.author?.status !== 'ACTIVE' || v.blocked.has(o.authorId)) return false;
+    return o.visibility === 'PUBLIC' || o.authorId === v.id || v.followees.has(o.authorId);
+  }
+
+  async outfitWhere(viewerId?: string): Promise<Prisma.OutfitWhereInput> {
+    return this.whereFor(await this.viewer(viewerId));
   }
 
   /** Tenue visible par `viewerId`, sinon 404 (on ne révèle pas l'existence d'une tenue cachée). */

@@ -2,11 +2,12 @@ import { Controller, Get, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth/auth.controller';
-import { AuthGuard, Public } from './auth/auth.guard';
+import { AuthGuard, IgnoresToken, Public } from './auth/auth.guard';
 import { AuthService } from './auth/auth.service';
 import { CatalogController } from './catalog/catalog.controller';
 import { Present } from './common/present';
 import { ProblemFilter } from './common/problem';
+import { RateLimiter, RateLimitGuard } from './common/rate-limit';
 import { OutfitsController } from './outfits/outfits.controller';
 import { OutfitsService } from './outfits/outfits.service';
 import { DailyDrops } from './outfits/daily-drops';
@@ -20,7 +21,7 @@ import { WardrobeController, WardrobeService } from './social/wardrobe';
 @Controller()
 class HealthController {
   constructor(private readonly db: PrismaService) {}
-  @Public() @Get('health')
+  @Public() @IgnoresToken() @Get('health')
   async health() {
     await this.db.$queryRaw`SELECT 1`;
     return { status: 'ok', db: 'ok', version: '0.4.0' };
@@ -39,8 +40,9 @@ function jwtSecret(): string {
   imports: [JwtModule.register({ secret: jwtSecret(), signOptions: { algorithm: 'HS256', issuer: 'mutation-api' }, verifyOptions: { issuer: 'mutation-api' } })],
   controllers: [HealthController, AuthController, CatalogController, OutfitsController, SocialController, NotificationsController, WardrobeController],
   providers: [
-    PrismaService, Present, AuthService, OutfitsService, DailyDrops, Progress, Access, NotificationsService, SocialService, WardrobeService,
+    PrismaService, Present, AuthService, OutfitsService, DailyDrops, Progress, Access, NotificationsService, SocialService, WardrobeService, RateLimiter,
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_FILTER, useClass: ProblemFilter },
   ],
 })

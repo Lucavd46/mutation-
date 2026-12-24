@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
+import { Problem } from '../common/problem';
+import { accountUnavailable } from '../auth/auth.guard';
 
 type Tx = Prisma.TransactionClient;
 const CAP = 400;
@@ -17,8 +19,17 @@ export class Progress {
 
   /** Sérialise le budget journalier et les participations d'un même compte. */
   async lock(tx: Tx, userId: string) {
-    const [profile] = await tx.$queryRaw<{ isPrivate: boolean }[]>`
-      SELECT is_private AS "isPrivate" FROM profiles WHERE user_id = ${userId}::uuid FOR UPDATE`;
+    const [profile] = await tx.$queryRaw<{ isPrivate: boolean; status: string }[]>`
+      SELECT p.is_private AS "isPrivate", u.status::text FROM profiles p JOIN users u ON u.id = p.user_id
+       WHERE p.user_id = ${userId}::uuid FOR UPDATE OF p`;
+    if (!profile) throw new Problem(401, 'AUTH_REQUIRED', 'Compte introuvable');
+    return profile;
+  }
+
+  /** Verrou d'écriture d'un compte actif : la suspension est relue dans la transaction. */
+  async lockActive(tx: Tx, userId: string) {
+    const profile = await this.lock(tx, userId);
+    if (profile.status !== 'ACTIVE') throw accountUnavailable();
     return profile;
   }
 

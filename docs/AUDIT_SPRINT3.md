@@ -88,7 +88,7 @@ Sur 10, sauf la note globale. « Après » concerne uniquement ce qui a été co
 | Tous les écrans, 360×640 dp | 6 min 02 | 87 captures sur petit écran |
 | Robustesse | 1 min 51 | Double appui, serveur coupé, erreurs 500, changement de compte, relance hors ligne |
 
-Au premier essai, le processus de l'émulateur s'est arrêté pendant la tournée du petit écran, sans erreur de l'application. La cause n'est pas établie. Le deuxième essai, sur le même code, a tout réussi. Sur la capture de démarrage, « Pixel Launcher isn't responding » vient du bureau de l'émulateur, pas de MUTATION.
+Sur le petit écran, l'émulateur lui-même s'est arrêté 4 fois sur 6, sans erreur de l'application. Avec une version plus ancienne de l'émulateur, la tournée a réussi 3 fois sur 3 ([exécution](https://github.com/Lucavd46/mutation-/actions/runs/51616251925)). Le défaut vient donc très probablement de l'émulateur, sans preuve définitive (B-058). Sur la capture de démarrage, « Pixel Launcher isn't responding » vient du bureau de l'émulateur, pas de MUTATION.
 
 ## 8. Non vérifié
 - Aucun vrai téléphone : clavier Samsung, TalkBack réel, appareil photo, vibration, fluidité du contour et de l'ombre.

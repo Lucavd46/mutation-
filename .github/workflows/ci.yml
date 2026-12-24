@@ -143,10 +143,7 @@ jobs:
       matrix:
         include:
           - { essai: parcours, partie: parcours, ecran: '' }
-          # Provisoire : trois essais pour vérifier B-058, un seul ensuite.
           - { essai: petit, partie: petit, ecran: '-skin 720x1280' }
-          - { essai: petit-2, partie: petit, ecran: '-skin 720x1280' }
-          - { essai: petit-3, partie: petit, ecran: '-skin 720x1280' }
     services:
       postgres:
         image: pgvector/pgvector:pg18

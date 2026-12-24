@@ -59,4 +59,4 @@
 | B-055 | apps/mobile | « Tenue supprimée. » jamais affiché depuis l'arbre ; cœur du fil coupé en 360×640 | tests 24/12 | corrigé |
 | B-056 | apps/mobile | Paysage : catalogue du studio hors de l'écran | tests 24/12 | contourné : application en portrait (D-048) |
 | B-057 | apps/mobile | 360×640, pièce sélectionnée : un tiers du canvas visible. Message du bas pouvant couvrir IMPORTER UNE PIÈCE pendant 4 s | tests 24/12 | ouvert |
-| B-058 | CI | L'émulateur Android s'arrête quand son écran est réduit à 720 × 1280 par `wm size` (3 fois sur 5, jamais au format A56). Ni mémoire ni durée en cause ; aucune erreur de l'application dans le journal | CI 24/12 | en vérification : émulateur ouvert directement en 720 × 1280 |
+| B-058 | CI | L'émulateur Android 37.3.10 se fige puis s'arrête pendant la tournée du petit écran (4 fois sur 6), jamais au format A56. Mémoire stable, aucune erreur de l'application dans le journal | CI 24/12 | corrigé en CI : version 14472402 épinglée, trois essais réussis sur trois ([exécution](https://github.com/Lucavd46/mutation-/actions/runs/51616251925)) |

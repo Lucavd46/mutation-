@@ -1,6 +1,6 @@
-# Sprint 4 · « La pièce a une vie » — proposition à valider par luca
+# Sprint 4 · « La pièce a une vie » — noyau 1 à 3 validé par luca (D-049)
 
-Aucun développement lancé. Difficulté : S, M ou L, relative entre les idées.
+Les idées 4 à 8 restent des propositions. Difficulté : S, M ou L, relative entre les idées.
 
 ## Le parti pris
 Partout ailleurs, on suit des personnes ou des images. Ici, on peut suivre **une pièce** : qui l'a introduite, qui l'a portée, où elle s'est arrêtée. L'app possède déjà cette donnée mais ne la montre que dans un sous-menu de l'arbre.

@@ -20,7 +20,7 @@ Sur 10, sauf la note globale. « Après » concerne uniquement ce qui a été co
 | Problème constaté | Correction | Test de régression |
 |---|---|---|
 | Mutations simultanées d'une même tenue : erreurs 500 | Verrous pris dans un ordre fixe | 19 mutations simultanées |
-| Photo importée d'un compte privé rendue publique par la mutation d'un abonné | Transmission refusée (D-041, **à confirmer par luca**) | Média et pseudo inaccessibles à un invité |
+| Photo importée d'un compte privé rendue publique par la mutation d'un abonné | Transmission refusée (D-041, confirmée par luca) | Média et pseudo inaccessibles à un invité |
 | Alertes et tenue de l'ancien compte visibles par le suivant | Écrans recréés à chaque changement de compte | Session perdue puis autre compte |
 | Invité → MUTER → inscription : tenue perdue puis refusée | Retour direct sur la tenue choisie | Parcours complet |
 | Légende impossible à saisir, PUBLIER hors écran | Barre fixe hors du défilement | Clavier ouvert, deux formats |
@@ -97,7 +97,7 @@ Sur le petit écran, l'émulateur lui-même s'est arrêté 4 fois sur 6, sans er
 
 ## 9. Recommandations, dans l'ordre
 1. Tester cette version à deux téléphones avec `docs/TEST_DEUX_TELEPHONES.md`.
-2. Trancher D-041 et la visibilité du dépôt.
+2. Trancher la visibilité du dépôt.
 3. Fusionner les PR dans l'ordre 2, 3, 4, 5, 6.
 4. Valider le noyau 1 à 3 du sprint 4 (`docs/SPRINT4_PROPOSITION.md`).
 5. Avant une bêta : suppression de compte, mot de passe oublié, stockage des images hors du PC.

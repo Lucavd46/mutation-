@@ -97,7 +97,7 @@ Toute modification d'un contrat partagé (API, modèle de données, design token
 
 ## Reprise du sprint 3 · 24/12/2026
 
-**D-041 · Pièce importée d'une tenue réservée.** Une pièce importée (`USER_UPLOAD`) visible seulement dans une tenue non publique ne peut pas être héritée par une autre personne : `422 MUTATION_INHERITED_PRIVATE`. Sans cela, la mutation publique d'un abonné rendait publique la photo d'un compte privé. L'auteur peut hériter depuis sa propre tenue. Précise D-034 et D-035. Les photos déjà héritées avant cette règle restent publiques. — 05, 08 · APPLIQUÉ PAR DÉFAUT, à confirmer par luca.
+**D-041 · Pièce importée d'une tenue réservée.** Une pièce importée (`USER_UPLOAD`) visible seulement dans une tenue non publique ne peut pas être héritée par une autre personne : `422 MUTATION_INHERITED_PRIVATE`. Sans cela, la mutation publique d'un abonné rendait publique la photo d'un compte privé. L'auteur peut hériter depuis sa propre tenue. Précise D-034 et D-035. Les photos déjà héritées avant cette règle restent publiques. — 05, 08 · ACCEPTÉ par luca le 25/12/2026.
 
 **D-042 · Contrat 0.3.0.** `DELETE /outfits/{id}` (204 ; une tenue déjà mutée reste un nœud fantôme anonyme). `LineageNode.exportable` : une tenue réservée aux abonnés est lisible par eux mais ne s'exporte pas en poster. Une route publique appelée avec un jeton invalide répond `401 TOKEN_EXPIRED` au lieu de traiter la personne comme invitée. `GET /feed?mode=following` demande un compte. — 05, 08 · ACCEPTÉ.
 
@@ -112,3 +112,5 @@ Toute modification d'un contrat partagé (API, modèle de données, design token
 **D-047 · Clé de signature de test.** Une clé stable, conservée hors du dépôt (public), signe les APK de test : les mises à jour s'installent sans désinstaller. La CI la lit dans deux secrets facultatifs (`TEST_KEYSTORE_BASE64`, `TEST_KEYSTORE_PASSWORD`). Ce n'est pas la future clé de publication. — 06 · ACCEPTÉ.
 
 **D-048 · Application en portrait.** Le studio et le fil sont conçus en 9:16 ; en paysage, le catalogue du studio sortait de l'écran. L'orientation est verrouillée en portrait sur téléphone, à revoir avec une version tablette. — 03, 07 · ACCEPTÉ.
+
+**D-049 · Sprint 4, « La pièce a une vie ».** Périmètre validé : les idées 1 à 3 de `docs/SPRINT4_PROPOSITION.md` seulement (nouvelles de ta pièce, la vie d'une pièce, le Drop en relais), puis un point avec luca. Les idées 4 à 8 et la feuille de partage Android ne sont pas validées. — luca · ACCEPTÉ le 25/12/2026.

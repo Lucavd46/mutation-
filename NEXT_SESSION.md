@@ -1,10 +1,10 @@
 # MUTATION · reprise
 
-État au 24/12/2026, version 0.5.1. La branche `claude/project-thread-tlq65y` part de `codex/sprint-3-catalogue-200` (PR #5). Pile de PR ouvertes, aucune fusionnée : #2 → #3 → #4 → #5 → celle-ci. Aucune fusion, aucun déploiement et **aucun développement du sprint 4** sans l'accord de luca. D-030 inchangée.
+État au 24/12/2026, version 0.5.1. La branche `claude/project-thread-tlq65y` part de `codex/sprint-3-catalogue-200` (PR #5). Pile de PR ouvertes, aucune fusionnée : #2 → #3 → #4 → #5 → celle-ci. Aucune fusion ni déploiement sans l'accord de luca. **Sprint 4 : idées 1 à 3 validées (D-049)**, à développer sur une branche partant de celle-ci. D-030 inchangée.
 
 ## Lire d'abord
 
-`DECISIONS.md` (D-041 à D-047 sont récentes), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
+`DECISIONS.md` (D-041 à D-049 sont récentes), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
 
 ## Vérifier
 

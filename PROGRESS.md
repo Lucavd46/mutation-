@@ -2,7 +2,7 @@
 
 ## Reprise du sprint 3 · version 0.5.1
 
-Audit par 8 agents, corrections et nouveaux tests : `docs/AUDIT_SPRINT3.md`. Sprint 4 proposé, non commencé : `docs/SPRINT4_PROPOSITION.md`.
+Audit par 8 agents, corrections et nouveaux tests : `docs/AUDIT_SPRINT3.md`. Sprint 4, noyau 1 à 3 validé (D-049), non commencé : `docs/SPRINT4_PROPOSITION.md`.
 
 | Contrôle | Avant | Maintenant |
 |---|---|---|
@@ -81,4 +81,4 @@ Avancement = tâches terminées **et** exécutées.
 | 05 / CI | Cache AVD, 2 parcours sur émulateur, image Docker | Fait, CI en cours | — | .github/workflows/ci.yml, docker-compose.yml | Docker non exécutable dans le conteneur (pas de démon) : vérifié par un job CI | — | Résultat CI |
 
 ## Mise à jour 24/12/2026 — reprise du sprint 3 (0.5.1)
-Audit, corrections et preuves : `docs/AUDIT_SPRINT3.md`. 66 tests API, 123 tests Flutter, 8 contrôles du catalogue, et sur émulateur Android : APK release, deux parcours, tournée en deux formats, robustesse (190 captures, commit 896e7c7). Non vérifié : vrai téléphone. Sprint 4 : proposition seulement (`docs/SPRINT4_PROPOSITION.md`), en attente de luca.
+Audit, corrections et preuves : `docs/AUDIT_SPRINT3.md`. 66 tests API, 123 tests Flutter, 8 contrôles du catalogue, et sur émulateur Android : APK release, deux parcours, tournée en deux formats, robustesse (190 captures, commit 896e7c7). Non vérifié : vrai téléphone. Sprint 4 : proposition seulement (`docs/SPRINT4_PROPOSITION.md`), noyau 1 à 3 validé par luca le 25/12 (D-049), développement non commencé.

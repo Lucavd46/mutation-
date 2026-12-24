@@ -1,7 +1,8 @@
 /**
  * Seed MVP : catalogue maison (photos CC0 et Commons, illustrations maison) +
  * DONNÉES DE DÉMONSTRATION marquées is_demo (utilisateurs fictifs, lignées du prototype E).
- * Idempotent : ne recrée rien de ce qui existe déjà.
+ * Idempotent : ne recrée rien de ce qui existe déjà. Une pièce du catalogue déjà présente garde son
+ * identifiant (tenues, dressings, brouillons) ; nom, catégorie, couleurs, univers et image suivent catalog.json.
  */
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
@@ -21,6 +22,12 @@ const FAMILY: Record<string, 'TOP' | 'OUTERWEAR' | 'BOTTOM' | 'FOOTWEAR' | 'ACCE
 /** Position par défaut sur le canvas 9:16 (le client recompose en flat lay à l'échelle réelle). */
 const SLOT: Record<string, [number, number]> = { TOP: [0.5, 0.3], OUTERWEAR: [0.5, 0.3], BOTTOM: [0.5, 0.62], FOOTWEAR: [0.5, 0.9], ACCESSORY: [0.82, 0.12] };
 
+/** Noms qu'a pu porter l'image d'une pièce : <slug>.webp, puis <slug>_v2.webp, <slug>_v3.webp… */
+function previousKeys(slug: string, file: string): string[] {
+  const names = ['', ...Array.from({ length: 8 }, (_, i) => `_v${i + 2}`)].flatMap((v) => [`${slug}${v}.webp`, `${slug}${v}.png`]);
+  return names.filter((n) => n !== file).map((n) => `garments/${n}`);
+}
+
 export async function seed(db: PrismaService, opts: { demo: boolean } = { demo: true }) {
   const data = JSON.parse(readFileSync(join(__dirname, '..', '..', 'seed-data', 'catalog.json'), 'utf8'));
   const catFamily: Record<string, string> = {};
@@ -36,26 +43,40 @@ export async function seed(db: PrismaService, opts: { demo: boolean } = { demo: 
   const garmentId: Record<string, string> = {};
   for (const p of data.pieces) {
     const key = `garments/${p.file}`;
-    const up = await db.upload.upsert({
-      where: { storageKey: key }, update: {},
-      create: { kind: 'GARMENT_CUTOUT', status: 'READY', storageKey: key, mimeType: p.file.endsWith('.png') ? 'image/png' : 'image/webp', width: p.file.endsWith('.png') ? 600 : 800, height: p.file.endsWith('.png') ? 600 : 800, readyAt: new Date() },
-    });
+    const mime = { mimeType: p.file.endsWith('.png') ? 'image/png' : 'image/webp', width: p.file.endsWith('.png') ? 600 : 800, height: p.file.endsWith('.png') ? 600 : 800 };
     const attribution = commons[p.file as keyof typeof commons];
     const licenseSource = attribution?.[0] ?? (p.file.endsWith('.png') ? 'IN_HOUSE' : 'PUBLIC_DOMAIN');
     const licenseRef = p.file.endsWith('.png') ? 'Illustration maison MUTATION'
       : (attribution?.[1] ?? 'Clothing dataset (A. Grigorev), CC0 1.0') + ' — voir static/garments/CREDITS.md';
-    let g = await db.garment.findFirst({ where: { imageUploadId: up.id } });
+    const styleTagIds: number[] = p.universes.filter((u: string) => tags[u]).map((u: string) => tags[u]);
+    const fields = { categoryId: cats[p.cat], name: p.name, colorPrimary: p.hex, colors: p.colors, fit: p.fit, seasonTag: p.season, licenseSource, licenseRef };
+
+    let up = await db.upload.findUnique({ where: { storageKey: key } });
+    if (!up) {
+      // Image refaite : le nom de fichier change (cache HTTP d'un jour), la pièce et son upload restent les mêmes.
+      const older = await db.upload.findFirst({
+        where: { storageKey: { in: previousKeys(p.slug, p.file) }, garmentImages: { some: { source: 'CATALOG' } } }, orderBy: { createdAt: 'desc' },
+      });
+      up = older
+        ? await db.upload.update({ where: { id: older.id }, data: { storageKey: key, ...mime } })
+        : await db.upload.create({ data: { kind: 'GARMENT_CUTOUT', status: 'READY', storageKey: key, ...mime, readyAt: new Date() } });
+    }
+    let g = await db.garment.findFirst({ where: { imageUploadId: up.id, source: 'CATALOG' }, include: { styleTags: true } });
     if (!g) {
       g = await db.garment.create({
-        data: {
-          source: 'CATALOG', categoryId: cats[p.cat], name: p.name, colorPrimary: p.hex, colors: p.colors, fit: p.fit, seasonTag: p.season,
-          imageUploadId: up.id, licenseSource, licenseRef,
-          styleTags: { create: p.universes.filter((u: string) => tags[u]).map((u: string) => ({ styleTagId: tags[u] })) },
-        },
+        data: { source: 'CATALOG', imageUploadId: up.id, ...fields, styleTags: { create: styleTagIds.map((styleTagId) => ({ styleTagId })) } },
+        include: { styleTags: true },
       });
-    }
-    if (attribution && (g.licenseSource !== licenseSource || g.licenseRef !== licenseRef)) {
-      await db.garment.update({ where: { id: g.id }, data: { licenseSource, licenseRef } });
+    } else {
+      const current: Record<string, unknown> = g;
+      const changed = Object.entries(fields).some(([k, v]) => JSON.stringify(current[k]) !== JSON.stringify(v));
+      const sameTags = g.styleTags.length === styleTagIds.length && g.styleTags.every((t) => styleTagIds.includes(t.styleTagId));
+      if (changed || !sameTags) {
+        await db.garment.update({
+          where: { id: g.id },
+          data: { ...fields, ...(sameTags ? {} : { styleTags: { deleteMany: {}, create: styleTagIds.map((styleTagId) => ({ styleTagId })) } }) },
+        });
+      }
     }
     garmentId[p.slug] = g.id;
   }

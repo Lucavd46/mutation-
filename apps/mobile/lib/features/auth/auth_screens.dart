@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
@@ -23,7 +24,9 @@ class _Header extends StatelessWidget {
 }
 
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.next});
+  /// Écran demandé par l'invité, rouvert après l'inscription.
+  final String? next;
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterState();
 }
@@ -39,12 +42,13 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     if (_universes.isEmpty) return showError(context, 'Choisis au moins un univers.');
     if (!_terms) return showError(context, 'Accepte les conditions pour continuer.');
     setState(() => _busy = true);
+    final router = GoRouter.of(context), api = ref.read(apiProvider), next = widget.next; // l'écran peut être remplacé dès que la session s'ouvre
     try {
       await ref.read(sessionProvider.notifier).register(
             email: _email.text.trim(), password: _pwd.text, handle: _handle.text.trim().toLowerCase(),
             birthDate: _birth.text.trim(), universes: _universes,
           );
-      if (mounted) context.go('/');
+      await openAfterAuth(router, api, next);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -61,7 +65,10 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
           key: _form,
           child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
             const _Header('ÉTAPE 1/1 · IDENTITÉ', 'REJOINS\nLE LAB'),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            // En tête du formulaire : visible sans défiler pour qui arrive ici depuis le fil.
+            MuButton('J\'ai déjà un compte', key: const Key('register.login'), primary: false, onPressed: _busy ? null : () => context.pushReplacement(authRoute('/login', widget.next))),
+            const SizedBox(height: 20),
             TextFormField(
               key: const Key('register.email'), controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false,
               decoration: const InputDecoration(labelText: 'E-MAIL'), style: MuText.body,
@@ -142,7 +149,8 @@ class _Chip extends StatelessWidget {
 }
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.next});
+  final String? next;
   @override
   ConsumerState<LoginScreen> createState() => _LoginState();
 }
@@ -153,9 +161,10 @@ class _LoginState extends ConsumerState<LoginScreen> {
 
   Future<void> _submit() async {
     setState(() => _busy = true);
+    final router = GoRouter.of(context), api = ref.read(apiProvider), next = widget.next;
     try {
       await ref.read(sessionProvider.notifier).login(_email.text.trim(), _pwd.text);
-      if (mounted) context.go('/');
+      await openAfterAuth(router, api, next);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -175,6 +184,8 @@ class _LoginState extends ConsumerState<LoginScreen> {
             TextField(key: const Key('login.password'), controller: _pwd, obscureText: true, style: MuText.body, decoration: const InputDecoration(labelText: 'MOT DE PASSE'), onSubmitted: (_) => _submit()),
             const SizedBox(height: 24),
             MuButton('Se connecter', key: const Key('login.submit'), loading: _busy, onPressed: _submit),
+            const SizedBox(height: 12),
+            MuButton('Créer un compte', key: const Key('login.register'), primary: false, onPressed: _busy ? null : () => context.pushReplacement(authRoute('/register', widget.next))),
           ]),
         ),
       );

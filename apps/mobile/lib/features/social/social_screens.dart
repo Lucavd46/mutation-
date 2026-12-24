@@ -1,12 +1,15 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
+import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
-import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import 'collections_screen.dart' show RetryMessage;
 import 'outfit_actions.dart';
+import 'paged_outfits.dart';
 
 String _ago(DateTime d) {
   final m = DateTime.now().difference(d).inMinutes;
@@ -38,7 +41,10 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 
 class _NotificationsState extends ConsumerState<NotificationsScreen> {
   List<AppNotification>? _items;
-  Object? _error;
+  String? _cursor;
+  int _pages = 1, _reads = 0;
+  bool _loadingMore = false;
+  Object? _error, _moreError;
 
   @override
   void initState() {
@@ -46,14 +52,62 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
+  /// Relit la première page. En arrière-plan ([keep]), les pages plus anciennes déjà lues restent en place.
+  Future<void> _load({bool keep = false}) async {
+    final read = ++_reads;
+    if (_items == null && _error != null) setState(() => _error = null);
     try {
-      final (list, _) = await ref.read(apiProvider).notifications();
-      if (mounted) setState(() { _items = list; _error = null; });
+      final (list, next) = await ref.read(apiProvider).notifications();
+      if (!mounted || read != _reads) return;
+      final fresh = {for (final n in list) n.id};
+      final old = _items ?? const <AppNotification>[];
+      setState(() {
+        // Sans alerte commune, il manquerait des lignes entre les deux : on repart de la première page.
+        if (keep && _pages > 1 && old.any((n) => fresh.contains(n.id))) {
+          _items = [...list, ...old.where((n) => !fresh.contains(n.id))];
+        } else {
+          _items = list;
+          _cursor = next;
+          _pages = 1;
+          _moreError = null;
+        }
+        _error = null;
+      });
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (!mounted || read != _reads) return;
+      setState(() => _error = e);
+      if (_items != null && !keep) showError(context, e);
     }
-    ref.read(unreadProvider.notifier).refresh();
+    if (mounted) ref.read(unreadProvider.notifier).refresh();
+  }
+
+  Future<void> _more() async {
+    final cursor = _cursor;
+    if (cursor == null || _loadingMore) return;
+    setState(() { _loadingMore = true; _moreError = null; });
+    try {
+      final (list, next) = await ref.read(apiProvider).notifications(cursor: cursor);
+      if (!mounted) return;
+      if (cursor == _cursor) { // sinon la liste est repartie de zéro entre-temps
+        final known = {for (final n in _items!) n.id};
+        setState(() { _items = [..._items!, ...list.where((n) => !known.contains(n.id))]; _cursor = next; _pages++; });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _moreError = e);
+    } finally {
+      if (mounted) setState(() => _loadingMore = false);
+    }
+  }
+
+  Future<void> _readAll() async {
+    try {
+      await ref.read(apiProvider).markRead();
+      if (!mounted) return;
+      setState(() { for (final n in _items!) { n.read = true; } });
+      ref.read(unreadProvider.notifier).set(0);
+    } catch (e) {
+      if (mounted) showError(context, e);
+    }
   }
 
   Future<void> _open(AppNotification n) async {
@@ -70,7 +124,7 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(unreadProvider, (prev, next) { if (prev != next) _load(); });
+    ref.listen(unreadProvider, (prev, next) { if (prev != next) _load(keep: true); });
     final items = _items;
     final unread = items?.where((n) => !n.read).length ?? 0;
     return Column(children: [
@@ -83,11 +137,7 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
             TextButton(
               key: const Key('notif.readAll'),
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: () async {
-                await ref.read(apiProvider).markRead();
-                setState(() { for (final n in items!) { n.read = true; } });
-                ref.read(unreadProvider.notifier).set(0);
-              },
+              onPressed: _readAll,
               child: const Text('TOUT LIRE', style: MuText.mono),
             ),
         ]),
@@ -97,13 +147,22 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
           color: MuColors.acc,
           onRefresh: _load,
           child: items == null
-              ? ListView(children: [Padding(padding: const EdgeInsets.all(32), child: Center(child: _error == null ? const CircularProgressIndicator(color: MuColors.acc) : Text(_error.toString(), style: MuText.sm)))])
+              ? ListView(children: [Padding(padding: const EdgeInsets.all(32), child: _error == null ? const Center(child: CircularProgressIndicator(color: MuColors.acc)) : RetryMessage(_error!, onRetry: _load))])
               : items.isEmpty
                   ? ListView(children: const [Padding(padding: EdgeInsets.all(32), child: Text('Rien pour l\'instant. Publie une tenue : chaque mutation, abonnement et réaction arrivera ici.', style: MuText.sm, textAlign: TextAlign.center))])
                   : ListView.separated(
-                      itemCount: items.length,
+                      itemCount: items.length + (_cursor == null ? 0 : 1),
                       separatorBuilder: (_, _) => const Divider(height: 1),
                       itemBuilder: (_, i) {
+                        if (i >= items.length - 3 && _cursor != null && !_loadingMore && _moreError == null) scheduleMicrotask(_more);
+                        if (i == items.length) {
+                          return Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: _moreError == null
+                                ? const Center(child: CircularProgressIndicator(color: MuColors.acc))
+                                : MuButton('Suite indisponible · Réessayer', key: const Key('notif.more'), primary: false, onPressed: _more),
+                          );
+                        }
                         final n = items[i];
                         return Semantics(
                           button: true, label: '${n.read ? '' : 'Non lue. '}${notificationText(n)}',
@@ -139,8 +198,12 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
   }
 }
 
-final _profileProvider = FutureProvider.autoDispose.family<PublicProfile, String>((ref, id) => ref.read(apiProvider).profile(id));
-final _userOutfitsProvider = FutureProvider.autoDispose.family<List<Outfit>, String>((ref, id) => ref.read(apiProvider).userOutfits(id));
+final _profileProvider = FutureProvider.autoDispose.family<PublicProfile, String>((ref, id) {
+  ref.watch(accountIdProvider); // abonnement et accès dépendent du lecteur
+  return ref.read(apiProvider).profile(id);
+});
+final _userOutfitsProvider = AsyncNotifierProvider.autoDispose.family<PagedOutfits, OutfitPages, String>(
+    (id) => PagedOutfits((api, cursor) => api.userOutfits(id, cursor: cursor), personal: false));
 
 /// Profil d'un autre styliste : abonnement (demande si compte privé), ADN calculé, tenues, blocage.
 class UserProfileScreen extends ConsumerWidget {
@@ -171,7 +234,7 @@ class UserProfileScreen extends ConsumerWidget {
       ),
       body: p.when(
         loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
-        error: (e, _) => Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(e.toString(), style: MuText.sm))),
+        error: (e, _) => RetryMessage(e, onRetry: () => ref.invalidate(_profileProvider(userId))),
         data: (pr) => CustomScrollView(slivers: [
           SliverToBoxAdapter(child: ProfileHeader(profile: pr)),
           if (!pr.isSelf)
@@ -183,7 +246,7 @@ class UserProfileScreen extends ConsumerWidget {
                   key: const Key('user.follow'),
                   primary: pr.follow == 'none',
                   onPressed: () async {
-                    if (ref.read(sessionProvider).value == null) { context.push('/register'); return; }
+                    if (ref.read(sessionProvider).value == null) { context.push(authRoute('/register', '/user/$userId')); return; }
                     try {
                       if (pr.follow == 'none') { await ref.read(apiProvider).follow(userId); } else { await ref.read(apiProvider).unfollow(userId); }
                     } catch (e) { if (context.mounted) showError(context, e.toString()); }
@@ -197,7 +260,11 @@ class UserProfileScreen extends ConsumerWidget {
           if (!pr.canSeeContent)
             const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(24), child: Text('COMPTE PRIVÉ · ses tenues sont réservées à ses abonné·es.', style: MuText.mono, textAlign: TextAlign.center)))
           else
-            OutfitGrid(outfits: ref.watch(_userOutfitsProvider(userId)), keyPrefix: 'user.outfit'),
+            OutfitGrid(
+              pages: ref.watch(_userOutfitsProvider(userId)), keyPrefix: 'user.outfit',
+              onMore: () => ref.read(_userOutfitsProvider(userId).notifier).more(),
+              onRetry: () => ref.invalidate(_userOutfitsProvider(userId)),
+            ),
         ]),
       ),
     );
@@ -258,52 +325,19 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(value, style: MuText.d3), Text(label, style: MuText.monoSm)]);
 }
 
-/// Grille 2 colonnes de tenues (profil, favoris).
-class OutfitGrid extends StatelessWidget {
-  const OutfitGrid({super.key, required this.outfits, required this.keyPrefix, this.empty = 'Pas encore de tenue.'});
-  final AsyncValue<List<Outfit>> outfits;
-  final String keyPrefix, empty;
-  @override
-  Widget build(BuildContext context) => outfits.when(
-        loading: () => const SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: MuColors.acc)))),
-        error: (e, _) => SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(16), child: Text(e.toString(), style: MuText.sm))),
-        data: (list) => list.isEmpty
-            ? SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.all(24), child: Text(empty, style: MuText.sm, textAlign: TextAlign.center)))
-            : SliverPadding(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 9 / 14),
-                  itemCount: list.length,
-                  itemBuilder: (_, i) {
-                    final o = list[i];
-                    return Semantics(
-                      button: true, label: 'Tenue ${genLabel(o.generation)} de ${o.author?.handle ?? 'styliste anonyme'}, ouvrir la lignée',
-                      child: InkWell(
-                        key: Key('$keyPrefix.${o.id}'),
-                        onTap: () => context.push('/lineage/${o.id}'),
-                        child: Container(
-                          decoration: BoxDecoration(border: Border.all(color: MuColors.line)),
-                          child: Stack(children: [
-                            Positioned.fill(top: 32, bottom: 30, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false)),
-                            Positioned(left: 8, top: 6, child: Text(genLabel(o.generation), style: MuText.d3.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx))),
-                            if (o.lineageCode != null) Positioned(left: 8, bottom: 6, child: MuTag(o.lineageCode!, color: MuColors.cobalt)),
-                          ]),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-      );
-}
-
-final savesProvider = FutureProvider.autoDispose<List<Outfit>>((ref) => ref.read(apiProvider).saves());
+final savesProvider = AsyncNotifierProvider.autoDispose<PagedOutfits, OutfitPages>(
+    () => PagedOutfits((api, cursor) => api.saves(cursor: cursor)));
 
 class SavesScreen extends ConsumerWidget {
   const SavesScreen({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         appBar: AppBar(backgroundColor: MuColors.bg, title: const Text('FAVORIS · PRIVÉS', style: MuText.mono)),
-        body: CustomScrollView(slivers: [OutfitGrid(outfits: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche GARDER dans le fil pour retrouver une tenue ici.')]),
+        body: CustomScrollView(slivers: [
+          OutfitGrid(
+            pages: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche GARDER dans le fil pour retrouver une tenue ici.',
+            onMore: () => ref.read(savesProvider.notifier).more(), onRetry: () => ref.invalidate(savesProvider),
+          ),
+        ]),
       );
 }

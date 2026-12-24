@@ -5,6 +5,7 @@ import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 
 final _progress = FutureProvider.autoDispose((ref) async {
+  ref.watch(accountIdProvider);
   final data = await ref.watch(apiProvider).progress();
   return (
     level: data['level'] as int,

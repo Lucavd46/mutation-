@@ -138,13 +138,14 @@ class Outfit {
 
 class LineageNode {
   LineageNode({required this.id, required this.parentId, required this.generation, required this.author, required this.inherited,
-      required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false, this.freeLayout = false});
-  final bool locked, freeLayout;
+      required this.survivalStreak, required this.children, required this.descendants, required this.pieces, this.locked = false, this.freeLayout = false, this.ghost = false, this.isPublic = true});
+  /// `ghost` : tenue supprimée par son auteur, gardée anonyme pour ne pas couper la lignée.
+  final bool locked, freeLayout, ghost, isPublic;
   List<Placement>? get placements => _placements(freeLayout, pieces);
   // D-034 : une tenue publique peut contenir une pièce du dressing privé.
   // Le serveur masque les pièces des nœuds non accessibles.
   bool get visible => !locked && pieces.isNotEmpty;
-  bool get exportable => visible && !pieces.any((p) => p.garment.isPrivate);
+  bool get exportable => visible && isPublic && !ghost && !pieces.any((p) => p.garment.isPrivate);
   final String id;
   final String? parentId;
   final int generation, survivalStreak, children, descendants;
@@ -154,7 +155,11 @@ class LineageNode {
 
   factory LineageNode.fromJson(Map<String, dynamic> j) => LineageNode(
         freeLayout: j['freeLayout'] == true,
-        locked: j['status'] == 'locked' || j['status'] == 'hidden' || (j['visibility'] ?? 'public') != 'public',
+        // Seul `status` dit ce que ce lecteur peut voir : l'auteur et ses abonnés voient une tenue « followers ».
+        locked: j['status'] == 'locked' || j['status'] == 'hidden',
+        ghost: j['status'] == 'ghost',
+        // `exportable` (serveur) complète la règle locale : jamais d'image d'une tenue non publique.
+        isPublic: (j['visibility'] ?? 'public') == 'public' && j['exportable'] != false,
         id: j['id'] as String,
         parentId: j['parentId'] as String?,
         generation: j['generation'] as int,

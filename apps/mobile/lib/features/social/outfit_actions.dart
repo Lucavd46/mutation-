@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
+import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
@@ -49,7 +51,7 @@ class RailButton extends StatelessWidget {
 
 /// Like / favori optimistes : l'état revient en arrière si l'API refuse.
 Future<void> toggleLike(BuildContext context, WidgetRef ref, Outfit o, VoidCallback rebuild) async {
-  if (ref.read(sessionProvider).value == null) { context.push('/register'); return; }
+  if (ref.read(sessionProvider).value == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final on = !o.liked;
   o.liked = on;
   rebuild();
@@ -63,7 +65,7 @@ Future<void> toggleLike(BuildContext context, WidgetRef ref, Outfit o, VoidCallb
 }
 
 Future<void> toggleSave(BuildContext context, WidgetRef ref, Outfit o, VoidCallback rebuild) async {
-  if (ref.read(sessionProvider).value == null) { context.push('/register'); return; }
+  if (ref.read(sessionProvider).value == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final on = !o.saved;
   o.saved = on;
   rebuild();
@@ -82,14 +84,14 @@ void _snack(BuildContext context, String text) =>
 /// Feuille d'actions « … » : collection, réaction, profil, signalement, blocage.
 Future<void> showOutfitActions(BuildContext context, WidgetRef ref, Outfit o, {VoidCallback? onBlocked}) async {
   final me = ref.read(sessionProvider).value;
-  if (me == null) { context.push('/register'); return; }
+  if (me == null) { context.push(authRoute('/register', '/lineage/${o.id}')); return; }
   final mine = o.author?.id == me.user.id;
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('TENUE · ${genLabel(o.generation)}', style: MuText.mono)),
         _SheetItem(key: const Key('action.collection'), icon: Icons.collections_bookmark_outlined, label: 'Ajouter à une collection', onTap: () { Navigator.pop(sheet); _pickCollection(context, ref, o); }),
         if (!mine) _SheetItem(key: const Key('action.react'), icon: Icons.local_offer_outlined, label: 'Réagir (3 tags max)', onTap: () { Navigator.pop(sheet); _react(context, ref, o); }),
@@ -101,10 +103,46 @@ Future<void> showOutfitActions(BuildContext context, WidgetRef ref, Outfit o, {V
             Navigator.pop(sheet);
             if (await confirmBlock(context, ref, o.author!)) onBlocked?.call();
           }),
+        if (mine) _SheetItem(key: const Key('action.delete'), icon: Icons.delete_outline, label: 'Supprimer ma tenue', danger: true, onTap: () { Navigator.pop(sheet); confirmDeleteOutfit(context, ref, o); }),
         const SizedBox(height: 8),
-      ]),
+      ])),
     ),
   );
+}
+
+/// Suppression définitive par l'auteur. Renvoie vrai si la tenue est supprimée.
+Future<bool> confirmDeleteOutfit(BuildContext context, WidgetRef ref, Outfit o) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      backgroundColor: MuColors.s1,
+      title: const Text('Supprimer ta tenue ?', style: MuText.h2),
+      content: Text(
+        // Une tenue mutée reste dans l'arbre comme nœud fantôme ; sans mutation, elle disparaît partout.
+        o.children > 0
+            ? 'Elle quitte le fil, ton profil, les favoris et les collections. Elle a déjà été mutée : dans l\'arbre, elle reste sans ton nom ni ta légende, pour garder les mutations des autres. Action définitive.'
+            : 'Elle disparaît du fil, de ton profil, de l\'arbre, des favoris et des collections. Action définitive.',
+        style: MuText.sm,
+      ),
+      actions: [
+        TextButton(style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, false), child: Text('ANNULER', style: MuText.mono.copyWith(color: MuColors.tx))),
+        TextButton(key: const Key('delete.confirm'), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, true), child: Text('SUPPRIMER', style: MuText.mono.copyWith(color: MuColors.red))),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  // Lus avant l'appel : l'écran peut se fermer pendant la suppression.
+  final session = ref.read(sessionProvider.notifier), deleted = ref.read(deletedOutfitProvider.notifier);
+  try {
+    await ref.read(apiProvider).deleteOutfit(o.id);
+    deleted.set(o.id);
+    unawaited(session.refreshMe());
+    if (context.mounted) _snack(context, 'Tenue supprimée.');
+    return true;
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+    return false;
+  }
 }
 
 Future<bool> confirmBlock(BuildContext context, WidgetRef ref, UserSummary u) async {

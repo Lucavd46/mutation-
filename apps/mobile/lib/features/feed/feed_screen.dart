@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
+import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import '../drop/drop_screen.dart';
 import '../social/outfit_actions.dart';
 
 /// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTER.
@@ -20,6 +22,7 @@ class FeedScreen extends ConsumerStatefulWidget {
 
 class _FeedState extends ConsumerState<FeedScreen> {
   final _items = <Outfit>[];
+  final _pager = PageController();
   String? _cursor;
   bool _loading = false, _done = false, _following = false;
   Object? _error;
@@ -28,6 +31,12 @@ class _FeedState extends ConsumerState<FeedScreen> {
   void initState() {
     super.initState();
     _load(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
   }
 
   int _generation = 0; // un rafraîchissement remplace un chargement en cours (sa réponse est ignorée)
@@ -47,16 +56,41 @@ class _FeedState extends ConsumerState<FeedScreen> {
         _cursor = next;
         _done = next == null;
       });
+      // Nouvelle liste : retour en tête (une publication y apparaît), pas à une autre tenue de même rang.
+      if (reset && _pager.hasClients) _pager.jumpToPage(0);
     } catch (e) {
-      if (gen == _generation && mounted) setState(() => _error = e);
+      if (gen != _generation || !mounted) return;
+      setState(() => _error = e);
+      if (reset && _items.isNotEmpty) showError(context, e);
     } finally {
       if (gen == _generation && mounted) setState(() => _loading = false);
     }
   }
 
+  /// Retour de l'écran de mutation : seule cette tenue est relue, la position dans le fil ne bouge pas.
+  Future<void> _refreshOne(String id) async {
+    try {
+      final fresh = await ref.read(apiProvider).outfit(id);
+      final i = _items.indexWhere((o) => o.id == id);
+      if (mounted && i >= 0) setState(() => _items[i] = fresh);
+    } catch (_) {} // la carte garde ses derniers compteurs
+  }
+
+  void _removeWhere(bool Function(Outfit) test) {
+    setState(() => _items.removeWhere(test));
+    if (_items.length < 3) _load(); // sans suite, le fil affiche son état vide
+  }
+
+  void _setMode(bool following) {
+    if (_following == following) return;
+    setState(() { _following = following; _items.clear(); });
+    _load(reset: true);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(feedVersionProvider, (_, _) => _load(reset: true));
+    ref.listen(deletedOutfitProvider, (_, id) => _removeWhere((o) => o.id == id));
     if (widget.dailyDrop) return _body();
     final loggedIn = ref.watch(sessionProvider).value != null;
     return Column(children: [
@@ -69,7 +103,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
                   button: true, selected: _following == (i == 1),
                   child: InkWell(
                     key: Key('feed.mode.$i'),
-                    onTap: () { if (_following != (i == 1)) { setState(() => _following = i == 1); _load(reset: true); } },
+                    onTap: () => _setMode(i == 1),
                     child: Container(
                       alignment: Alignment.center,
                       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _following == (i == 1) ? MuColors.acc : MuColors.line, width: 2))),
@@ -78,14 +112,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
                   ),
                 ),
               ),
-            Expanded(
-              child: TextButton(
-                key: const Key('feed.drop'),
-                onPressed: () => context.push('/drop'),
-                child: FittedBox(fit: BoxFit.scaleDown,
-                  child: Text('DAILY DROP', style: MuText.mono.copyWith(color: MuColors.acc))),
-              ),
-            ),
+            const Expanded(child: DropEntryButton(key: Key('feed.drop'))),
           ]),
         ),
       Expanded(child: _body()),
@@ -114,24 +141,55 @@ class _FeedState extends ConsumerState<FeedScreen> {
       child: PageView.builder(
         key: const Key('feed.pager'),
         scrollDirection: Axis.vertical,
-        itemCount: _items.length,
+        controller: _pager,
+        // Dernière page tant que la suite n'est pas chargée : un échec y reste visible.
+        itemCount: _items.length + (_done ? 0 : 1),
         onPageChanged: (i) { if (i >= _items.length - 3) _load(); },
-        itemBuilder: (_, i) => OutfitCard(outfit: _items[i], onChanged: () => _load(reset: true)),
+        itemBuilder: (_, i) => i == _items.length
+            ? _tail()
+            : OutfitCard(
+                key: ValueKey(_items[i].id), outfit: _items[i],
+                onChanged: () => _refreshOne(_items[i].id),
+                onBlocked: () { final author = _items[i].author?.id; _removeWhere((o) => o.author?.id == author); },
+              ),
       ),
     );
   }
+
+  Widget _tail() => ColoredBox(
+        color: MuColors.floor,
+        child: Center(
+          child: _error == null
+              ? const CircularProgressIndicator(color: MuColors.acc)
+              : Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('Suite du fil indisponible. $_error', textAlign: TextAlign.center, style: MuText.sm),
+                    const SizedBox(height: 16),
+                    MuButton('Réessayer', key: const Key('feed.retry'), expand: false, primary: false, onPressed: _load),
+                  ]),
+                ),
+        ),
+      );
 }
 
 class OutfitCard extends ConsumerStatefulWidget {
-  const OutfitCard({super.key, required this.outfit, this.onChanged});
+  const OutfitCard({super.key, required this.outfit, this.onChanged, this.onBlocked});
   final Outfit outfit;
-  final VoidCallback? onChanged;
+  final VoidCallback? onChanged, onBlocked;
   @override
   ConsumerState<OutfitCard> createState() => _OutfitCardState();
 }
 
 class _OutfitCardState extends ConsumerState<OutfitCard> {
-  late final bool _likedAtLoad = widget.outfit.liked; // le compteur serveur inclut déjà ce like
+  late bool _likedAtLoad = widget.outfit.liked; // le compteur serveur inclut déjà ce like
+
+  @override
+  void didUpdateWidget(OutfitCard old) {
+    super.didUpdateWidget(old);
+    // Tenue relue : son compteur part d'un nouvel état.
+    if (!identical(old.outfit, widget.outfit)) _likedAtLoad = widget.outfit.liked;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +243,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                 const SizedBox(height: 8),
                 RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', icon: Icons.account_tree_outlined, color: MuColors.cobalt, onTap: () => context.push('/lineage/${o.id}')),
                 const SizedBox(height: 8),
-                RailButton(key: Key('feed.more.${o.id}'), label: 'PLUS', semantic: 'Plus d\'actions : collection, réagir, signaler, bloquer', icon: Icons.more_horiz, onTap: () => showOutfitActions(context, ref, o, onBlocked: onChanged)),
+                RailButton(key: Key('feed.more.${o.id}'), label: 'PLUS', semantic: 'Plus d\'actions : collection, réagir, signaler, bloquer', icon: Icons.more_horiz, onTap: () => showOutfitActions(context, ref, o, onBlocked: widget.onBlocked)),
                 const SizedBox(height: 12),
                 _MutateButton(
                   key: Key('feed.mutate.${o.id}'),
@@ -197,7 +255,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                       return;
                     }
                     if (me == null) {
-                      context.push('/register'); // invité : inscription au moment de muter (D-022)
+                      context.push(authRoute('/register', '/mutate/${o.id}')); // invité : inscription au moment de muter (D-022)
                       return;
                     }
                     if (!o.canMutate) {
@@ -205,7 +263,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                       return;
                     }
                     await context.push('/mutate/${o.id}');
-                    onChanged?.call(); // retour au fil : compteurs et « MA MUT. » à jour
+                    if (mounted) onChanged?.call(); // retour au fil : compteurs et « MA MUT. » à jour
                   },
                 ),
               ]),

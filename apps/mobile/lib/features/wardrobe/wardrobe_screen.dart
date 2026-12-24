@@ -11,7 +11,10 @@ import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 
 /// Pièces importées (dressing privé). Pas de nouvel essai automatique : une erreur reste affichée.
-final wardrobeProvider = FutureProvider.autoDispose<List<Garment>>((ref) => ref.read(apiProvider).wardrobe(), retry: (_, _) => null);
+final wardrobeProvider = FutureProvider.autoDispose<List<Garment>>((ref) {
+  ref.watch(accountIdProvider); // dressing privé : jamais celui du compte précédent
+  return ref.read(apiProvider).wardrobe();
+}, retry: (_, _) => null);
 
 /// Source d'image injectable (les tests n'ont ni galerie ni caméra). Renvoie les octets bruts, ou null si annulé.
 typedef PickImageBytes = Future<Uint8List?> Function(ImageSource source);

@@ -10,6 +10,7 @@ import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 
 final _currentDrop = FutureProvider.autoDispose<DailyDrop?>((ref) async {
+  ref.watch(accountIdProvider); // « déjà joué » dépend du compte
   ref.watch(feedVersionProvider);
   try {
     final data = await ref.watch(apiProvider).currentDrop();
@@ -51,6 +52,72 @@ class DailyDrop {
     path: '/mutate/${root.id}',
     queryParameters: {'dailyDropId': id, 'imposedId': garment.id},
   ).toString();
+}
+
+/// Entrée du Drop dans le fil : pièce du jour, temps restant réel ou « JOUÉ ✓ ».
+class DropEntryButton extends ConsumerStatefulWidget {
+  const DropEntryButton({super.key});
+  @override
+  ConsumerState<DropEntryButton> createState() => _DropEntryState();
+}
+
+class _DropEntryState extends ConsumerState<DropEntryButton> {
+  late final Timer _minute;
+
+  @override
+  void initState() {
+    super.initState();
+    _minute = Timer.periodic(const Duration(minutes: 1), (_) {
+      final d = ref.read(_currentDrop).value;
+      if (d != null && d.status != 'closed' && d.remaining <= Duration.zero) ref.invalidate(_currentDrop);
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _minute.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = ref.watch(_currentDrop).value;
+    final left = d?.remaining ?? Duration.zero;
+    final span = left.inHours > 0 ? '${left.inHours} H' : '${left.inMinutes + 1} MIN';
+    final state = d == null
+        ? null
+        : d.entry != null
+        ? 'JOUÉ ✓'
+        : d.live
+        ? span
+        : d.status == 'scheduled' && left > Duration.zero
+        ? 'DANS $span'
+        : 'TERMINÉ';
+    return Semantics(
+      button: true,
+      excludeSemantics: true,
+      label: d == null ? 'Daily Drop' : 'Daily Drop. Pièce du jour : ${d.garment.name}. $state',
+      onTap: () => context.push('/drop'),
+      child: TextButton(
+        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(48, 48)),
+        onPressed: () => context.push('/drop'),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(state == null ? 'DAILY DROP' : 'DROP · $state', style: MuText.mono.copyWith(color: MuColors.acc)),
+              ),
+            ),
+            if (d != null)
+              Flexible(child: Text(d.garment.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: MuColors.tx))),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class DropScreen extends ConsumerWidget {

@@ -14,7 +14,8 @@ class WelcomeScreen extends ConsumerWidget {
       body: SafeArea(
         child: Stack(children: [
           const Positioned.fill(child: RegistrationMarks()),
-          Padding(
+          // Défile si la hauteur manque (petit écran, grande police) ; sinon le texte reste calé en bas.
+          CustomScrollView(slivers: [SliverFillRemaining(hasScrollBody: false, child: Padding(
             padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -22,7 +23,16 @@ class WelcomeScreen extends ConsumerWidget {
                 const Spacer(),
                 const MuTag('LAB · v0.4'),
               ]),
+              if (ref.watch(sessionExpiredProvider))
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text('Session expirée. Reconnecte-toi pour retrouver ton compte.', key: const Key('welcome.expired'), style: MuText.body.copyWith(color: MuColors.acc)),
+                  ),
+                ),
               const Spacer(),
+              const SizedBox(height: 24),
               const Text('CREATE.', style: MuText.hero),
               const Text('MUTATE.', style: TextStyle(fontFamily: MuFonts.display, fontSize: 64, height: 0.95, color: MuColors.acc)),
               const Text('INFLUENCE.', style: MuText.hero),
@@ -48,7 +58,7 @@ class WelcomeScreen extends ConsumerWidget {
                 ),
               ),
             ]),
-          ),
+          ))]),
         ]),
       ),
     );

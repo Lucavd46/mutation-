@@ -71,6 +71,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentId: s.pathParameters['id'],
         dailyDropId: s.uri.queryParameters['dailyDropId'],
         imposedId: s.uri.queryParameters['imposedId'],
+        draftId: s.uri.queryParameters['draftId'],
       )),
       GoRoute(path: '/lineage/:id', builder: (_, s) => LineageScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/user/:id', builder: (_, s) => UserProfileScreen(userId: s.pathParameters['id']!)),

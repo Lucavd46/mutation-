@@ -663,6 +663,7 @@ class _PosterState extends ConsumerState<_Poster> {
                                 placements: node.placements,
                                 pieces: node.pieces,
                                 compact: true,
+                                fullResolution: true, // exporté en 1080 × 1920
                               ),
                             ),
                             const SizedBox(height: 12),

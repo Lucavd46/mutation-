@@ -88,6 +88,8 @@ Future<void> showOutfitActions(BuildContext context, WidgetRef ref, Outfit o, {V
   final mine = o.author?.id == me.user.id;
   await showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => SafeArea(
@@ -228,11 +230,13 @@ Future<void> _react(BuildContext context, WidgetRef ref, Outfit o) async {
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => StatefulBuilder(
       builder: (_, set) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const Text('RÉAGIR · 1 À 3 TAGS', style: MuText.mono),
@@ -249,9 +253,9 @@ Future<void> _react(BuildContext context, WidgetRef ref, Outfit o) async {
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(horizontal: 14),
-                      alignment: Alignment.center,
                       decoration: BoxDecoration(border: Border.all(color: picked.contains(slug) ? MuColors.acc : MuColors.line2), color: picked.contains(slug) ? MuColors.accDim : null),
-                      child: Text(label, style: MuText.mono.copyWith(color: picked.contains(slug) ? MuColors.acc : MuColors.tx)),
+                      // widthFactor : la pastille garde la largeur de son texte (un simple `alignment` l'étirait sur toute la ligne).
+                      child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, style: MuText.mono.copyWith(color: picked.contains(slug) ? MuColors.acc : MuColors.tx))),
                     ),
                   ),
                 ),
@@ -274,13 +278,15 @@ Future<void> _react(BuildContext context, WidgetRef ref, Outfit o) async {
 Future<void> _report(BuildContext context, WidgetRef ref, String type, String id) async {
   final reason = await showModalBottomSheet<String>(
     context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: MuColors.s1,
     shape: const RoundedRectangleBorder(),
     builder: (sheet) => SafeArea(
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('SIGNALER · MOTIF', style: MuText.mono)),
         for (final (code, label) in kReportReasons) _SheetItem(key: Key('report.$code'), icon: Icons.chevron_right, label: label, onTap: () => Navigator.pop(sheet, code)),
-      ]),
+      ])),
     ),
   );
   if (reason == null) return;

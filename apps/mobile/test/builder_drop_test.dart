@@ -37,7 +37,7 @@ class _DropApi extends FakeApi {
   @override
   Future<void> deleteDraft(String id) async => srv.removeWhere((d) => d.id == id);
   @override
-  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId}) async {
+  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId, String? idempotencyKey}) async {
     sent.add(dailyDropId);
     if (dailyDropId != null && !dropLive) throw ApiError(409, 'DAILY_DROP_CLOSED', 'Terminé');
     if (dropLive && inheritedGarmentId != 'p-jean') throw ApiError(422, 'DAILY_DROP_GARMENT_REQUIRED', 'Pièce imposée');

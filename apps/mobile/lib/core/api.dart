@@ -263,18 +263,21 @@ class Api {
   /// `template` signale une tenue composée librement (rendu avec les transformations enregistrées).
   static const _canvas = {'schemaVersion': 1, 'aspectRatio': '9:16', 'background': {'kind': 'solid', 'color': '#1F1F1D'}, 'template': 'free'};
 
-  Future<Outfit> publish({required List<Placement> items, String? caption, Map<String, dynamic>? canvas}) => _wrap(() async {
-        final r = await _dio.post('/outfits', data: {'items': _items(items), 'canvas': canvas ?? _canvas, if (caption != null && caption.isNotEmpty) 'caption': caption});
+  /// Même clé au renvoi : le serveur rend la tenue déjà créée au lieu d'en publier une seconde.
+  Options? _once(String? key) => key == null ? null : Options(headers: {'Idempotency-Key': key});
+
+  Future<Outfit> publish({required List<Placement> items, String? caption, Map<String, dynamic>? canvas, String? idempotencyKey}) => _wrap(() async {
+        final r = await _dio.post('/outfits', data: {'items': _items(items), 'canvas': canvas ?? _canvas, if (caption != null && caption.isNotEmpty) 'caption': caption}, options: _once(idempotencyKey));
         onPublished?.call();
         return Outfit.fromJson(r.data as Map<String, dynamic>);
       });
 
-  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId}) => _wrap(() async {
+  Future<Outfit> mutate({required String parentId, required List<Placement> items, required String inheritedGarmentId, String? caption, Map<String, dynamic>? canvas, String? dailyDropId, String? idempotencyKey}) => _wrap(() async {
         final r = await _dio.post('/outfits/$parentId/mutations', data: {
           'dailyDropId': ?dailyDropId,
           'items': _items(items), 'inheritedGarmentId': inheritedGarmentId, 'canvas': canvas ?? _canvas,
           if (caption != null && caption.isNotEmpty) 'caption': caption,
-        });
+        }, options: _once(idempotencyKey));
         onPublished?.call();
         return Outfit.fromJson(r.data as Map<String, dynamic>);
       });

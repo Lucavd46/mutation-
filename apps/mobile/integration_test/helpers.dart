@@ -56,7 +56,8 @@ Future<void> pickGarment(WidgetTester t, Map g) async {
 
 
 /// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
-Future<void> shot(WidgetTester t, String name) async {
+/// [pixelRatio] : taille du PNG par rapport aux pixels physiques (0,5 par défaut, suffisant en CI).
+Future<void> shot(WidgetTester t, String name, {double pixelRatio = 0.5}) async {
   const dir = String.fromEnvironment('SHOTS_DIR');
   const runner = bool.fromEnvironment('SHOTS_ON_RUNNER');
   if (dir.isEmpty && !runner) return;
@@ -65,7 +66,7 @@ Future<void> shot(WidgetTester t, String name) async {
     final view = t.binding.renderViews.first;
     final layer = view.debugLayer! as OffsetLayer;
     // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
-    final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: 0.5);
+    final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: pixelRatio);
     final png = await img.toByteData(format: ui.ImageByteFormat.png);
     img.dispose();
     if (png == null) throw TestFailure('Capture vide pour $name');

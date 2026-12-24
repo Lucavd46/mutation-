@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
@@ -10,7 +11,9 @@ import '../../core/models.dart';
 import '../../core/png_export.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../core/uuid.dart';
 import '../../widgets/flat_lay.dart';
+import '../progression/xp_gain.dart';
 import '../wardrobe/wardrobe_screen.dart';
 import '../../widgets/ui.dart';
 import 'canvas_state.dart';
@@ -356,7 +359,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
 
   // ---------- Publication ----------
 
+  /// Essai de publication en cours : même contenu renvoyé = même clé (coupure réseau, double tap).
+  ({String content, String key})? _attempt;
+
   Future<void> _publish() async {
+    if (_busy) return;
     setState(() => _busy = true);
     _publishing = true;
     _cancelTimers();
@@ -365,16 +372,23 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       await _saver.done; // une sauvegarde en vol ne doit pas recréer le brouillon après publication
       final api = ref.read(apiProvider);
       final items = _canvas.items;
-      final Outfit o = _isMutation
-          ? await api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
-              dailyDropId: _dropId, caption: _caption.text.trim())
-          : await api.publish(items: items, caption: _caption.text.trim());
+      final content = jsonEncode([_payload(), _dropId]);
+      if (_attempt?.content != content) _attempt = (content: content, key: newUuid());
+      final key = _attempt!.key;
+      final (o, gain) = await withXpGain(api, () => _isMutation
+          ? api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
+              dailyDropId: _dropId, caption: _caption.text.trim(), idempotencyKey: key)
+          : api.publish(items: items, caption: _caption.text.trim(), idempotencyKey: key));
+      _attempt = null;
       final draftId = _saver.id;
       _dirty = false;
       if (draftId != null) unawaited(api.deleteDraft(draftId).catchError((_) {}));
       await ref.read(sessionProvider.notifier).refreshMe();
       if (!mounted) return;
-      _snack(_isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Tenue publiée · lignée ${o.lineageCode}');
+      _snack([
+        _isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Tenue publiée · lignée ${o.lineageCode}',
+        ?gain?.label,
+      ].join(' · '));
       if (_isMutation) {
         // Une seule transition : l'écran de mutation est remplacé par l'arbre (deux transitions
         // simultanées pop + push déclenchaient une assertion Hero, vue au test de bout en bout).

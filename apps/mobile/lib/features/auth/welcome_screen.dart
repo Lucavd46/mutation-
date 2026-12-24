@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/session.dart';
+import '../../core/config.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 
@@ -21,7 +22,7 @@ class WelcomeScreen extends ConsumerWidget {
               Row(children: [
                 const Text('MUTATION', style: TextStyle(fontFamily: MuFonts.display, fontSize: 20, letterSpacing: 2, color: MuColors.tx)),
                 const Spacer(),
-                const MuTag('LAB · v0.4'),
+                const MuTag('LAB · v$kAppVersion'),
               ]),
               if (ref.watch(sessionExpiredProvider))
                 Padding(

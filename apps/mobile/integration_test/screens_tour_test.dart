@@ -187,6 +187,16 @@ void main() {
 
     /// Fait défiler la liste visible jusqu'à [key] (listes paresseuses : hors écran, l'élément n'existe pas), puis touche.
     Future<void> scrollTo(String key) => t.scrollUntilVisible(find.byKey(Key(key)), 200, scrollable: find.byType(Scrollable).first);
+    /// Attend [f] ; sur un petit écran, l'élément peut être plus bas dans l'écran courant.
+    Future<void> reveal(Finder f) async {
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (f.evaluate().isEmpty) {
+        if (DateTime.now().isAfter(end)) throw TestFailure('Introuvable même en défilant : $f');
+        await t.drag(find.byType(CustomScrollView).last, const Offset(0, -120));
+        await t.pump(const Duration(milliseconds: 300));
+      }
+    }
+
     Future<void> tapScrolled(String key) async {
       await scrollTo(key);
       await tapKey(t, key);
@@ -249,7 +259,8 @@ void main() {
       await capture('05-fil-invite');
 
       // D-022 : le compte est demandé au moment de muter.
-      await tap(find.byKey(Key('feed.mutate.${current()}')));
+      final wanted = current();
+      await tap(find.byKey(Key('feed.mutate.$wanted')));
       await capture('06-inscription-vide');
       await tapScrolled('register.submit');
       await t.drag(find.byType(ListView).last, const Offset(0, 2000));
@@ -271,34 +282,43 @@ void main() {
       await tapScrolled('register.terms');
       await capture('09-inscription-remplie');
       await tapScrolled('register.submit');
+      // L'intention de l'invité est gardée : la mutation demandée s'ouvre par-dessus le fil.
+      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await capture('10-inscription-vers-mutation');
+      await goBack(t);
       await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
+      await pumpUntil(t, find.byKey(const Key('feed.drop')));
       final session = await dio.post('/auth/login', data: {'email': '$handle@test.invalid', 'password': _password});
       expect(session.statusCode, 200, reason: '${session.data}');
       final vega = session.data['tokens']['accessToken'] as String;
       final vegaId = session.data['me']['user']['id'] as String;
 
-      // Relance : la session est restaurée. (Sans elle, ALERTES reste sur l'état invité : constat 1.1 de l'audit du 24/12/2026.)
-      await launch();
-      await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
-
       // ============ 2. Compte neuf : états vides ============
       await tapKey(t, 'feed.mode.1');
       await pumpUntil(t, find.text('Abonne-toi à des stylistes pour remplir ce fil.'));
-      await capture('10-fil-abonnements-vide');
+      await capture('11-fil-abonnements-vide');
       await tapKey(t, 'nav.3');
       await pumpUntil(t, find.textContaining('Rien pour l\'instant.'));
-      await capture('11-alertes-vides');
+      await capture('12-alertes-vides');
       await tapKey(t, 'nav.2');
       await pumpUntil(t, find.byKey(const Key('profile.handle')));
-      await pumpUntil(t, find.textContaining('Pas encore de tenue.'));
-      await capture('12-profil-vide');
+      await capture('13-profil-vide');
+      await reveal(find.textContaining('Pas encore de tenue.'));
       await tapKey(t, 'profile.saves');
       await pumpUntil(t, find.textContaining('Touche GARDER'));
-      await capture('13-favoris-vides');
+      await capture('14-favoris-vides');
+      await goBack(t);
+      await tapKey(t, 'profile.collections');
+      await pumpUntil(t, find.textContaining('Aucune collection.'));
+      await capture('15-mes-collections-vides');
+      await goBack(t);
+      await tapKey(t, 'profile.blocked');
+      await pumpUntil(t, find.textContaining('bloqué personne'));
+      await capture('16-comptes-bloques-vide');
       await goBack(t);
       await tapKey(t, 'profile.wardrobe');
       await pumpUntil(t, find.byKey(const Key('wardrobe.empty')));
-      await capture('14-dressing-vide');
+      await capture('17-dressing-vide');
 
       // ============ 3. Dressing : source, recadrage, erreurs, import réel ============
       Future<void> startImport() async {
@@ -308,15 +328,15 @@ void main() {
       }
 
       await startImport();
-      await capture('15-dressing-source');
+      await capture('18-dressing-source');
       await tapKey(t, 'wardrobe.source.gallery');
       await pumpUntil(t, find.byKey(const Key('crop.frame')));
       await tapKey(t, 'crop.smaller');
       await tapKey(t, 'crop.smaller');
-      await capture('16-import-recadrage');
+      await capture('19-import-recadrage');
       await tapKey(t, 'import.submit');
       await scrollTo('import.licenseError');
-      await capture('17-import-erreurs');
+      await capture('20-import-erreurs');
       await t.drag(find.byType(ListView).last, const Offset(0, 2000));
       await tapKey(t, 'crop.reset');
       Future<void> fillImport(String name, String category) async {
@@ -337,11 +357,11 @@ void main() {
       await pumpUntil(t, find.byKey(const Key('crop.frame')));
       await fillImport('Manteau retouché par ma grand-mère', 'Manteau · couches');
       await noSnack();
-      await capture('18-dressing-rempli');
+      await capture('21-dressing-rempli');
       expect((await call('GET', '/me/wardrobe', vega))['data'], hasLength(2));
       await goBack(t);
       await tapKey(t, 'profile.progress');
-      await capture('19-progression-debut');
+      await capture('22-progression-debut');
       await goBack(t);
 
       // ============ 4. Fil connecté et actions ============
@@ -352,7 +372,7 @@ void main() {
       for (var i = 1; i <= 5; i++) {
         await reachDemo();
         expect(seen.add(current()), isTrue, reason: 'le fil n\'a pas avancé');
-        await capture('2${i - 1}-fil-connecte-$i');
+        await capture('23${'abcde'[i - 1]}-fil-connecte');
         if (i < 5) await nextOutfit();
       }
       await reachDemo();
@@ -360,7 +380,7 @@ void main() {
       final demo = await call('GET', '/outfits/$target', vega);
       await tap(find.byKey(Key('feed.like.$target')));
       await tap(find.byKey(Key('feed.save.$target')));
-      await capture('25-fil-aimee-gardee');
+      await capture('24-fil-aimee-gardee');
       final marked = await call('GET', '/outfits/$target', vega);
       expect([marked['viewer']['liked'], marked['viewer']['saved']], [true, true]);
 
@@ -371,7 +391,7 @@ void main() {
 
       await tap(find.byKey(Key('feed.more.$target')));
       await pumpUntil(t, find.byKey(const Key('action.block')));
-      await capture('26-feuille-actions');
+      await capture('25-feuille-actions');
       await closeSheet();
       await action('react');
       await pumpUntil(t, find.byKey(const Key('react.send')));
@@ -383,7 +403,7 @@ void main() {
       );
       await tap(tags.at(0));
       await tap(tags.at(1));
-      await capture('27-reactions');
+      await capture('26-reactions');
       if (find.byKey(const Key('react.send')).hitTestable().evaluate().isEmpty) {
         problem('ENVOYER est hors de l\'écran : réaction impossible');
         await closeSheet();
@@ -394,40 +414,40 @@ void main() {
       await noSnack();
       await action('collection');
       await pumpUntil(t, find.byKey(const Key('collection.new')));
-      await capture('28-collections-vides');
+      await capture('27-collections-vides');
       _keyboard(t, true);
       await typeKey(t, 'collection.new', 'Inspirations cargo');
-      await capture('29-collections-clavier');
+      await capture('28-collections-clavier');
       _keyboard(t, false);
       await tapKey(t, 'collection.create');
       await noSnack();
       await action('collection');
       await pumpUntil(t, find.text('Inspirations cargo · 1'));
-      await capture('30-collections-remplies');
+      await capture('29-collections-remplies');
       await closeSheet();
       await action('report');
-      await capture('31-signaler');
+      await capture('30-signaler');
       await closeSheet();
       await action('block');
-      await capture('32-bloquer-confirmation');
+      await capture('31-bloquer-confirmation');
       await closeSheet();
       await noSnack();
       await tap(find.byKey(Key('feed.author.$target')));
       await pumpUntil(t, find.byKey(const Key('user.follow')));
-      await capture('33-profil-autre');
+      await capture('32-profil-autre');
       await tapKey(t, 'user.follow');
       await pumpUntil(t, find.text('ABONNÉ·E'));
-      await capture('34-profil-autre-suivi');
+      await capture('33-profil-autre-suivi');
       await goBack(t);
 
       // ============ 5. Fit Builder ============
       await tapKey(t, 'nav.1');
       final top = firstOf('TOP'), bottom = firstOf('BOTTOM'), shoes = firstOf('FOOTWEAR');
       await pumpUntil(t, find.byKey(Key("garment.${top['id']}")));
-      await capture('35-builder-vide');
+      await capture('34-builder-vide');
       await pickGarment(t, top);
       await noSnack();
-      await capture('36-builder-regles-non-remplies');
+      await capture('35-builder-regles-non-remplies');
       await pickGarment(t, bottom);
       await pickGarment(t, shoes);
       await t.pump(const Duration(milliseconds: 500));
@@ -436,25 +456,38 @@ void main() {
       await tapKey(t, "canvas.${shoes['id']}");
       await pumpUntil(t, find.byKey(const Key('builder.toolbar')));
       await tap(find.byKey(const Key('tool.bigger')));
-      await capture('37-builder-piece-selectionnee');
+      await capture('36-builder-piece-selectionnee');
       await tap(find.byKey(const Key('tool.close')));
-      await capture('38-builder-composition-complete');
-      await tapKey(t, 'tab.wardrobe');
-      await capture('39-builder-dressing');
-      await tapKey(t, 'tab.top');
+      await capture('37-builder-composition-complete');
+      await tapTab(t, 'wardrobe');
+      await capture('38-builder-dressing');
+      await tapTab(t, 'top');
       await tapKey(t, 'builder.search');
       await pumpUntil(t, find.byKey(const Key('search.query')));
-      await capture('40-recherche-ouverte');
+      final found = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('search.garment.'));
+      await capture('39-recherche-ouverte');
       _keyboard(t, true);
       await typeKey(t, 'search.query', 'jean');
-      await capture('41-recherche-resultats');
+      await capture('40-recherche-resultats');
+      await typeKey(t, 'search.query', '');
+      await tapKey(t, 'search.filter.color');
+      await capture('41-recherche-filtre-couleur');
+      await tapKey(t, 'search.color.noir');
+      expect(found, findsWidgets);
+      await capture('42-recherche-filtre-noir');
+      await tapKey(t, 'search.color.noir');
+      await tapKey(t, 'search.filter.universe');
+      await capture('43-recherche-filtre-univers');
+      await tap(find.byKey(const Key('search.query'))); // le filtre a pris le focus
       await typeKey(t, 'search.query', 'zzzz');
-      await capture('42-recherche-sans-resultat');
+      await t.pump(const Duration(milliseconds: 300));
+      expect(found, findsNothing);
+      await capture('44-recherche-sans-resultat');
       _keyboard(t, false);
       await tapKey(t, 'search.close');
       _keyboard(t, true);
       await typeKey(t, 'builder.caption', 'Sortie de studio, tout en matières brutes');
-      await capture('43-builder-legende-clavier');
+      await capture('45-builder-legende-clavier');
       await t.testTextInput.receiveAction(TextInputAction.done);
       _keyboard(t, false);
       await t.pump(const Duration(seconds: 3)); // sauvegarde automatique du brouillon
@@ -463,13 +496,13 @@ void main() {
         t,
         find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('draft.')),
       );
-      await capture('44-brouillons');
+      await capture('46-brouillons');
       await closeSheet();
       await tapKey(t, 'builder.publish');
       await pumpUntil(t, find.byKey(const Key('lineage.code')));
-      await capture('45-tenue-publiee');
+      await capture('47-tenue-publiee');
       await noSnack();
-      await capture('46-arbre-racine-seule');
+      await capture('48-arbre-racine-seule');
       final root = ((await call('GET', '/me/outfits', vega))['data'] as List).single as Map;
       expect(root['caption'], 'Sortie de studio, tout en matières brutes');
       await goBack(t);
@@ -477,20 +510,20 @@ void main() {
       // ============ 6. Mutation d'une tenue de démonstration ============
       await open('/mutate/$target');
       await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
-      await capture('47-mutation-etape-1');
+      await capture('49-mutation-etape-1');
       final kept = mains(demo).first;
       await tapKey(t, "keep.${kept['id']}", scroll: true);
       await pumpUntil(t, find.byKey(const Key('builder.grid')));
-      await capture('48-mutation-etape-2');
+      await capture('50-mutation-etape-2');
       final plan = mutation(demo, kept);
       for (final item in (plan['items'] as List).skip(1)) {
         await pickGarment(t, catalog.firstWhere((g) => g['id'] == item['garmentId']));
       }
-      await capture('49-mutation-prete');
+      await capture('51-mutation-prete');
       await tapKey(t, 'builder.publish');
       await pumpUntil(t, find.byKey(const Key('lineage.code')));
       await noSnack();
-      await capture('50-arbre-apres-mutation');
+      await capture('52-arbre-apres-mutation');
       final child = ((await call('GET', '/me/outfits', vega))['data'] as List).firstWhere((o) => o['parentId'] == target) as Map;
       expect(child['inherited']['garment']['id'], kept['id']);
       await goBack(t);
@@ -513,31 +546,31 @@ void main() {
       final deepest = nodes.reduce((a, b) => (b['generation'] as int) > (a['generation'] as int) ? b : a);
       await open('/lineage/${deepest['id']}');
       await pumpUntil(t, find.byKey(Key('node.${deepest['id']}')));
-      await capture('51-grande-lignee');
+      await capture('53-grande-lignee');
       final viewer = t.widget<InteractiveViewer>(find.byKey(const Key('lineage.viewer')));
       final focused = viewer.transformationController!.value.clone();
       viewer.transformationController!.value = Matrix4.identity()..scaleByDouble(0.3, 0.3, 1, 1);
-      await capture('52-grande-lignee-dezoomee');
+      await capture('54-grande-lignee-dezoomee');
       viewer.transformationController!.value = focused;
       await t.pump(const Duration(milliseconds: 200));
       await tap(find.byKey(Key('node.${deepest['id']}')));
       await pumpUntil(t, find.byKey(const Key('sheet.mutate')));
-      await capture('53-fiche-noeud');
+      await capture('55-fiche-noeud');
       await closeSheet();
       await tapKey(t, 'dna.compare');
       await pumpUntil(t, find.byKey(const Key('dna.slider')));
-      await capture('54-comparaison');
+      await capture('56-comparaison');
       await goBack(t);
       await tapKey(t, 'dna.passport');
-      await capture('55-passeport');
+      await capture('57-passeport');
       await goBack(t);
       await tapKey(t, 'dna.replay');
       await pumpUntil(t, find.byKey(const Key('dna.play')));
-      await capture('56-replay');
+      await capture('58-replay');
       await goBack(t);
       await tapKey(t, 'dna.poster');
       await pumpUntil(t, find.byKey(const Key('dna.save')));
-      await capture('57-poster');
+      await capture('59-poster');
       await goBack(t);
       await goBack(t);
 
@@ -555,21 +588,21 @@ void main() {
       }
       await tapKey(t, 'nav.0');
       await tapKey(t, 'feed.drop');
-      await capture('58-daily-drop');
+      await capture('60-daily-drop');
       await tap(find.byTooltip('Archives des Drops'));
       await pumpUntil(t, find.text('ARCHIVES'));
-      await capture('59-drop-archives');
+      await capture('61-drop-archives');
       await closeSheet();
       if (live) {
         final entries = find.text('PARTICIPATIONS');
         await t.ensureVisible(entries.last);
         await tap(entries.last);
         await pumpUntil(t, find.byKey(const Key('feed.pager')));
-        await capture('60-drop-participations');
+        await capture('62-drop-participations');
         await goBack(t);
         await tapKey(t, 'drop.enter');
         await pumpUntil(t, find.byKey(const Key('builder.grid')));
-        await capture('61-drop-composer');
+        await capture('63-drop-composer');
         await goBack(t);
       }
       await goBack(t);
@@ -586,28 +619,80 @@ void main() {
         t,
         find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.')),
       );
-      await capture('62-alertes-remplies');
+      await capture('64-alertes-remplies');
       await tapKey(t, 'nav.2');
-      await pumpUntil(t, find.byKey(Key("profile.outfit.${root['id']}")));
-      await capture('63-profil-rempli');
+      await capture('65-profil-rempli');
+      await reveal(find.byKey(Key("profile.outfit.${root['id']}")));
       await tapKey(t, 'profile.progress');
-      await capture('64-progression');
+      await capture('66-progression');
       await t.drag(find.byType(Scrollable).last, Offset(0, -_spec.size.height));
-      await capture('65-progression-suite');
+      await capture('67-progression-suite');
       await goBack(t);
       await tapKey(t, 'profile.saves');
       await pumpUntil(t, find.byKey(Key('saves.outfit.$target')));
-      await capture('66-favoris-remplis');
+      await capture('68-favoris-remplis');
       await goBack(t);
       await tapKey(t, 'nav.0');
       await tapKey(t, 'feed.mode.1');
       await pumpUntil(t, find.byKey(const Key('feed.pager')));
-      await capture('67-fil-abonnements-rempli');
+      await capture('69-fil-abonnements-rempli');
       await call('PATCH', '/me/profile', nox, {'isPrivate': true});
       await open('/user/$noxId');
       await pumpUntil(t, find.textContaining('COMPTE PRIVÉ'));
-      await capture('68-profil-prive');
+      await capture('70-profil-prive');
       await goBack(t);
+      await tapKey(t, 'nav.2');
+      await tapKey(t, 'profile.collections');
+      await pumpUntil(t, find.text('Inspirations cargo'));
+      await capture('71-mes-collections');
+      await tap(find.text('Inspirations cargo'));
+      await pumpUntil(t, find.byKey(Key('collection.outfit.$target')));
+      await capture('72-collection-detail');
+      await tapKey(t, 'collection.menu');
+      await tapKey(t, 'collection.rename');
+      await capture('73-collection-renommer');
+      await closeSheet();
+      await goBack(t);
+      await goBack(t);
+      await call('PUT', '/users/$noxId/block', vega);
+      await tapKey(t, 'profile.blocked');
+      await pumpUntil(t, find.byKey(Key('blocked.unblock.$noxId')));
+      await capture('74-comptes-bloques');
+      await tapKey(t, 'blocked.unblock.$noxId');
+      await pumpUntil(t, find.textContaining('bloqué personne'));
+      await noSnack();
+      await goBack(t);
+      await call('PATCH', '/me/profile', nox, {'isPrivate': false});
+
+      // Sa propre tenue, déjà mutée : synthèse des réactions, puis suppression (elle reste un nœud anonyme de l'arbre).
+      await open('/lineage/${root['id']}');
+      await tap(find.byKey(Key('node.${root['id']}')));
+      await pumpUntil(t, find.byKey(const Key('sheet.reactions')));
+      await pumpUntil(t, find.text('1 PERSONNE A RÉAGI · ANONYME'));
+      await capture('75-ma-tenue-reactions');
+      await tapKey(t, 'sheet.delete');
+      await pumpUntil(t, find.byKey(const Key('delete.confirm')));
+      await capture('76-supprimer-confirmation');
+      await tapKey(t, 'delete.confirm');
+      await pumpUntil(t, find.byKey(const Key('nav.2')).hitTestable()); // l'écran de la tenue supprimée se ferme
+      await capture('77-apres-suppression');
+      expect([for (final o in (await call('GET', '/me/outfits', vega))['data'] as List) o['id']], isNot(contains(root['id'])));
+      final ghostChild = ((await call('GET', '/me/outfits', nox))['data'] as List).firstWhere((o) => o['parentId'] == root['id']) as Map;
+      await open('/lineage/${ghostChild['id']}');
+      await pumpUntil(t, find.byKey(Key('node.${ghostChild['id']}')));
+      await capture('78-arbre-parent-supprime');
+
+      // Serveur injoignable au démarrage : toujours connecté, puis reprise.
+      await store.write('baseUrl', 'http://127.0.0.1:9');
+      try {
+        await launch();
+        await pumpUntil(t, find.byKey(const Key('offline.title')));
+        await capture('79-hors-ligne');
+      } finally {
+        await store.write('baseUrl', null);
+      }
+      await launch();
+      await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
       await tapKey(t, 'nav.2');
       await tapKey(t, 'profile.logout');
       await pumpUntil(t, find.byKey(const Key('welcome.login')));

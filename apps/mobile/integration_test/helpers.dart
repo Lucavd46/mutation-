@@ -42,9 +42,26 @@ Future<void> goBack(WidgetTester t) async {
   await t.pump(const Duration(milliseconds: 600));
 }
 
+/// Ouvre un onglet du studio, même sorti de la rangée défilante (liste paresseuse : hors écran, il n'existe pas).
+Future<void> tapTab(WidgetTester t, String name) async {
+  final tab = find.byKey(Key('tab.$name'));
+  final any = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('tab.'));
+  await pumpUntil(t, any);
+  final row = find.ancestor(of: any.first, matching: find.byType(Scrollable)).first;
+  if (tab.evaluate().isEmpty) {
+    await t.drag(row, const Offset(1000, 0));
+    await t.pump(const Duration(milliseconds: 300));
+  }
+  if (tab.evaluate().isEmpty) {
+    await t.drag(row, const Offset(-1000, 0));
+    await t.pump(const Duration(milliseconds: 300));
+  }
+  await tapKey(t, 'tab.$name');
+}
+
 /// Sélectionne une pièce du Fit Builder : onglet de sa famille, défilement jusqu'à la tuile, tap.
 Future<void> pickGarment(WidgetTester t, Map g) async {
-  await tapKey(t, 'tab.${(g['family'] as String).toLowerCase()}');
+  await tapTab(t, (g['family'] as String).toLowerCase());
   final tile = find.byKey(Key('garment.${g['id']}'));
   await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
   // centre la tuile (sinon elle peut rester sous la barre « Publier »)

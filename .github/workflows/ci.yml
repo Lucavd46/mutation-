@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21', cache: gradle }
       - name: Miroir de Maven Central (429 fréquents sur les runners)
-        run: mkdir -p ~/.gradle/init.d && cp scripts/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+        run: mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/ci/maven-mirror.init.gradle.kts" ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get
@@ -167,7 +167,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21', cache: gradle }
       - name: Miroir de Maven Central (429 fréquents sur les runners)
-        run: mkdir -p ~/.gradle/init.d && cp scripts/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+        run: mkdir -p ~/.gradle/init.d && cp "$GITHUB_WORKSPACE/scripts/ci/maven-mirror.init.gradle.kts" ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
       - run: flutter pub get

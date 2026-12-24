@@ -78,8 +78,8 @@ Future<void> toggleSave(BuildContext context, WidgetRef ref, Outfit o, VoidCallb
   }
 }
 
-void _snack(BuildContext context, String text) =>
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(text, style: MuText.sm.copyWith(color: MuColors.tx)), backgroundColor: MuColors.s2));
+SnackBar _note(String text) => SnackBar(content: Text(text, style: MuText.sm.copyWith(color: MuColors.tx)), backgroundColor: MuColors.s2);
+void _snack(BuildContext context, String text) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(_note(text));
 
 /// Feuille d'actions « … » : collection, réaction, profil, signalement, blocage.
 Future<void> showOutfitActions(BuildContext context, WidgetRef ref, Outfit o, {VoidCallback? onBlocked}) async {
@@ -134,12 +134,14 @@ Future<bool> confirmDeleteOutfit(BuildContext context, WidgetRef ref, Outfit o) 
   );
   if (ok != true || !context.mounted) return false;
   // Lus avant l'appel : l'écran peut se fermer pendant la suppression.
-  final session = ref.read(sessionProvider.notifier), deleted = ref.read(deletedOutfitProvider.notifier);
+  final session = ref.read(sessionProvider.notifier), deleted = ref.read(deletedOutfitProvider.notifier), messenger = ScaffoldMessenger.of(context);
   try {
     await ref.read(apiProvider).deleteOutfit(o.id);
     deleted.set(o.id);
     unawaited(session.refreshMe());
-    if (context.mounted) _snack(context, 'Tenue supprimée.');
+    // Après la fermeture éventuelle de l'arbre, qui efface les messages en cours.
+    WidgetsBinding.instance.addPostFrameCallback((_) => messenger.showSnackBar(_note('Tenue supprimée.')));
+    WidgetsBinding.instance.scheduleFrame();
     return true;
   } catch (e) {
     if (context.mounted) showError(context, e);

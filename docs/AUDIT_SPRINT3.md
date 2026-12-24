@@ -69,13 +69,13 @@ Sur 10, sauf la note globale. « Après » concerne uniquement ce qui a été co
 | 4 Studio et catalogue | 200 images, règles, recherche | Règles serveur justes ; détourages, logos et recherche à corriger |
 | 5 Serveur | Concurrence, vie privée, charge | Interblocage, photo privée exposée, aucune requête en cascade |
 | 6 Produit | Boucle de retour | La promesse s'arrête à une génération ; proposition du sprint 4 |
-| 7 Tests | Parcours et tournée des écrans | Tournée rejouable de 83 captures, avec relevé des erreurs |
+| 7 Tests | Parcours et tournée des écrans | Tournée rejouable de 87 captures, avec relevé des erreurs ; 6 défauts trouvés en fin de reprise, 3 corrigés, 1 contourné (portrait), 2 ouverts (B-057) |
 | 8 Livraison | CI, signature, mémoire | APK release démarré en CI, mémoire de l'arbre divisée par 10 |
 | Relecture | Diff complet | 10 remarques : 2 sur les tests, 8 défauts, toutes traitées |
 
 ## 7. Tests exécutés
-- **En local** : 66 tests API sur PostgreSQL réel, 122 tests Flutter, 8 contrôles du catalogue, analyse sans remarque. Tous réussis.
-- **App réelle sous Linux (pas Android)** : tournée de 83 captures au format A56, aucune erreur Flutter.
+- **En local** : 66 tests API sur PostgreSQL réel, 123 tests Flutter, 8 contrôles du catalogue, analyse sans remarque. Tous réussis.
+- **App réelle sous Linux (pas Android)** : tournée de 87 captures au format A56, aucune erreur Flutter.
 - **Émulateur Android** : résultats de la CI dans la [PR #6](https://github.com/Lucavd46/mutation-/pull/6).
 
 ## 8. Non vérifié

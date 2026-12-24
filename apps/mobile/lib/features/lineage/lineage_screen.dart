@@ -232,7 +232,9 @@ class _TreeViewState extends ConsumerState<_TreeView> {
                   if (paths.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'SURVIVOR · ${paths.first.garment.name.toUpperCase()} · ${paths.first.span}',
+                      'SURVIVOR · ${paths.first.span} · ${paths.first.garment.name.toUpperCase()}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: MuText.mono.copyWith(color: MuColors.acc),
                     ),
                   ],

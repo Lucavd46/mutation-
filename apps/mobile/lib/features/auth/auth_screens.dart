@@ -87,7 +87,8 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
           key: _form,
           onChanged: () => setState(() {}), // la demande de confirmation dépend de la saisie
           autovalidateMode: AutovalidateMode.onUserInteraction,
-          child: AutofillGroup(child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
+          // Champs gardés montés hors écran : sinon `Form` ne valide pas ceux du haut.
+          child: AutofillGroup(child: ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(2000), padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
             const _Header('NOUVEAU COMPTE', 'REJOINS\nLE LAB'),
             const SizedBox(height: 16),
             // En tête du formulaire : visible sans défiler pour qui arrive ici depuis le fil.

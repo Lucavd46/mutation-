@@ -5,6 +5,7 @@ Détail et preuves : `docs/AUDIT_SPRINT3.md`.
 ### Corrigé
 - API : mutations simultanées, vie privée des photos importées, comptes privés, jeton expiré, blocage, notifications regroupées, comptes suspendus, entrées invalides en 400.
 - App : reprise de la mutation après inscription, données d'un ancien compte, mode hors ligne au démarrage, légende du studio, gestes sur une pièce tournée, brouillons, retour Android, TalkBack, débordements sur petit écran, feuille de réactions.
+- Petit écran : champs hors écran signalés, cœur du fil entier, ligne SURVIVOR sur une ligne. Message de suppression affiché. Application en portrait (D-048).
 - Catalogue : 95 images corrigées, logos retirés, noms et couleurs vérifiés.
 ### Ajouté
 - Supprimer sa tenue, écrans Collections et Comptes bloqués, synthèse des réactions, recherche par plusieurs mots avec filtres couleur et univers, idempotence et limites de débit, gain d'XP affiché à la publication, réglages du profil.

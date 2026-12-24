@@ -364,6 +364,7 @@ void main() {
     expect(api.count('delete.o1'), 0);
     await _tap(t, 'delete.confirm');
     expect(api.count('delete.o1'), 1);
+    expect(find.text('Tenue supprimée.'), findsOneWidget);
     expect(_k('lineage.code'), findsNothing);
     expect(_k('feed.mutate.o1'), findsNothing);
     expect(_k('feed.mutate.o2'), findsOneWidget);

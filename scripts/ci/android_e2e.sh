@@ -32,3 +32,7 @@ e2e integration_test/social_flow_test.dart
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=a56-
 ecran 720x1280 320
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=petit-
+
+# 4. Robustesse : relance, coupures réseau, appuis rapprochés, retour Android, grand texte.
+ecran 1080x2340 420
+e2e integration_test/resilience_test.dart

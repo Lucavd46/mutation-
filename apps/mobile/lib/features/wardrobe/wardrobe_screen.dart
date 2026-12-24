@@ -350,7 +350,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
                     Expanded(
                       child: Form(
                         key: _form,
-                        child: ListView(padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
+                        child: ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(2000), padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
                           SizedBox(height: (MediaQuery.sizeOf(context).height * 0.38).clamp(200.0, 420.0), child: _cropper(_img!)),
                           const SizedBox(height: 8),
                           _cropControls(),

@@ -110,3 +110,5 @@ Toute modification d'un contrat partagé (API, modèle de données, design token
 **D-046 · Catalogue.** 17 couleurs en français, vocabulaire fermé. Une image corrigée change de nom de fichier (`_vN`), jamais le `slug`. Le seed met à jour les pièces existantes sans changer leur identifiant. — 05, 09 · ACCEPTÉ.
 
 **D-047 · Clé de signature de test.** Une clé stable, conservée hors du dépôt (public), signe les APK de test : les mises à jour s'installent sans désinstaller. La CI la lit dans deux secrets facultatifs (`TEST_KEYSTORE_BASE64`, `TEST_KEYSTORE_PASSWORD`). Ce n'est pas la future clé de publication. — 06 · ACCEPTÉ.
+
+**D-048 · Application en portrait.** Le studio et le fil sont conçus en 9:16 ; en paysage, le catalogue du studio sortait de l'écran. L'orientation est verrouillée en portrait sur téléphone, à revoir avec une version tablette. — 03, 07 · ACCEPTÉ.

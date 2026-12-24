@@ -78,6 +78,22 @@ void main() {
     h.dispose();
   });
 
+  testWidgets('Inscription 360×640 envoyée vide depuis le bas : l\'e-mail, hors écran, est aussi signalé', (t) async {
+    t.view.physicalSize = const Size(360, 640);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(ProviderScope(
+      overrides: [apiProvider.overrideWithValue(FakeApi())],
+      child: MaterialApp(theme: buildTheme(), home: const RegisterScreen()),
+    ));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('register.submit'), skipOffstage: false));
+    await t.pumpAndSettle();
+    await t.tap(_k('register.submit'));
+    await t.pumpAndSettle();
+    expect(find.text('E-mail invalide', skipOffstage: false), findsOneWidget);
+  });
+
   testWidgets('Inscription : clavier « suivant », quatrième univers expliqué, cibles ≥ 48 dp', (t) async {
     t.view.physicalSize = const Size(412, 2000);
     t.view.devicePixelRatio = 1;

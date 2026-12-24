@@ -55,3 +55,7 @@
 | B-051 | apps/mobile | Coupure puis légende retouchée : la même tenue pouvait être publiée deux fois | revue 24/12 | corrigé |
 | B-052 | apps/api, apps/mobile | Drop : « Participer » actif pendant les 10 minutes suivant une suppression, refus après composition | revue 24/12 | corrigé |
 | B-053 | apps/api | Alerte groupée fausse si une mutation est supprimée pendant qu'une autre arrive | revue 24/12 | corrigé |
+| B-054 | apps/mobile | Petit écran : formulaire envoyé vide depuis le bas, l'e-mail hors écran n'était pas signalé | tests 24/12 | corrigé (inscription et import) |
+| B-055 | apps/mobile | « Tenue supprimée. » jamais affiché depuis l'arbre ; cœur du fil coupé en 360×640 | tests 24/12 | corrigé |
+| B-056 | apps/mobile | Paysage : catalogue du studio hors de l'écran | tests 24/12 | contourné : application en portrait (D-048) |
+| B-057 | apps/mobile | 360×640, pièce sélectionnée : un tiers du canvas visible. Message du bas pouvant couvrir IMPORTER UNE PIÈCE pendant 4 s | tests 24/12 | ouvert |

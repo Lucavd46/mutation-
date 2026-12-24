@@ -13,10 +13,13 @@ import 'garment_layout.dart';
 /// (repère normalisé : x, y = centre ; scale 1 = 50 % de la largeur ; rotation en degrés ; ordre z).
 /// Sans [placements], la disposition automatique du Fit Builder est utilisée, dans le même cadre 9:16.
 class FlatLay extends ConsumerWidget {
-  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true});
+  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true, this.fullResolution = false});
   final List<Piece> pieces;
   final List<Placement>? placements;
   final bool highlightInherited, compact, marks;
+
+  /// À mettre quand le rendu est exporté en PNG plus grand que son affichage (studio, poster).
+  final bool fullResolution;
 
   /// Rectangle (avant rotation) d'une pièce posée sur un canvas de taille [s].
   static Rect rectFor(Placement p, Size s) {
@@ -51,7 +54,7 @@ class FlatLay extends ConsumerWidget {
                   angle: t.rotation * 3.141592653589793 / 180,
                   child: Builder(builder: (_) {
                     final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
-                    return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact);
+                    return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact, fullResolution: fullResolution);
                   }),
                 ),
               ),
@@ -100,36 +103,55 @@ class _P extends CustomPainter {
 
 /// Image d'une pièce (avec cadre « HÉRITÉE » si [highlight]).
 class FlatLayPiece extends StatelessWidget {
-  const FlatLayPiece({super.key, required this.piece, required this.url, required this.highlight, required this.compact});
+  const FlatLayPiece({super.key, required this.piece, required this.url, required this.highlight, required this.compact, this.fullResolution = false});
   final Piece piece;
   final String? url;
-  final bool highlight, compact;
+  final bool highlight, compact, fullResolution;
+
+  /// Largeur de décodage : celle de l'affichage, par paliers (les fichiers font 800 px ; un arbre en
+  /// décodait des dizaines en pleine taille, ≈ 2,4 Mo chacune).
+  static int? decodeWidth(double side, double dpr) {
+    final px = side * dpr;
+    for (final w in const [128, 256, 400, 600]) {
+      if (px <= w) return w;
+    }
+    return null;
+  }
 
   @override
-  Widget build(BuildContext context) {
-    final img = url == null
-        ? const SizedBox.shrink()
-        : Image.network(
-            url!,
-            headers: Api.imageHeaders(url!),
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.medium,
-            semanticLabel: piece.garment.name,
-            errorBuilder: (_, _, _) => Center(child: Text(piece.garment.name, textAlign: TextAlign.center, style: MuText.monoSm)),
-          );
-    if (!highlight) return img;
-    return Stack(clipBehavior: Clip.none, children: [
-      Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: MuColors.acc, width: 1.2)))),
-      Positioned.fill(child: Padding(padding: const EdgeInsets.all(4), child: img)),
-      if (!compact)
-        Positioned(
-          left: -1, top: -1,
-          child: Container(
-            color: MuColors.acc,
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-            child: Text(piece.survivalStreak > 1 ? 'HÉRITÉE · SURVIE ×${piece.survivalStreak}' : 'HÉRITÉE', style: MuText.monoSm.copyWith(color: MuColors.onAcc, fontSize: 10)),
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final side = c.maxWidth;
+        final inner = url == null
+            ? const SizedBox.shrink()
+            : Image.network(
+                url!,
+                headers: Api.imageHeaders(url!),
+                fit: BoxFit.contain,
+                cacheWidth: fullResolution ? null : decodeWidth(side, MediaQuery.devicePixelRatioOf(context)),
+                filterQuality: FilterQuality.medium,
+                semanticLabel: piece.garment.name,
+                errorBuilder: (_, _, _) => Center(child: Text(piece.garment.name, textAlign: TextAlign.center, style: MuText.monoSm)),
+              );
+        if (!highlight) return inner;
+        // Le cadre épouse la partie visible du vêtement, pas le carré transparent de l'image.
+        final box = garmentBox(piece.garment);
+        final margin = compact ? 2.0 : 6.0;
+        final r = Rect.fromLTWH(box.left * side, box.top * side, box.width * side, box.height * side).inflate(margin);
+        return Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(child: inner),
+          Positioned.fromRect(
+            rect: r,
+            child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: MuColors.acc, width: 1.4)))),
           ),
-        ),
-    ]);
-  }
+          if (!compact)
+            Positioned(
+              left: r.left, top: r.top,
+              child: Container(
+                color: MuColors.acc,
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                child: Text(piece.survivalStreak > 1 ? 'HÉRITÉE · SURVIE ×${piece.survivalStreak}' : 'HÉRITÉE', style: MuText.monoSm.copyWith(color: MuColors.onAcc, fontSize: 11)),
+              ),
+            ),
+        ]);
+      });
 }

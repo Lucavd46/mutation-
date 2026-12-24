@@ -577,7 +577,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     // Le clavier peut réduire le Scaffold parent, y compris derrière la recherche.
     // Garder les gestes et le cadrage du studio, et permettre de rejoindre la légende.
     return LayoutBuilder(builder: (_, bounds) {
-      final minHeight = regionH + (sel == null ? 310 : 370);
+      final minHeight = regionH + (sel == null ? 420 : 480);
       if (bounds.maxHeight >= minHeight) return studio;
       return SingleChildScrollView(child: SizedBox(height: minHeight, child: studio));
     });
@@ -594,7 +594,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         Positioned.fill(
           child: RepaintBoundary(
             key: _boundary,
-            child: FlatLay(pieces: pieces.values.toList(), placements: _canvas.items, compact: true),
+            child: FlatLay(pieces: pieces.values.toList(), placements: _canvas.items, compact: true, fullResolution: true),
           ),
         ),
         // Fond : un toucher hors des pièces désélectionne.
@@ -1121,7 +1121,7 @@ class _Thumb extends ConsumerWidget {
         padding: const EdgeInsets.all(4),
         child: garment.imagePath == null
             ? const SizedBox.shrink()
-            : Image.network(ref.watch(apiProvider).imageUrl(garment.imagePath!), headers: Api.imageHeaders(ref.watch(apiProvider).imageUrl(garment.imagePath!)), fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            : Image.network(ref.watch(apiProvider).imageUrl(garment.imagePath!), headers: Api.imageHeaders(ref.watch(apiProvider).imageUrl(garment.imagePath!)), fit: BoxFit.contain, cacheWidth: 360, errorBuilder: (_, _, _) => const SizedBox.shrink()),
       );
 }
 

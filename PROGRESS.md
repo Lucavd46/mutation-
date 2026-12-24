@@ -79,3 +79,6 @@ Avancement = tâches terminées **et** exécutées.
 | 07 Fit Builder | Canvas libre, calques, verrou, annuler/rétablir, modèles, brouillons, export PNG | Terminé | 1/1 | apps/mobile/lib/features/builder/** | 19 tests de widgets (écran Galaxy A56, cibles ≥ 48 dp) | Export PNG non testé sur appareil | Retour de luca |
 | 06 Flutter | Écrans sociaux, alertes, profils, dressing privé | Terminé (lot 1) | 6 écrans | apps/mobile/lib/features/social/**, wardrobe/** | `flutter analyze` 0 problème ; 27 tests ; **parcours social réel vert sur Linux/Xvfb au format Galaxy A56** ; parcours alpha toujours vert | Pas testé sur vrai téléphone ; galerie/caméra non testées sur appareil | CI émulateur |
 | 05 / CI | Cache AVD, 2 parcours sur émulateur, image Docker | Fait, CI en cours | — | .github/workflows/ci.yml, docker-compose.yml | Docker non exécutable dans le conteneur (pas de démon) : vérifié par un job CI | — | Résultat CI |
+
+## Mise à jour 24/12/2026 — reprise du sprint 3 (0.5.1)
+Audit, corrections et preuves : `docs/AUDIT_SPRINT3.md`. 66 tests API, 123 tests Flutter, 8 contrôles du catalogue, et sur émulateur Android : APK release, deux parcours, tournée en deux formats, robustesse (190 captures, commit 896e7c7). Non vérifié : vrai téléphone. Sprint 4 : proposition seulement (`docs/SPRINT4_PROPOSITION.md`), en attente de luca.

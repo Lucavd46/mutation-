@@ -11,7 +11,7 @@ Sur 10, sauf la note globale. « Après » concerne uniquement ce qui a été co
 | Interface | 5 | 7 | Avant : 60 pièces sur 200 sous 1,5:1 de contraste avec le sol, tenue en trois morceaux, réactions débordant de 139 px. Après : contour clair, tailles réelles, fil plein écran. Reste : écrans vides très nus, studio dense |
 | Expérience | 5 | 7 | Avant : légende impossible à saisir, PUBLIER hors de l'écran en 360×640, « Retour » fermait l'app. Après : corrigé et testé. Reste : pas de première mutation guidée ni d'exploration |
 | Originalité | 7 | 7 | La règle « garder une seule pièce » et l'arbre sont propres au produit. La vie de la pièce reste cachée dans l'arbre : c'est l'objet du sprint 4 |
-| Qualité technique | 6 | 8 | Avant : 18 mutations simultanées sur 19 en erreur 500. Après : 19 sur 19. 66 tests API et 122 tests Flutter. Reste : une seule instance d'API possible, contrat non validé automatiquement |
+| Qualité technique | 6 | 8 | Avant : 18 mutations simultanées sur 19 en erreur 500. Après : 19 sur 19. 66 tests API et 123 tests Flutter. Reste : une seule instance d'API possible, contrat non validé automatiquement |
 | Performance | 6 | 7 | Fil servi en 12 à 20 ms avec 20 487 tenues. Arbre de démonstration : 90 Mo d'images décodées avant, 9 Mo avec la réduction. Fluidité sur téléphone non mesurée |
 | Potentiel communautaire | 6 | 6 | La boucle publier, muter, alerter fonctionne. L'auteur d'origine n'apprend rien après la première génération, le Drop reste plat, aucun utilisateur réel |
 | **Global /100** | **58** | **70** | Moyenne des critères, arrondie |
@@ -45,6 +45,7 @@ Sur 10, sauf la note globale. « Après » concerne uniquement ce qui a été co
 - L'auteur d'origine n'est pas alerté au-delà de la première génération ; le code MT- d'un poster ne s'ouvre nulle part : sprint 4.
 
 ## 4. P2 ouverts
+- B-057 : sur 360×640, un tiers seulement du canvas reste visible quand une pièce est sélectionnée.
 - B-011 (5 pièces illustrées), B-016 (contrat non validé automatiquement), B-018, B-020 (pas de cache hors ligne), B-033 (ni push ni détourage automatique), B-047 (courses rares).
 - Routes du contrat absentes : modifier une tenue, détail d'une pièce du catalogue, réglages d'alertes, Influence.
 - Quelques photos restent coupées à la source. Les tenues déjà publiées gardent leur ancienne disposition.
@@ -76,7 +77,18 @@ Sur 10, sauf la note globale. « Après » concerne uniquement ce qui a été co
 ## 7. Tests exécutés
 - **En local** : 66 tests API sur PostgreSQL réel, 123 tests Flutter, 8 contrôles du catalogue, analyse sans remarque. Tous réussis.
 - **App réelle sous Linux (pas Android)** : tournée de 87 captures au format A56, aucune erreur Flutter.
-- **Émulateur Android** : résultats de la CI dans la [PR #6](https://github.com/Lucavd46/mutation-/pull/6).
+- **Émulateur Android 14, vraie API et PostgreSQL** ([exécution](https://github.com/Lucavd46/mutation-/actions/runs/51594143796), commit `896e7c7`) : tout est réussi, 190 captures.
+
+| Test Android | Durée | Contenu |
+|---|---|---|
+| APK release | — | Installé, ouvert, aucun plantage |
+| Parcours complet | 41 s | Compte, connexion, recherche, publication, mutation entre comptes, arbre |
+| Luca, Enzo, Yuki | 54 s | Abonnement, j'aime, favoris, alertes, pièce sur trois générations, relance de l'app |
+| Tous les écrans, 1080×2340 | 6 min 20 | 87 captures au format du Galaxy A56 |
+| Tous les écrans, 360×640 dp | 6 min 02 | 87 captures sur petit écran |
+| Robustesse | 1 min 51 | Double appui, serveur coupé, erreurs 500, changement de compte, relance hors ligne |
+
+Au premier essai, le processus de l'émulateur s'est arrêté pendant la tournée du petit écran, sans erreur de l'application. La cause n'est pas établie. Le deuxième essai, sur le même code, a tout réussi. Sur la capture de démarrage, « Pixel Launcher isn't responding » vient du bureau de l'émulateur, pas de MUTATION.
 
 ## 8. Non vérifié
 - Aucun vrai téléphone : clavier Samsung, TalkBack réel, appareil photo, vibration, fluidité du contour et de l'ombre.

@@ -210,7 +210,7 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
           script: ../../scripts/ci/android_e2e.sh parcours
-      - name: Petit écran et robustesse, sur un émulateur neuf
+      - name: Tous les écrans sur un petit écran réel de 720 × 1280
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -219,12 +219,19 @@ jobs:
           profile: pixel_6
           disable-animations: true
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -skin 720x1280 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
           script: ../../scripts/ci/android_e2e.sh petit
       - name: Mémoire et arrêts forcés
         if: always()
         run: cat /tmp/memoire.log; sudo dmesg | grep -iE 'oom|killed process|segfault' || echo "Aucun arrêt forcé par le noyau."
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: emulateur-arret-${{ github.sha }}
+          path: /tmp/android-runner/emu-crash*
+          if-no-files-found: ignore
+          retention-days: 7
       # Démarrage de l'APK release + 11 captures du parcours social + tournée des écrans en deux formats.
       - name: Vérifier les captures
         run: |

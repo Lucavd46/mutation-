@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests sur l'émulateur Android de la CI, avec la vraie API et PostgreSQL. Lancé depuis apps/mobile.
 # Les captures arrivent dans apps/mobile/shots via scripts/collect_shots.py (boucle locale du runner).
-# Usage : android_e2e.sh parcours | petit. Deux émulateurs successifs : un seul s'arrêtait après 15 à 20 minutes (B-058).
+# Usage : android_e2e.sh parcours | petit. « petit » attend un émulateur dont l'écran fait réellement 720 × 1280 :
+# réduit avec `wm size`, l'émulateur s'arrêtait en pleine tournée (B-058).
 set -euo pipefail
 partie=${1:?parcours ou petit}
 api=http://10.0.2.2:3000
@@ -33,12 +34,12 @@ e2e integration_test/social_flow_test.dart
 
 # 3. Tous les écrans, au format du Galaxy A56 (1080 × 2340) puis sur un petit écran (360 × 640 dp).
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=a56-
+
+# 4. Robustesse : double appui, coupures réseau, erreurs 500, changement de compte, relance hors ligne.
+e2e integration_test/resilience_test.dart
 exit 0
 fi
 
-ecran 720x1280 320
+adb shell wm density 320
+adb shell wm size | grep -q 'Physical size: 720x1280' || { echo "::error::L'écran de l'émulateur ne fait pas 720x1280"; adb shell wm size; exit 1; }
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=petit-
-
-# 4. Robustesse : relance, coupures réseau, appuis rapprochés, retour Android, grand texte.
-ecran 1080x2340 420
-e2e integration_test/resilience_test.dart

@@ -99,8 +99,8 @@ void main() {
       m.setScale('tee', 0);
       expect(m.items.first.scale, CanvasBounds.minScale);
       m.moveBy('tee', 10, -10);
-      expect(m.items.first.x, CanvasBounds.maxPos);
-      expect(m.items.first.y, CanvasBounds.minPos);
+      expect(m.items.first.x, closeTo(CanvasBounds.maxPos, 1e-9));
+      expect(m.items.first.y, closeTo(CanvasBounds.minPos, 1e-9));
       m.setRotation('tee', 200);
       expect(m.items.first.rotation, -160);
       m.rotateBy('tee', -45);

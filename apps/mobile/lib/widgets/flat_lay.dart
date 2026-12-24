@@ -4,14 +4,14 @@ import '../core/api.dart';
 import '../core/models.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
+import 'garment_layout.dart';
 
-/// Composition « flat lay » à l'échelle réelle approximative (prototype E, tour 3) :
-/// haut en haut, bas sous l'ourlet, paire de chaussures en bas, accessoires en colonne.
-/// Les hauteurs relatives suivent les tailles à plat : un pantalon ≈ 3,5 × une basket.
+/// Composition « flat lay » à l'échelle réelle (prototype E, tour 3) : haut en haut, bas sous l'ourlet,
+/// paire de chaussures en bas, accessoires sur les côtés (`garment_layout.dart`).
 ///
 /// Avec [placements] (canvas édité dans le Fit Builder), les transforms enregistrés sont appliqués
 /// (repère normalisé : x, y = centre ; scale 1 = 50 % de la largeur ; rotation en degrés ; ordre z).
-/// Sans [placements], la disposition automatique historique est utilisée.
+/// Sans [placements], la disposition automatique du Fit Builder est utilisée, dans le même cadre 9:16.
 class FlatLay extends ConsumerWidget {
   const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true});
   final List<Piece> pieces;
@@ -24,80 +24,39 @@ class FlatLay extends ConsumerWidget {
     return Rect.fromCenter(center: Offset(p.x * s.width, p.y * s.height), width: size, height: size);
   }
 
-  static const _h = {Family.top: 0.34, Family.outerwear: 0.38, Family.bottom: 0.44, Family.footwear: 0.14, Family.accessory: 0.12};
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth, h = c.maxHeight;
-      final pl = placements;
-      if (pl != null && pl.isNotEmpty) {
-        // Même repère 9:16 que dans le studio, y compris dans une vignette carrée.
-        final bounds = Size(w, h);
-        final fitted = applyBoxFit(BoxFit.contain, const Size(9, 16), bounds);
-        final frame = Alignment.center.inscribe(fitted.destination, Offset.zero & bounds);
-        final byId = {for (final p in pieces) p.garment.id: p};
-        return Stack(clipBehavior: Clip.hardEdge, children: [
-          const Positioned.fill(child: FlatLayBackground()),
-          if (marks) const Positioned.fill(child: _Marks()),
-          Positioned.fromRect(
-            rect: frame,
-            child: ClipRect(child: Stack(children: [
-              for (final t in [...pl]..sort((a, b) => a.z.compareTo(b.z)))
-                Positioned.fromRect(
-                  rect: rectFor(t, frame.size),
-                  child: Transform.rotate(
-                    angle: t.rotation * 3.141592653589793 / 180,
-                    child: Builder(builder: (_) {
-                      final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
-                      return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact);
-                    }),
-                  ),
-                ),
-            ])),
-          ),
-        ]);
-      }
-      final tops = pieces.where((p) => p.garment.family == Family.top || p.garment.family == Family.outerwear).toList()
-        ..sort((a, b) => a.garment.family.index.compareTo(b.garment.family.index));
-      final bottoms = pieces.where((p) => p.garment.family == Family.bottom).toList();
-      final shoes = pieces.where((p) => p.garment.family == Family.footwear).toList();
-      final acc = pieces.where((p) => p.garment.family == Family.accessory).toList();
-      final placed = <Widget>[];
-
-      void put(Piece p, double cx, double cy, double rh, {double maxW = 0.62}) {
-        final size = (h * rh).clamp(0.0, w * maxW).toDouble();
-        placed.add(Positioned(
-          left: w * cx - size / 2,
-          top: h * cy - size / 2,
-          width: size,
-          height: size,
-          child: FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact),
-        ));
-      }
-
-      // Hauts : un seul centré, deux légèrement décalés (couche derrière).
-      for (final (i, p) in tops.indexed) {
-        final n = tops.length;
-        final cx = n == 1 ? 0.5 : 0.36 + 0.28 * i / (n - 1);
-        put(p, cx, 0.24 + i * 0.02, _h[p.garment.family]!, maxW: n == 1 ? 0.7 : 0.55);
-      }
-      for (final (i, p) in bottoms.indexed) {
-        final n = bottoms.length;
-        put(p, n == 1 ? 0.5 : 0.38 + 0.24 * i / (n - 1), 0.58, _h[Family.bottom]!, maxW: 0.6);
-      }
-      for (final (i, p) in shoes.indexed) {
-        final n = shoes.length;
-        put(p, n == 1 ? 0.5 : 0.32 + 0.36 * i / (n - 1), 0.88, _h[Family.footwear]!, maxW: 0.4);
-      }
-      for (final (i, p) in acc.indexed) {
-        put(p, i.isEven ? 0.86 : 0.14, 0.1 + (i ~/ 2) * 0.16, _h[Family.accessory]!, maxW: 0.24);
-      }
-      return Stack(children: [
+      final own = placements;
+      // Tenue composée librement : transforms enregistrés, tels quels. Sinon : même disposition automatique
+      // (et mêmes tailles réelles) que le Fit Builder.
+      final pl = own != null && own.isNotEmpty ? own : autoLayout([for (final p in pieces) p.garment]);
+      // Même repère 9:16 que dans le studio, y compris dans une vignette carrée.
+      final bounds = Size(w, h);
+      final fitted = applyBoxFit(BoxFit.contain, const Size(9, 16), bounds);
+      final frame = Alignment.center.inscribe(fitted.destination, Offset.zero & bounds);
+      final byId = {for (final p in pieces) p.garment.id: p};
+      return Stack(clipBehavior: Clip.hardEdge, children: [
         const Positioned.fill(child: FlatLayBackground()),
         if (marks) const Positioned.fill(child: _Marks()),
-        ...placed,
+        Positioned.fromRect(
+          rect: frame,
+          child: ClipRect(child: Stack(children: [
+            for (final t in [...pl]..sort((a, b) => a.z.compareTo(b.z)))
+              Positioned.fromRect(
+                rect: rectFor(t, frame.size),
+                child: Transform.rotate(
+                  angle: t.rotation * 3.141592653589793 / 180,
+                  child: Builder(builder: (_) {
+                    final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
+                    return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact);
+                  }),
+                ),
+              ),
+          ])),
+        ),
       ]);
     });
   }

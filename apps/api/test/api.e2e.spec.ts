@@ -171,14 +171,14 @@ describe('tenues, mutations et arbre généalogique (D-002, triggers SQL)', () =
   });
 
   it('refuse une composition sans chaussures (MU012)', async () => {
-    const r = await call('POST', '/outfits', { items: items('T-shirt heavyweight blanc', 'Cargo beige', 'Jean baggy brut') }, a.token);
+    const r = await call('POST', '/outfits', { items: items('T-shirt heavyweight blanc', 'Cargo beige', 'Jean évasé brut') }, a.token);
     expect(r.status).toBe(422);
     expect(r.body.code).toBe('OUTFIT_COMPOSITION_INVALID');
     expect(r.body.sqlState).toBe('MU012');
   });
 
   it('un autre utilisateur mute la racine en gardant exactement 1 pièce', async () => {
-    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Hoodie heavyweight gris délavé', 'Cargo beige', 'Runners argent et gris'), inheritedGarmentId: pick('Cargo beige') }, b.token);
+    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Hoodie heavyweight gris anthracite', 'Cargo beige', 'Runners argent et gris'), inheritedGarmentId: pick('Cargo beige') }, b.token);
     expect(r.status).toBe(201);
     g1 = r.body;
     expect(r.headers.location).toBe(`/v1/outfits/${g1.id}`);
@@ -192,7 +192,7 @@ describe('tenues, mutations et arbre généalogique (D-002, triggers SQL)', () =
   });
 
   it('1 mutation par utilisateur et par parent (409)', async () => {
-    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Pull mohair écru', 'Cargo beige', 'Derbies en cuir marron'), inheritedGarmentId: pick('Cargo beige') }, b.token);
+    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Pull torsadé beige', 'Cargo beige', 'Derby en cuir marron'), inheritedGarmentId: pick('Cargo beige') }, b.token);
     expect(r.status).toBe(409);
     expect(r.body.code).toBe('MUTATION_ALREADY_EXISTS');
     const seen = await call('GET', `/outfits/${root.id}`, undefined, b.token);
@@ -200,19 +200,19 @@ describe('tenues, mutations et arbre généalogique (D-002, triggers SQL)', () =
   });
 
   it('refuse de garder 2 pièces principales du parent (MU024)', async () => {
-    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Veste de travail bleue', 'Cargo beige', 'Derbies en cuir marron'), inheritedGarmentId: pick('Cargo beige') }, c.token);
+    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Veste de travail bleue', 'Cargo beige', 'Derby en cuir marron'), inheritedGarmentId: pick('Cargo beige') }, c.token);
     expect(r.status).toBe(422);
     expect(r.body.code).toBe('MUTATION_TOO_MANY_INHERITED');
   });
 
   it('refuse de garder un accessoire', async () => {
-    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Pull mohair écru', 'Jean baggy brut', 'Derbies en cuir marron', 'Casquette 5-panel noire'), inheritedGarmentId: pick('Casquette 5-panel noire') }, c.token);
+    const r = await call('POST', `/outfits/${root.id}/mutations`, { items: items('Pull torsadé beige', 'Jean évasé brut', 'Derby en cuir marron', 'Casquette 5-panel noire'), inheritedGarmentId: pick('Casquette 5-panel noire') }, c.token);
     expect(r.status).toBe(422);
     expect(r.body.code).toBe('MUTATION_INHERITED_NOT_PRINCIPAL');
   });
 
   it('G2 : la pièce survit une génération de plus', async () => {
-    const r = await call('POST', `/outfits/${g1.id}/mutations`, { items: items('Pull mohair écru', 'Cargo beige', 'Derbies en cuir marron'), inheritedGarmentId: pick('Cargo beige') }, c.token);
+    const r = await call('POST', `/outfits/${g1.id}/mutations`, { items: items('Pull torsadé beige', 'Cargo beige', 'Derby en cuir marron'), inheritedGarmentId: pick('Cargo beige') }, c.token);
     expect(r.status).toBe(201);
     expect(r.body.generation).toBe(2);
     expect(r.body.items.find((i: any) => i.isInherited).survivalStreak).toBe(2);

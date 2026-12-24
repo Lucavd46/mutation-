@@ -41,8 +41,8 @@ void main() {
   });
 
   test('4-08 · proportions réelles dans les 3 modèles', () {
-    final shorts = all.firstWhere((g) => g.name == 'Short cargo kaki');
-    final bag = all.firstWhere((g) => g.name == 'Sac à dos roll-top noir'), cap = all.firstWhere((g) => g.name == 'Casquette rouge délavée');
+    final shorts = all.firstWhere((g) => g.name == 'Short ample kaki clair');
+    final bag = all.firstWhere((g) => g.name == 'Sac à dos technique noir'), cap = all.firstWhere((g) => g.name == 'Casquette rouge délavée');
     final coat = all.firstWhere((g) => g.name == 'Manteau long en laine gris');
     for (final t in LayoutTemplate.values) {
       final l = autoLayout([tee, coat, jean, shorts, shoes, bag, cap], t);

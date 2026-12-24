@@ -62,7 +62,7 @@ it('Pour toi : priorise les abonnements et l’ADN réel sans déplacer la nouve
   const followed = await register('suivi');
   const other = await register('autre');
   const y2k = ['Baby tee argenté', 'Jean taille basse délavé', 'Baskets plateformes blanches'];
-  const neutral = ['T-shirt heavyweight blanc', 'Jean baggy brut', 'Baskets basses blanches'];
+  const neutral = ['T-shirt heavyweight blanc', 'Jean évasé brut', 'Baskets basses blanches'];
   const publish = async (token: string, names: string[]) => {
     const r = await call('POST', '/outfits', { items: names.map((name, i) => at(pick(name), i)) }, token);
     expect(r.status).toBe(201);
@@ -125,7 +125,7 @@ describe('parcours Luca → Enzo → Yuki', () => {
   });
 
   it('refuse un canvas invalide (B-027)', async () => {
-    const r = await call('POST', '/outfits', { items: [at(pick('T-shirt heavyweight blanc'), 0), at(pick('Jean baggy brut'), 1), at(pick('Runners argent et gris'), 2)], canvas: { schemaVersion: 1, background: { kind: 'image', url: 'http://x' }, junk: 'x'.repeat(5000) } }, luca.token);
+    const r = await call('POST', '/outfits', { items: [at(pick('T-shirt heavyweight blanc'), 0), at(pick('Jean évasé brut'), 1), at(pick('Runners argent et gris'), 2)], canvas: { schemaVersion: 1, background: { kind: 'image', url: 'http://x' }, junk: 'x'.repeat(5000) } }, luca.token);
     expect(r.status).toBe(400);
     expect(r.body.errors[0].code).toBe('CANVAS_INVALID');
   });
@@ -134,7 +134,7 @@ describe('parcours Luca → Enzo → Yuki', () => {
     expect((await call('GET', `/users/${luca.id}/wardrobe`, undefined, enzo.token)).status).toBe(403);
     expect((await call('GET', `/users/${luca.id}/wardrobe`)).status).toBe(403);
     // Enzo ne peut pas utiliser directement une pièce importée par Luca (hors héritage).
-    const r = await call('POST', '/outfits', { items: [at(secret.id, 0), at(pick('Jean baggy brut'), 1), at(pick('Runners argent et gris'), 2), at(pick('T-shirt heavyweight blanc'), 3)] }, enzo.token);
+    const r = await call('POST', '/outfits', { items: [at(secret.id, 0), at(pick('Jean évasé brut'), 1), at(pick('Runners argent et gris'), 2), at(pick('T-shirt heavyweight blanc'), 3)] }, enzo.token);
     expect(r.status).toBe(422);
     expect(r.body.code).toBe('GARMENT_NOT_FOUND');
   });
@@ -179,7 +179,7 @@ describe('parcours Luca → Enzo → Yuki', () => {
   it('Enzo crée G1 en gardant uniquement le même pantalon', async () => {
     const bad = await call('POST', `/outfits/${g0.id}/mutations`, { items: [at(piece.id, 0), at(pick(PANTS), 1), at(pick('Runners argent et gris'), 2)], inheritedGarmentId: pick(PANTS) }, enzo.token);
     expect(bad.status).toBe(422);
-    const r = await call('POST', `/outfits/${g0.id}/mutations`, { items: [at(pick('Hoodie heavyweight gris délavé'), 0), at(pick(PANTS), 1), at(pick('Runners argent et gris'), 2)], inheritedGarmentId: pick(PANTS) }, enzo.token);
+    const r = await call('POST', `/outfits/${g0.id}/mutations`, { items: [at(pick('Hoodie heavyweight gris anthracite'), 0), at(pick(PANTS), 1), at(pick('Runners argent et gris'), 2)], inheritedGarmentId: pick(PANTS) }, enzo.token);
     expect(r.status).toBe(201);
     g1 = r.body;
     expect(g1.generation).toBe(1);
@@ -260,7 +260,7 @@ describe('parcours Luca → Enzo → Yuki', () => {
   it('compte privé : demande d\'abonnement, contenu réservé, acceptation', async () => {
     const priv = await register('priv');
     await call('PATCH', '/me/profile', { isPrivate: true, bio: 'secret' }, priv.token);
-    const o = await call('POST', '/outfits', { items: [at(pick('T-shirt heavyweight blanc'), 0), at(pick('Jean baggy brut'), 1), at(pick('Runners argent et gris'), 2)] }, priv.token);
+    const o = await call('POST', '/outfits', { items: [at(pick('T-shirt heavyweight blanc'), 0), at(pick('Jean évasé brut'), 1), at(pick('Runners argent et gris'), 2)] }, priv.token);
     expect(o.body.visibility).toBe('followers');
     expect((await call('GET', `/outfits/${o.body.id}`, undefined, enzo.token)).status).toBe(404);
     expect((await call('GET', `/users/${priv.id}/outfits`, undefined, enzo.token)).status).toBe(403);

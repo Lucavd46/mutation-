@@ -22,8 +22,11 @@ Future<void> tapKey(WidgetTester t, String key, {bool scroll = false}) async {
     await t.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).first);
   }
   await pumpUntil(t, f);
-  await t.ensureVisible(f.first);
-  await t.pump(const Duration(milliseconds: 100));
+  // Déjà touchable : ne rien faire défiler (dans le fil, ensureVisible changerait de tenue).
+  if (f.hitTestable().evaluate().isEmpty) {
+    await t.ensureVisible(f.first);
+    await t.pump(const Duration(milliseconds: 100));
+  }
   await t.tap(f.first);
   await t.pump(const Duration(milliseconds: 300));
 }
@@ -31,7 +34,7 @@ Future<void> tapKey(WidgetTester t, String key, {bool scroll = false}) async {
 Future<void> typeKey(WidgetTester t, String key, String text) async {
   final f = find.byKey(Key(key));
   await pumpUntil(t, f);
-  await t.ensureVisible(f);
+  if (f.hitTestable().evaluate().isEmpty) await t.ensureVisible(f);
   await t.enterText(f, text);
   await t.pump(const Duration(milliseconds: 100));
 }
@@ -42,9 +45,26 @@ Future<void> goBack(WidgetTester t) async {
   await t.pump(const Duration(milliseconds: 600));
 }
 
+/// Ouvre un onglet du studio, même sorti de la rangée défilante (liste paresseuse : hors écran, il n'existe pas).
+Future<void> tapTab(WidgetTester t, String name) async {
+  final tab = find.byKey(Key('tab.$name'));
+  final any = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('tab.'));
+  await pumpUntil(t, any);
+  final row = find.ancestor(of: any.first, matching: find.byType(Scrollable)).first;
+  if (tab.evaluate().isEmpty) {
+    await t.drag(row, const Offset(1000, 0));
+    await t.pump(const Duration(milliseconds: 300));
+  }
+  if (tab.evaluate().isEmpty) {
+    await t.drag(row, const Offset(-1000, 0));
+    await t.pump(const Duration(milliseconds: 300));
+  }
+  await tapKey(t, 'tab.$name');
+}
+
 /// Sélectionne une pièce du Fit Builder : onglet de sa famille, défilement jusqu'à la tuile, tap.
 Future<void> pickGarment(WidgetTester t, Map g) async {
-  await tapKey(t, 'tab.${(g['family'] as String).toLowerCase()}');
+  await tapTab(t, (g['family'] as String).toLowerCase());
   final tile = find.byKey(Key('garment.${g['id']}'));
   await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
   // centre la tuile (sinon elle peut rester sous la barre « Publier »)
@@ -55,9 +75,21 @@ Future<void> pickGarment(WidgetTester t, Map g) async {
 }
 
 
+/// Déconnexion depuis l'onglet PROFIL : réglages, puis confirmation.
+Future<void> logout(WidgetTester t) async {
+  await tapKey(t, 'nav.2');
+  await tapKey(t, 'profile.settings');
+  await t.pump(const Duration(milliseconds: 400));
+  await tapKey(t, 'profile.logout');
+  await tapKey(t, 'logout.confirm');
+  await pumpUntil(t, find.byKey(const Key('welcome.login')));
+}
+
 /// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
 /// [pixelRatio] : taille du PNG par rapport aux pixels physiques (0,5 par défaut, suffisant en CI).
+/// SHOTS_PREFIX : préfixe du nom de fichier (ex. `petit-`), pour enchaîner plusieurs formats sur le même collecteur.
 Future<void> shot(WidgetTester t, String name, {double pixelRatio = 0.5}) async {
+  name = '${const String.fromEnvironment('SHOTS_PREFIX')}$name';
   const dir = String.fromEnvironment('SHOTS_DIR');
   const runner = bool.fromEnvironment('SHOTS_ON_RUNNER');
   if (dir.isEmpty && !runner) return;

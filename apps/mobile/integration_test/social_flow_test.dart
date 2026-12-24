@@ -161,8 +161,7 @@ void main() {
     final g2 = g2r.data['id'] as String;
 
     // --- Enzo se déconnecte, Luca se reconnecte dans l'app
-    await tapKey(t, 'nav.2');
-    await tapKey(t, 'profile.logout');
+    await logout(t);
     await tapKey(t, 'welcome.login');
     await typeKey(t, 'login.email', 'luca.$run@test.invalid');
     await typeKey(t, 'login.password', 'mot-de-passe-e2e');

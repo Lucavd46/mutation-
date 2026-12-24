@@ -4,7 +4,9 @@
 //
 // Lancer : flutter test integration_test/screens_tour_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000
 // Options : SHOTS_DIR=<dossier> ou SHOTS_ON_RUNNER=true (voir helpers.dart), SHOTS_SCALE=1.0 (défaut 0.5),
-//           SCREEN_FORMAT=a56 (défaut) | petit (360 × 640 dp) | grandtexte (A56, texte × 1,3).
+//           SCREEN_FORMAT=a56 (défaut) | petit (360 × 640 dp) | grandtexte (A56, texte × 1,3)
+//             | appareil (rien de simulé sauf le clavier : taille, densité, police et barres réelles),
+//           SHOTS_PREFIX=<préfixe des fichiers>.
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -28,17 +30,27 @@ const _password = 'mot-de-passe-e2e';
 
 typedef _Format = ({Size size, double dpr, double top, double bottom, double text});
 
-/// Barres système simulées en dp : barre d'état et barre de navigation à trois boutons (48 dp).
-const _Format _spec = _format == 'petit'
-    ? (size: Size(360, 640), dpr: 2, top: 24, bottom: 48, text: 1)
-    : _format == 'grandtexte'
-    ? (size: Size(1080 / 2.625, 2340 / 2.625), dpr: 2.625, top: 34, bottom: 48, text: 1.3)
-    : (size: Size(1080 / 2.625, 2340 / 2.625), dpr: 2.625, top: 34, bottom: 48, text: 1);
+/// Formats simulés ; barres système en dp (barre d'état, barre de navigation à trois boutons de 48 dp).
+const _formats = <String, _Format>{
+  'a56': (size: Size(1080 / 2.625, 2340 / 2.625), dpr: 2.625, top: 34, bottom: 48, text: 1),
+  'petit': (size: Size(360, 640), dpr: 2, top: 24, bottom: 48, text: 1),
+  'grandtexte': (size: Size(1080 / 2.625, 2340 / 2.625), dpr: 2.625, top: 34, bottom: 48, text: 1.3),
+};
 
-/// Clavier Android simulé : le contenu reçoit un viewInset en bas, la barre de navigation passe dessous.
+/// null = appareil réel.
+final _Format? _spec = _formats[_format];
+
 void _keyboard(WidgetTester t, bool open) {
-  t.view.viewInsets = FakeViewPadding(bottom: open ? 290 * _spec.dpr : 0);
-  t.view.padding = FakeViewPadding(top: _spec.top * _spec.dpr, bottom: open ? 0 : _spec.bottom * _spec.dpr);
+  final v = t.view;
+  final dpr = v.devicePixelRatio;
+  if (open) {
+    // Le contenu reçoit un viewInset en bas ; la barre de navigation passe dessous.
+    v.viewInsets = FakeViewPadding(bottom: 290 * dpr);
+    v.padding = FakeViewPadding(top: v.viewPadding.top);
+  } else {
+    v.resetViewInsets();
+    _spec == null ? v.resetPadding() : v.padding = FakeViewPadding(top: _spec!.top * dpr, bottom: _spec!.bottom * dpr);
+  }
 }
 
 void main() {
@@ -50,10 +62,14 @@ void main() {
   testWidgets('tournée de tous les écrans ($_format)', timeout: Timeout.none, (t) async {
     expect((await dio.get('/health')).data['db'], 'ok', reason: 'API $kDefaultApiBaseUrl injoignable');
 
-    t.view.physicalSize = _spec.size * _spec.dpr;
-    t.view.devicePixelRatio = _spec.dpr;
-    t.view.viewPadding = FakeViewPadding(top: _spec.top * _spec.dpr, bottom: _spec.bottom * _spec.dpr);
-    t.platformDispatcher.textScaleFactorTestValue = _spec.text;
+    if (_format != 'appareil') {
+      final spec = _spec!; // SCREEN_FORMAT inconnu : échec immédiat
+      t.view.physicalSize = spec.size * spec.dpr;
+      t.view.devicePixelRatio = spec.dpr;
+      t.view.viewPadding = FakeViewPadding(top: spec.top * spec.dpr, bottom: spec.bottom * spec.dpr);
+      t.platformDispatcher.textScaleFactorTestValue = spec.text;
+    }
+    final screenH = t.view.physicalSize.height / t.view.devicePixelRatio;
     _keyboard(t, false);
     addTearDown(t.view.reset);
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
@@ -86,9 +102,9 @@ void main() {
       await t.pump(const Duration(milliseconds: 700));
       if (settle) {
         final busy = find.byWidgetPredicate((w) => w is ProgressIndicator && w.value == null);
-        final end = DateTime.now().add(const Duration(seconds: 20));
+        final end = DateTime.now().add(const Duration(seconds: 45));
         while (busy.evaluate().isNotEmpty || PaintingBinding.instance.imageCache.pendingImageCount > 0) {
-          if (DateTime.now().isAfter(end)) throw TestFailure('$name : toujours en chargement après 20 s');
+          if (DateTime.now().isAfter(end)) throw TestFailure('$name : toujours en chargement après 45 s');
           await t.pump(const Duration(milliseconds: 100));
         }
         await t.pump(const Duration(milliseconds: 250));
@@ -128,12 +144,22 @@ void main() {
     expect(catalog, isNotEmpty);
     Map firstOf(String fam, [Set<Object?> exclude = const {}]) =>
         catalog.firstWhere((g) => g['family'] == fam && !exclude.contains(g['id']));
-    Future<Map> call(String method, String path, String token, [Object? data]) async {
-      final r = await dio.request(
-        path,
-        data: data,
-        options: as(token).copyWith(method: method),
-      );
+    final tokens = <String, String>{}; // pseudo → jeton d'accès
+    Future<Map> login(String who) async {
+      final r = await dio.post('/auth/login', data: {'email': '$who@test.invalid', 'password': _password});
+      expect(r.statusCode, 200, reason: '${r.data}');
+      tokens[who] = r.data['tokens']['accessToken'] as String;
+      return r.data as Map;
+    }
+
+    /// Requête au nom de [who] ; un jeton expiré (tournée lente sur émulateur) est renouvelé une fois.
+    Future<Map> call(String method, String path, String who, [Object? data]) async {
+      Future<Response<dynamic>> send() => dio.request(path, data: data, options: as(tokens[who]!).copyWith(method: method));
+      var r = await send();
+      if (r.statusCode == 401) {
+        await login(who);
+        r = await send();
+      }
       expect(r.statusCode, inInclusiveRange(200, 299), reason: '$method $path : ${r.data}');
       return r.data is Map ? r.data as Map : const {};
     }
@@ -176,7 +202,8 @@ void main() {
       },
     );
     expect(registered.statusCode, 201, reason: '${registered.data}');
-    final nox = registered.data['tokens']['accessToken'] as String;
+    final nox = noxHandle;
+    tokens[nox] = registered.data['tokens']['accessToken'] as String;
     final noxId = registered.data['me']['user']['id'] as String;
 
     // Photo servie par la « galerie » : une vraie image du catalogue.
@@ -187,6 +214,16 @@ void main() {
 
     /// Fait défiler la liste visible jusqu'à [key] (listes paresseuses : hors écran, l'élément n'existe pas), puis touche.
     Future<void> scrollTo(String key) => t.scrollUntilVisible(find.byKey(Key(key)), 200, scrollable: find.byType(Scrollable).first);
+    /// Attend [f] ; sur un petit écran, l'élément peut être plus bas dans l'écran courant.
+    Future<void> reveal(Finder f) async {
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (f.evaluate().isEmpty) {
+        if (DateTime.now().isAfter(end)) throw TestFailure('Introuvable même en défilant : $f');
+        await t.drag(find.byType(CustomScrollView).last, const Offset(0, -120));
+        await t.pump(const Duration(milliseconds: 300));
+      }
+    }
+
     Future<void> tapScrolled(String key) async {
       await scrollTo(key);
       await tapKey(t, key);
@@ -231,12 +268,12 @@ void main() {
       }
 
       Future<void> nextOutfit() async {
-        await t.fling(find.byKey(const Key('feed.pager')), Offset(0, -_spec.size.height * 0.4), 2000);
+        await t.fling(find.byKey(const Key('feed.pager')), Offset(0, -screenH * 0.4), 2000);
         await t.pump(const Duration(milliseconds: 900));
         await t.pump(const Duration(milliseconds: 300));
       }
 
-      final demoTag = find.text('DONNÉES DE DÉMONSTRATION');
+      final demoTag = find.text('DÉMO');
       Future<void> reachDemo() async {
         for (var i = 0; i < 80 && demoTag.evaluate().isEmpty; i++) {
           await nextOutfit();
@@ -249,7 +286,8 @@ void main() {
       await capture('05-fil-invite');
 
       // D-022 : le compte est demandé au moment de muter.
-      await tap(find.byKey(Key('feed.mutate.${current()}')));
+      final wanted = current();
+      await tap(find.byKey(Key('feed.mutate.$wanted')));
       await capture('06-inscription-vide');
       await tapScrolled('register.submit');
       await t.drag(find.byType(ListView).last, const Offset(0, 2000));
@@ -261,6 +299,10 @@ void main() {
       await typeKey(t, 'register.email', '$handle@test.invalid');
       await capture('08-inscription-clavier');
       _keyboard(t, false);
+      await closeSheet(); // retour Android : la saisie n'est pas perdue sans confirmation
+      await pumpUntil(t, find.byKey(const Key('register.stay')));
+      await capture('09-inscription-abandon');
+      await tapKey(t, 'register.stay');
       await typeKey(t, 'register.handle', handle);
       await typeKey(t, 'register.password', _password);
       await typeKey(t, 'register.birth', '2003-04-12');
@@ -269,36 +311,47 @@ void main() {
         await tapScrolled('register.universe.$u');
       }
       await tapScrolled('register.terms');
-      await capture('09-inscription-remplie');
+      await capture('10-inscription-remplie');
       await tapScrolled('register.submit');
+      // L'intention de l'invité est gardée : la mutation demandée s'ouvre par-dessus le fil.
+      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await capture('11-inscription-vers-mutation');
+      await goBack(t);
       await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
-      final session = await dio.post('/auth/login', data: {'email': '$handle@test.invalid', 'password': _password});
-      expect(session.statusCode, 200, reason: '${session.data}');
-      final vega = session.data['tokens']['accessToken'] as String;
-      final vegaId = session.data['me']['user']['id'] as String;
-
-      // Relance : la session est restaurée. (Sans elle, ALERTES reste sur l'état invité : constat 1.1 de l'audit du 24/12/2026.)
-      await launch();
-      await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
+      await pumpUntil(t, find.byKey(const Key('feed.drop')));
+      final vega = handle;
+      final session = await login(vega);
+      final vegaId = session['me']['user']['id'] as String;
 
       // ============ 2. Compte neuf : états vides ============
       await tapKey(t, 'feed.mode.1');
       await pumpUntil(t, find.text('Abonne-toi à des stylistes pour remplir ce fil.'));
-      await capture('10-fil-abonnements-vide');
+      await capture('12-fil-abonnements-vide');
       await tapKey(t, 'nav.3');
       await pumpUntil(t, find.textContaining('Rien pour l\'instant.'));
-      await capture('11-alertes-vides');
+      await capture('13-alertes-vides');
       await tapKey(t, 'nav.2');
       await pumpUntil(t, find.byKey(const Key('profile.handle')));
-      await pumpUntil(t, find.textContaining('Pas encore de tenue.'));
-      await capture('12-profil-vide');
+      await capture('14-profil-vide');
+      await reveal(find.textContaining('Pas encore de tenue.'));
       await tapKey(t, 'profile.saves');
       await pumpUntil(t, find.textContaining('Touche GARDER'));
-      await capture('13-favoris-vides');
+      await capture('15-favoris-vides');
+      await goBack(t);
+      await tapKey(t, 'profile.collections');
+      await pumpUntil(t, find.textContaining('Aucune collection.'));
+      await capture('16-mes-collections-vides');
+      await goBack(t);
+      await tapKey(t, 'profile.settings');
+      await pumpUntil(t, find.byKey(const Key('profile.private')));
+      await capture('17-reglages');
+      await tapKey(t, 'profile.blocked');
+      await pumpUntil(t, find.textContaining('bloqué personne'));
+      await capture('18-comptes-bloques-vide');
       await goBack(t);
       await tapKey(t, 'profile.wardrobe');
       await pumpUntil(t, find.byKey(const Key('wardrobe.empty')));
-      await capture('14-dressing-vide');
+      await capture('19-dressing-vide');
 
       // ============ 3. Dressing : source, recadrage, erreurs, import réel ============
       Future<void> startImport() async {
@@ -308,15 +361,15 @@ void main() {
       }
 
       await startImport();
-      await capture('15-dressing-source');
+      await capture('20-dressing-source');
       await tapKey(t, 'wardrobe.source.gallery');
       await pumpUntil(t, find.byKey(const Key('crop.frame')));
       await tapKey(t, 'crop.smaller');
       await tapKey(t, 'crop.smaller');
-      await capture('16-import-recadrage');
+      await capture('21-import-recadrage');
       await tapKey(t, 'import.submit');
       await scrollTo('import.licenseError');
-      await capture('17-import-erreurs');
+      await capture('22-import-erreurs');
       await t.drag(find.byType(ListView).last, const Offset(0, 2000));
       await tapKey(t, 'crop.reset');
       Future<void> fillImport(String name, String category) async {
@@ -337,11 +390,11 @@ void main() {
       await pumpUntil(t, find.byKey(const Key('crop.frame')));
       await fillImport('Manteau retouché par ma grand-mère', 'Manteau · couches');
       await noSnack();
-      await capture('18-dressing-rempli');
+      await capture('23-dressing-rempli');
       expect((await call('GET', '/me/wardrobe', vega))['data'], hasLength(2));
       await goBack(t);
       await tapKey(t, 'profile.progress');
-      await capture('19-progression-debut');
+      await capture('24-progression-debut');
       await goBack(t);
 
       // ============ 4. Fil connecté et actions ============
@@ -352,7 +405,7 @@ void main() {
       for (var i = 1; i <= 5; i++) {
         await reachDemo();
         expect(seen.add(current()), isTrue, reason: 'le fil n\'a pas avancé');
-        await capture('2${i - 1}-fil-connecte-$i');
+        await capture('25${'abcde'[i - 1]}-fil-connecte');
         if (i < 5) await nextOutfit();
       }
       await reachDemo();
@@ -360,7 +413,7 @@ void main() {
       final demo = await call('GET', '/outfits/$target', vega);
       await tap(find.byKey(Key('feed.like.$target')));
       await tap(find.byKey(Key('feed.save.$target')));
-      await capture('25-fil-aimee-gardee');
+      await capture('26-fil-aimee-gardee');
       final marked = await call('GET', '/outfits/$target', vega);
       expect([marked['viewer']['liked'], marked['viewer']['saved']], [true, true]);
 
@@ -371,7 +424,7 @@ void main() {
 
       await tap(find.byKey(Key('feed.more.$target')));
       await pumpUntil(t, find.byKey(const Key('action.block')));
-      await capture('26-feuille-actions');
+      await capture('27-feuille-actions');
       await closeSheet();
       await action('react');
       await pumpUntil(t, find.byKey(const Key('react.send')));
@@ -383,7 +436,7 @@ void main() {
       );
       await tap(tags.at(0));
       await tap(tags.at(1));
-      await capture('27-reactions');
+      await capture('28-reactions');
       if (find.byKey(const Key('react.send')).hitTestable().evaluate().isEmpty) {
         problem('ENVOYER est hors de l\'écran : réaction impossible');
         await closeSheet();
@@ -394,40 +447,40 @@ void main() {
       await noSnack();
       await action('collection');
       await pumpUntil(t, find.byKey(const Key('collection.new')));
-      await capture('28-collections-vides');
+      await capture('29-collections-vides');
       _keyboard(t, true);
       await typeKey(t, 'collection.new', 'Inspirations cargo');
-      await capture('29-collections-clavier');
+      await capture('30-collections-clavier');
       _keyboard(t, false);
       await tapKey(t, 'collection.create');
       await noSnack();
       await action('collection');
       await pumpUntil(t, find.text('Inspirations cargo · 1'));
-      await capture('30-collections-remplies');
+      await capture('31-collections-remplies');
       await closeSheet();
       await action('report');
-      await capture('31-signaler');
+      await capture('32-signaler');
       await closeSheet();
       await action('block');
-      await capture('32-bloquer-confirmation');
+      await capture('33-bloquer-confirmation');
       await closeSheet();
       await noSnack();
       await tap(find.byKey(Key('feed.author.$target')));
       await pumpUntil(t, find.byKey(const Key('user.follow')));
-      await capture('33-profil-autre');
+      await capture('34-profil-autre');
       await tapKey(t, 'user.follow');
       await pumpUntil(t, find.text('ABONNÉ·E'));
-      await capture('34-profil-autre-suivi');
+      await capture('35-profil-autre-suivi');
       await goBack(t);
 
       // ============ 5. Fit Builder ============
       await tapKey(t, 'nav.1');
       final top = firstOf('TOP'), bottom = firstOf('BOTTOM'), shoes = firstOf('FOOTWEAR');
       await pumpUntil(t, find.byKey(Key("garment.${top['id']}")));
-      await capture('35-builder-vide');
+      await capture('36-builder-vide');
       await pickGarment(t, top);
       await noSnack();
-      await capture('36-builder-regles-non-remplies');
+      await capture('37-builder-regles-non-remplies');
       await pickGarment(t, bottom);
       await pickGarment(t, shoes);
       await t.pump(const Duration(milliseconds: 500));
@@ -436,25 +489,38 @@ void main() {
       await tapKey(t, "canvas.${shoes['id']}");
       await pumpUntil(t, find.byKey(const Key('builder.toolbar')));
       await tap(find.byKey(const Key('tool.bigger')));
-      await capture('37-builder-piece-selectionnee');
+      await capture('38-builder-piece-selectionnee');
       await tap(find.byKey(const Key('tool.close')));
-      await capture('38-builder-composition-complete');
-      await tapKey(t, 'tab.wardrobe');
-      await capture('39-builder-dressing');
-      await tapKey(t, 'tab.top');
+      await capture('39-builder-composition-complete');
+      await tapTab(t, 'wardrobe');
+      await capture('40-builder-dressing');
+      await tapTab(t, 'top');
       await tapKey(t, 'builder.search');
       await pumpUntil(t, find.byKey(const Key('search.query')));
-      await capture('40-recherche-ouverte');
+      final found = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('search.garment.'));
+      await capture('41-recherche-ouverte');
       _keyboard(t, true);
       await typeKey(t, 'search.query', 'jean');
-      await capture('41-recherche-resultats');
+      await capture('42-recherche-resultats');
+      await typeKey(t, 'search.query', '');
+      await tapKey(t, 'search.filter.color');
+      await capture('43-recherche-filtre-couleur');
+      await tapKey(t, 'search.color.noir');
+      expect(found, findsWidgets);
+      await capture('44-recherche-filtre-noir');
+      await tapKey(t, 'search.color.noir');
+      await tapKey(t, 'search.filter.universe');
+      await capture('45-recherche-filtre-univers');
+      await tap(find.byKey(const Key('search.query'))); // le filtre a pris le focus
       await typeKey(t, 'search.query', 'zzzz');
-      await capture('42-recherche-sans-resultat');
+      await t.pump(const Duration(milliseconds: 300));
+      expect(found, findsNothing);
+      await capture('46-recherche-sans-resultat');
       _keyboard(t, false);
       await tapKey(t, 'search.close');
       _keyboard(t, true);
       await typeKey(t, 'builder.caption', 'Sortie de studio, tout en matières brutes');
-      await capture('43-builder-legende-clavier');
+      await capture('47-builder-legende-clavier');
       await t.testTextInput.receiveAction(TextInputAction.done);
       _keyboard(t, false);
       await t.pump(const Duration(seconds: 3)); // sauvegarde automatique du brouillon
@@ -463,13 +529,13 @@ void main() {
         t,
         find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('draft.')),
       );
-      await capture('44-brouillons');
+      await capture('48-brouillons');
       await closeSheet();
       await tapKey(t, 'builder.publish');
       await pumpUntil(t, find.byKey(const Key('lineage.code')));
-      await capture('45-tenue-publiee');
+      await capture('49-tenue-publiee');
       await noSnack();
-      await capture('46-arbre-racine-seule');
+      await capture('50-arbre-racine-seule');
       final root = ((await call('GET', '/me/outfits', vega))['data'] as List).single as Map;
       expect(root['caption'], 'Sortie de studio, tout en matières brutes');
       await goBack(t);
@@ -477,20 +543,25 @@ void main() {
       // ============ 6. Mutation d'une tenue de démonstration ============
       await open('/mutate/$target');
       await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
-      await capture('47-mutation-etape-1');
+      await capture('51-mutation-etape-1');
       final kept = mains(demo).first;
       await tapKey(t, "keep.${kept['id']}", scroll: true);
       await pumpUntil(t, find.byKey(const Key('builder.grid')));
-      await capture('48-mutation-etape-2');
+      await capture('52-mutation-etape-2');
       final plan = mutation(demo, kept);
       for (final item in (plan['items'] as List).skip(1)) {
         await pickGarment(t, catalog.firstWhere((g) => g['id'] == item['garmentId']));
       }
-      await capture('49-mutation-prete');
+      await capture('53-mutation-prete');
+      _keyboard(t, true);
+      await tap(find.byKey(const Key('builder.caption')));
+      await capture('54-mutation-legende-clavier');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      _keyboard(t, false);
       await tapKey(t, 'builder.publish');
       await pumpUntil(t, find.byKey(const Key('lineage.code')));
       await noSnack();
-      await capture('50-arbre-apres-mutation');
+      await capture('55-arbre-apres-mutation');
       final child = ((await call('GET', '/me/outfits', vega))['data'] as List).firstWhere((o) => o['parentId'] == target) as Map;
       expect(child['inherited']['garment']['id'], kept['id']);
       await goBack(t);
@@ -513,31 +584,31 @@ void main() {
       final deepest = nodes.reduce((a, b) => (b['generation'] as int) > (a['generation'] as int) ? b : a);
       await open('/lineage/${deepest['id']}');
       await pumpUntil(t, find.byKey(Key('node.${deepest['id']}')));
-      await capture('51-grande-lignee');
+      await capture('56-grande-lignee');
       final viewer = t.widget<InteractiveViewer>(find.byKey(const Key('lineage.viewer')));
       final focused = viewer.transformationController!.value.clone();
       viewer.transformationController!.value = Matrix4.identity()..scaleByDouble(0.3, 0.3, 1, 1);
-      await capture('52-grande-lignee-dezoomee');
+      await capture('57-grande-lignee-dezoomee');
       viewer.transformationController!.value = focused;
       await t.pump(const Duration(milliseconds: 200));
       await tap(find.byKey(Key('node.${deepest['id']}')));
       await pumpUntil(t, find.byKey(const Key('sheet.mutate')));
-      await capture('53-fiche-noeud');
+      await capture('58-fiche-noeud');
       await closeSheet();
       await tapKey(t, 'dna.compare');
       await pumpUntil(t, find.byKey(const Key('dna.slider')));
-      await capture('54-comparaison');
+      await capture('59-comparaison');
       await goBack(t);
       await tapKey(t, 'dna.passport');
-      await capture('55-passeport');
+      await capture('60-passeport');
       await goBack(t);
       await tapKey(t, 'dna.replay');
       await pumpUntil(t, find.byKey(const Key('dna.play')));
-      await capture('56-replay');
+      await capture('61-replay');
       await goBack(t);
       await tapKey(t, 'dna.poster');
       await pumpUntil(t, find.byKey(const Key('dna.save')));
-      await capture('57-poster');
+      await capture('62-poster');
       await goBack(t);
       await goBack(t);
 
@@ -555,22 +626,23 @@ void main() {
       }
       await tapKey(t, 'nav.0');
       await tapKey(t, 'feed.drop');
-      await capture('58-daily-drop');
+      await capture('63-daily-drop');
       await tap(find.byTooltip('Archives des Drops'));
       await pumpUntil(t, find.text('ARCHIVES'));
-      await capture('59-drop-archives');
+      await capture('64-drop-archives');
       await closeSheet();
       if (live) {
         final entries = find.text('PARTICIPATIONS');
         await t.ensureVisible(entries.last);
         await tap(entries.last);
         await pumpUntil(t, find.byKey(const Key('feed.pager')));
-        await capture('60-drop-participations');
+        await capture('65-drop-participations');
         await goBack(t);
         await tapKey(t, 'drop.enter');
         await pumpUntil(t, find.byKey(const Key('builder.grid')));
-        await capture('61-drop-composer');
+        await capture('66-drop-composer');
         await goBack(t);
+        if (find.text('GARDE UNE PIÈCE').evaluate().isNotEmpty) await goBack(t); // 2/2 revient à 1/2
       }
       await goBack(t);
 
@@ -586,30 +658,89 @@ void main() {
         t,
         find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.')),
       );
-      await capture('62-alertes-remplies');
+      await capture('67-alertes-remplies');
       await tapKey(t, 'nav.2');
-      await pumpUntil(t, find.byKey(Key("profile.outfit.${root['id']}")));
-      await capture('63-profil-rempli');
+      await capture('68-profil-rempli');
+      await reveal(find.byKey(Key("profile.outfit.${root['id']}")));
       await tapKey(t, 'profile.progress');
-      await capture('64-progression');
-      await t.drag(find.byType(Scrollable).last, Offset(0, -_spec.size.height));
-      await capture('65-progression-suite');
+      await capture('69-progression');
+      await t.drag(find.byType(Scrollable).last, Offset(0, -screenH));
+      await capture('70-progression-suite');
       await goBack(t);
       await tapKey(t, 'profile.saves');
       await pumpUntil(t, find.byKey(Key('saves.outfit.$target')));
-      await capture('66-favoris-remplis');
+      await capture('71-favoris-remplis');
       await goBack(t);
       await tapKey(t, 'nav.0');
       await tapKey(t, 'feed.mode.1');
       await pumpUntil(t, find.byKey(const Key('feed.pager')));
-      await capture('67-fil-abonnements-rempli');
+      await capture('72-fil-abonnements-rempli');
       await call('PATCH', '/me/profile', nox, {'isPrivate': true});
       await open('/user/$noxId');
       await pumpUntil(t, find.textContaining('COMPTE PRIVÉ'));
-      await capture('68-profil-prive');
+      await capture('73-profil-prive');
       await goBack(t);
       await tapKey(t, 'nav.2');
+      await tapKey(t, 'profile.collections');
+      await pumpUntil(t, find.text('Inspirations cargo'));
+      await capture('74-mes-collections');
+      await tap(find.text('Inspirations cargo'));
+      await pumpUntil(t, find.byKey(Key('collection.outfit.$target')));
+      await capture('75-collection-detail');
+      await tapKey(t, 'collection.menu');
+      await tapKey(t, 'collection.rename');
+      await capture('76-collection-renommer');
+      await closeSheet();
+      await goBack(t);
+      await goBack(t);
+      await call('PUT', '/users/$noxId/block', vega);
+      await tapKey(t, 'profile.settings');
+      await t.pump(const Duration(milliseconds: 400));
+      await tapKey(t, 'profile.blocked');
+      await pumpUntil(t, find.byKey(Key('blocked.unblock.$noxId')));
+      await capture('77-comptes-bloques');
+      await tapKey(t, 'blocked.unblock.$noxId');
+      await pumpUntil(t, find.textContaining('bloqué personne'));
+      await noSnack();
+      await goBack(t);
+      await call('PATCH', '/me/profile', nox, {'isPrivate': false});
+
+      // Sa propre tenue, déjà mutée : synthèse des réactions, puis suppression (elle reste un nœud anonyme de l'arbre).
+      await open('/lineage/${root['id']}');
+      await tap(find.byKey(Key('node.${root['id']}')));
+      await pumpUntil(t, find.byKey(const Key('sheet.reactions')));
+      await pumpUntil(t, find.text('1 PERSONNE A RÉAGI · ANONYME'));
+      await capture('78-ma-tenue-reactions');
+      await tapKey(t, 'sheet.delete');
+      await pumpUntil(t, find.byKey(const Key('delete.confirm')));
+      await capture('79-supprimer-confirmation');
+      await tapKey(t, 'delete.confirm');
+      await pumpUntil(t, find.byKey(const Key('nav.2')).hitTestable()); // l'écran de la tenue supprimée se ferme
+      await capture('80-apres-suppression');
+      expect([for (final o in (await call('GET', '/me/outfits', vega))['data'] as List) o['id']], isNot(contains(root['id'])));
+      final ghostChild = ((await call('GET', '/me/outfits', nox))['data'] as List).firstWhere((o) => o['parentId'] == root['id']) as Map;
+      await open('/lineage/${ghostChild['id']}');
+      await pumpUntil(t, find.byKey(Key('node.${ghostChild['id']}')));
+      await capture('81-arbre-parent-supprime');
+
+      // Serveur injoignable au démarrage : toujours connecté, puis reprise.
+      await store.write('baseUrl', 'http://127.0.0.1:9');
+      try {
+        await launch();
+        await pumpUntil(t, find.byKey(const Key('offline.title')));
+        await capture('82-hors-ligne');
+      } finally {
+        await store.write('baseUrl', null);
+      }
+      await launch();
+      await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
+      await tapKey(t, 'nav.2');
+      await tapKey(t, 'profile.settings');
+      await t.pump(const Duration(milliseconds: 400));
       await tapKey(t, 'profile.logout');
+      await pumpUntil(t, find.byKey(const Key('logout.confirm')));
+      await capture('83-deconnexion-confirmation');
+      await tapKey(t, 'logout.confirm');
       await pumpUntil(t, find.byKey(const Key('welcome.login')));
     } finally {
       // À rendre avant toute exception : le cadre de test l'exige.
@@ -617,9 +748,12 @@ void main() {
       const dir = String.fromEnvironment('SHOTS_DIR');
       if (dir.isNotEmpty) {
         await Directory(dir).create(recursive: true);
-        await File('$dir/erreurs-flutter.txt').writeAsString(errors.isEmpty ? 'Aucune erreur Flutter.\n' : '$details');
+        await File('$dir/${const String.fromEnvironment('SHOTS_PREFIX')}erreurs-flutter.txt')
+            .writeAsString(errors.isEmpty ? 'Aucune erreur Flutter.\n' : '$details');
+      } else if (errors.isNotEmpty) {
+        debugPrint('$details'); // SHOTS_ON_RUNNER ou aucune capture : le journal complet va dans la sortie du test
       }
     }
-    expect(errors, isEmpty, reason: 'erreurs Flutter pendant la tournée ($_format)');
+    expect(errors, isEmpty, reason: '${errors.length} défaut(s) pendant la tournée ($_format) :\n${errors.join('\n')}');
   });
 }

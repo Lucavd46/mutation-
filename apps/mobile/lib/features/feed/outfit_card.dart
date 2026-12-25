@@ -167,8 +167,16 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
             Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Expanded(child: LayoutBuilder(builder: (_, bounds) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: bounds.maxHeight * 0.42),
+                  constraints: BoxConstraints(maxHeight: bounds.maxHeight * (_awaiting && !_travelling ? 0.34 : 0.42)),
                   child: SingleChildScrollView(child: Semantics(liveRegion: _travelling, child: _travelling ? _wearer() : _caption(o))),
+                ),
+                // Hors du texte qui défile : sur un petit écran, le bouton restait caché dessous.
+                if (_awaiting && !_travelling) Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: MuButton(_relayPiece == null ? 'Lancer la chaîne' : 'Prendre le relais', key: Key('feed.relay.${o.id}'), onPressed: () => _mutate(
+                    Uri(path: '/mutate/${o.id}', queryParameters: _relayPiece == null ? null : {'keep': _relayPiece!.garment.id}).toString(),
+                    guest: ref.read(sessionProvider).value == null,
+                  )),
                 ),
                 if (_steps.length > 1)
                   GenerationRibbon(
@@ -196,17 +204,11 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
           child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.bottomLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2, maxLines: 1, overflow: TextOverflow.ellipsis))),
         ),
         if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
-        if (o.inheritedFrom != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Garde ${o.inherited?.garment.name.toLowerCase() ?? ''} de @${o.inheritedFrom!.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm.copyWith(color: MuColors.acc))),
-        if (_awaiting) ...[
-          Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 8),
-            child: Text(_relayPiece == null ? 'Personne ne l\'a encore mutée.' : 'Cette pièce a tenu ${_relayPiece!.survivalStreak + 1} générations.', key: const Key('feed.awaiting'), style: MuText.sm),
-          ),
-          MuButton(_relayPiece == null ? 'Lancer la chaîne' : 'Prendre le relais', key: Key('feed.relay.${o.id}'), onPressed: () => _mutate(
-            Uri(path: '/mutate/${o.id}', queryParameters: _relayPiece == null ? null : {'keep': _relayPiece!.garment.id}).toString(),
-            guest: ref.read(sessionProvider).value == null,
-          )),
-        ],
+        if (o.inheritedFrom != null && !_awaiting) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Garde ${o.inherited?.garment.name.toLowerCase() ?? ''} de @${o.inheritedFrom!.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm.copyWith(color: MuColors.acc))),
+        if (_awaiting) Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(_relayPiece == null ? 'Personne ne l\'a encore mutée.' : 'Cette pièce a tenu ${_relayPiece!.survivalStreak + 1} générations.', key: const Key('feed.awaiting'), style: MuText.sm),
+        ),
         if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
       ]);
 

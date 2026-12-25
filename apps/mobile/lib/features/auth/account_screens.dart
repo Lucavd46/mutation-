@@ -154,7 +154,8 @@ class _DeleteAccountState extends ConsumerState<DeleteAccountScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(),
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
+          // Pas de ListView : sur un petit écran, le champ sous le bord ne serait pas encore construit (TalkBack, tests).
+          child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const AuthHeader('RÉGLAGES', 'SUPPRIMER\nTON COMPTE'),
             const SizedBox(height: 20),
             for (final (icon, title, text) in _facts)
@@ -174,7 +175,7 @@ class _DeleteAccountState extends ConsumerState<DeleteAccountScreen> {
             MuButton('Garder mon compte', key: const Key('delete.keep'), onPressed: _busy ? null : () => context.canPop() ? context.pop() : context.go('/')),
             const SizedBox(height: 12),
             MuButton('Supprimer mon compte', key: const Key('delete.confirm'), primary: false, loading: _busy, onPressed: _submit),
-          ]),
+          ])),
         ),
       );
 }

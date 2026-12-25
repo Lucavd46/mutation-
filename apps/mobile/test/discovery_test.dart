@@ -247,6 +247,7 @@ void main() {
       final api = _Api()..items = [_outfit('chaine', gen: 4, awaiting: true), for (var i = 0; i < 12; i++) _outfit('o$i')];
       await _pump(t, api, '/', size: size, text: text);
       expect(t.takeException(), isNull, reason: 'attente de relais');
+      expect(_k('feed.relay.chaine').hitTestable(), findsOneWidget, reason: 'bouton visible sans faire défiler le texte');
       await _tap(t, 'feed.code');
       expect(t.takeException(), isNull, reason: 'code');
       await t.tapAt(const Offset(4, 4));

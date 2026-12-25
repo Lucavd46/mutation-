@@ -355,6 +355,10 @@ dans les 48 h et journalise les écarts (un écart ≠ 0 = bug à corriger, pas 
 
 ### 7.2 Compte supprimé — `user_purge(user, withdraw_visuals)`
 
+> **Fait en 0.7.0 (D-054), autrement que ci-dessous** : l'API (`apps/api/src/auth/account.ts`) efface tenue par tenue dans l'ordre de
+> verrous commun, une transaction à la fois, toutes les heures ; elle retire toujours les visuels importés. `user_purge` n'est pas appelée.
+> Table ajoutée : `password_resets` (une ligne par compte, code haché, essais restants, expiration), vidée par le même passage.
+
 1. Demande → `users.status = PENDING_DELETION`, `deletion_scheduled_for = now() + 30 j`
    (CHECK de cohérence) ; compte invisible immédiatement (filtre API), réactivable pendant 30 j.
 2. Job quotidien (index partiel `users_pending_deletion_idx`) → `user_purge` : chaque tenue passe

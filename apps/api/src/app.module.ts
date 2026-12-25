@@ -30,7 +30,7 @@ class HealthController {
   @Public() @IgnoresToken() @Get('health')
   async health() {
     await this.db.$queryRaw`SELECT 1`;
-    return { status: 'ok', db: 'ok', version: '0.6.0' };
+    return { status: 'ok', db: 'ok', version: '0.7.0' };
   }
 }
 

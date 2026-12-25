@@ -1,10 +1,16 @@
 # MUTATION · reprise
 
-État au 25/12/2026, version 0.6.0. La branche `claude/project-thread-g3auiu` (sprint 4) part de `claude/project-thread-tlq65y` (PR #6). Pile de PR ouvertes, aucune fusionnée : #2 → #3 → #4 → #5 → #6 → celle-ci. Aucune fusion ni déploiement sans l'accord de luca. **Sprint 4 : idées 1 à 3 développées**, point à faire avec luca. Les idées 4 à 8 et la feuille de partage ne sont pas validées. D-030 inchangée.
+État au 25/12/2026, version 0.7.0. La branche `claude/project-thread-xk0v07` part de `claude/project-thread-g3auiu` (PR #7). Pile de PR ouvertes, aucune fusionnée : #2 → #3 → #4 → #5 → #6 → #7 → celle-ci. Aucune fusion ni déploiement sans l'accord de luca. **Faits : B-046 et idées 4 à 7** (D-054 à D-059). L'idée 8 et la feuille de partage ne sont pas validées. D-030 inchangée.
+
+## En attente de luca
+
+- Fournisseur d'e-mails et adresse d'expédition (D-055), puis renseigner `SMTP_URL` et `MAIL_FROM`.
+- Délai de 30 jours et nœuds fantômes après suppression d'un compte (D-054), avec l'avis d'un avocat.
+- Essai sur un vrai téléphone : `docs/TEST_DEUX_TELEPHONES.md` §7 et §8.
 
 ## Lire d'abord
 
-`DECISIONS.md` (D-041 à D-053 sont récentes), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
+`DECISIONS.md` (D-041 à D-059 sont récentes), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
 
 ## Vérifier
 
@@ -16,7 +22,7 @@
 
 ## Limites
 
-- Suppression de compte et mot de passe oublié à faire avant la bêta (B-046). Autres points ouverts : B-047, B-048.
+- Points ouverts : B-047, B-048, B-062, B-063.
 - Limites de débit en mémoire : une seule instance d'API.
 - Fluidité, clavier Samsung, TalkBack et appareil photo non vérifiés sur un vrai téléphone.
 - Alertes internes seulement, photos importées sur disque local, pas de détourage. Ne pas exposer le serveur de test sur Internet.

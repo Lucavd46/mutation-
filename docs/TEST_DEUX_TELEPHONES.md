@@ -76,3 +76,14 @@ Mettre à jour le serveur et les deux téléphones : la page Pièce a besoin de 
 4. Dans le fil, toucher la pièce HÉRITÉE d'une tenue : sa vie s'ouvre.
 5. Daily Drop : **PRENDRE LE RELAIS** n'apparaît qu'après une première participation. Le lendemain après 19 h, la carte « Hier » affiche le résultat et ta place.
 6. Profil → Réglages : couper « Nouvelles de tes pièces », refaire l'étape 2 avec un autre compte et vérifier qu'aucune alerte de pièce n'arrive.
+
+## 8. Vérifier la version 0.7.0
+
+Mettre à jour le serveur (`docker compose up --build`, la base se met à jour seule) et les deux téléphones.
+
+1. Fil : sur une tenue G1 ou plus, balayer vers la droite pour voir les porteurs précédents de la pièce, vers la gauche pour les suivants. Au bout de la chaîne, **RELAIS** ouvre le studio avec la pièce déjà gardée. **REVENIR** ramène à la tenue du fil.
+2. Toucher la pièce HÉRITÉE, puis **AFFICHE** : l'image montre les porteurs et le code MT-. Vérifier qu'aucun pseudo n'apparaît. L'enregistrer.
+3. Loupe en haut du fil : taper ce code. L'arbre s'ouvre. Un code inventé dit seulement qu'aucune lignée ne correspond.
+4. **Devine l'ancêtre** : carte du fil. Jouer trois questions, toutes « Données de démonstration » pour l'instant.
+5. Se déconnecter, **Mot de passe oublié ?**, saisir son e-mail. Sur le PC, lire le code avec `docker compose logs api`, puis choisir un nouveau mot de passe. L'autre téléphone, s'il a le même compte, est déconnecté.
+6. Avec un compte de test : Profil → Réglages → **Supprimer mon compte**. Depuis l'autre téléphone, le profil et les tenues ont disparu. Se reconnecter propose de rétablir le compte.

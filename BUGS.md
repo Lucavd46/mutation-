@@ -47,7 +47,7 @@
 | B-043 | catalogue | Détourages abîmés, logos visibles, noms et couleurs faux | audit 24/12 | corrigé (95 images) ; quelques photos restent coupées à la source |
 | B-044 | apps/mobile | Pièces noires presque invisibles sur le sol sombre | audit 24/12 | corrigé (D-045) |
 | B-045 | apps/mobile | Retour Android : quittait l'app depuis CRÉER, ALERTES et PROFIL ; TalkBack sans action sur J'aime, Garder, ADN, alertes | audit 24/12 | corrigé ; TalkBack réel non testé |
-| B-046 | apps/mobile, apps/api | Suppression de compte et mot de passe oublié absents | audit 24/12 | ouvert, avant bêta (lié à D-030 et à l'envoi d'e-mails) |
+| B-046 | apps/mobile, apps/api | Suppression de compte et mot de passe oublié absents | audit 24/12 | corrigé en 0.7.0 (D-054, D-055) ; reste le choix du service d'envoi d'e-mails |
 | B-047 | apps/api | Interblocage rare sur des abonnements croisés ; doublons possibles sur signalements et collections simultanés ; heure du Drop lue sur l'API et non sur PostgreSQL ; `image_upload_id` sans index | audit 24/12 | ouvert |
 | B-048 | dépôt | Le dépôt GitHub est public : les APK et captures de la CI sont téléchargeables par tout compte GitHub | audit 24/12 | ouvert, décision de luca |
 | B-049 | apps/mobile | Tenue perdue sans avertissement si la session expire ou si on quitte le studio hors ligne | revue 24/12 | corrigé : copie gardée sur le téléphone, rendue au même compte |
@@ -63,3 +63,5 @@
 | B-060 | apps/api | Calcul de la chaîne du Drop à 519 ms (p95) avec 1 000 participations, mauvais plan PostgreSQL | mesure 25/12 | corrigé avant livraison : 30 ms |
 | B-061 | apps/api | Le récapitulatif d'un Drop recule si l'auteur d'une participation la supprime après coup | conception 25/12 | accepté (D-053) |
 | B-058 | CI | L'émulateur Android 37.3.10 se fige puis s'arrête pendant la tournée du petit écran (4 fois sur 6), jamais au format A56. Mémoire stable, aucune erreur de l'application dans le journal | CI 24/12 | corrigé en CI : version 14472402 épinglée, trois essais réussis sur trois ([exécution](https://github.com/Lucavd46/mutation-/actions/runs/51616251925)) |
+| B-062 | apps/api | Après un changement ou une réinitialisation du mot de passe, un jeton d'accès déjà émis reste valable jusqu'à 15 min | conception 25/12 | accepté (D-055) |
+| B-063 | apps/api | Limites de débit, dont celles du code de réinitialisation, en mémoire : remises à zéro au redémarrage. Les 5 essais par code sont en base | conception 25/12 | accepté tant qu'il n'y a qu'une instance |

@@ -1,7 +1,7 @@
 name: mutation
 description: "MUTATION — Create. Mutate. Influence. (app Android, vague 3)"
 publish_to: 'none'
-version: 0.6.0+4
+version: 0.7.0+5
 
 environment:
   sdk: ^3.14.3

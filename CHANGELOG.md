@@ -1,4 +1,17 @@
 # CHANGELOG
+## [0.7.0] — 2026-12-25 · avant la bêta, puis idées 4 à 7 (D-054 à D-059)
+
+### Ajouté
+- **Supprimer son compte** : Profil → Réglages. Invisible tout de suite, effacé après 30 jours, rétablissable en se reconnectant.
+- **Mot de passe oublié** : code à 8 caractères par e-mail, depuis l'écran de connexion. Sans service d'envoi configuré, le code s'affiche dans le journal du serveur de test.
+- **Le fil suit la pièce** : balayer horizontalement passe d'un porteur à l'autre de la pièce héritée, qui reste au centre. RELAIS apparaît au bout de la chaîne.
+- **En attente de relais** : au plus une carte pour dix tenues met en avant une tenue que personne n'a encore mutée.
+- **Affiche d'une pièce** : image 9:16 avec ses porteurs et le code de sa lignée, sans pseudo. **Ouvrir un code MT-** depuis la loupe du fil.
+- **Devine l'ancêtre** : retrouver l'origine d'une tenue parmi quatre, sans score.
+- API, contrat 0.5.0 : `DELETE /me`, `POST /auth/password/forgot` et `/reset`, `GET /lineages/{code}`, `GET /ancestor-quiz`, `POST /ancestor-quiz/answers`. Une migration de base (`password_resets`).
+### Retiré
+- `/me/deletion/cancel` du contrat, jamais servie : la connexion rétablit le compte.
+
 ## [0.6.0] — 2026-12-25 · sprint 4, noyau « La pièce a une vie » (D-049 à D-053)
 
 ### Ajouté

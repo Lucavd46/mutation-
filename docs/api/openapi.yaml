@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.4.0
+  version: 0.5.0
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -17,11 +17,12 @@ info:
     - **Erreurs** : RFC 9457 `application/problem+json`, schéma unique `Problem`, champ `code` stable (SCREAMING_SNAKE_CASE)
       que le client utilise pour la traduction ; `type` = `/problems/{code-en-kebab}` (référence relative).
     - **Session** : un jeton présent mais expiré ou invalide donne `401 TOKEN_EXPIRED`, même sur une route publique. Exceptions :
-      `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` et `/health`, qui l'ignorent. Un compte suspendu garde la lecture jusqu'à
+      `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/*` et `/health`, qui l'ignorent. Un compte suspendu garde la lecture jusqu'à
       l'expiration du jeton ; toute écriture répond `403 ACCOUNT_SUSPENDED`.
     - **Idempotence** : `Idempotency-Key` permet de renvoyer sans risque une publication ou une mutation (voir le paramètre).
     - **Rate limiting** : en-têtes `RateLimit-Policy` / `RateLimit` (draft IETF) et `Retry-After` sur 429.
-      S'applique à inscription, connexion, refresh, publication, mutation et envoi de photo.
+      S'applique à inscription, connexion, refresh, mot de passe oublié, publication, mutation, envoi de photo,
+      recherche d'un code de lignée et « Devine l'ancêtre ».
     - **Accessibilité/i18n** : `Accept-Language` (`fr`, `en`) pour les libellés renvoyés (catégories, tags de critique).
     - `x-release` sur une opération : `mvp` (défaut) ou `v1` (contrat figé, implémentation après le MVP → `501`).
   contact:
@@ -130,6 +131,9 @@ paths:
       tags: [auth]
       operationId: login
       summary: Connexion e-mail / mot de passe
+      description: |
+        Compte en cours de suppression (D-054) : `403 ACCOUNT_PENDING_DELETION`, avec `scheduledFor` dans la réponse. Le même appel
+        avec `cancelDeletion = true` rétablit le compte et ouvre la session. Après `scheduledFor`, `401` comme un compte inconnu.
       security: []
       requestBody:
         required: true
@@ -144,6 +148,7 @@ paths:
               schema: { $ref: '#/components/schemas/AuthSession' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
   /auth/oauth/{provider}:
@@ -218,8 +223,10 @@ paths:
     post:
       tags: [auth]
       operationId: forgotPassword
-      summary: Demander un e-mail de réinitialisation
-      description: Répond toujours 202 (pas d'énumération de comptes).
+      summary: Demander un code de réinitialisation par e-mail
+      description: |
+        Répond toujours 202, sans attendre l'envoi (pas d'énumération de comptes). Le code a 8 caractères, dure 15 minutes et
+        remplace le précédent (D-055).
       security: []
       requestBody:
         required: true
@@ -238,8 +245,11 @@ paths:
     post:
       tags: [auth]
       operationId: resetPassword
-      summary: Réinitialiser le mot de passe avec le jeton reçu par e-mail
-      description: Révoque toutes les sessions existantes.
+      summary: Réinitialiser le mot de passe avec le code reçu par e-mail
+      description: |
+        Révoque toutes les sessions existantes ; un jeton d'accès déjà émis reste valable jusqu'à son expiration (15 minutes au plus).
+        `422 RESET_CODE_INVALID` pour un e-mail inconnu comme pour un code faux, expiré ou épuisé (5 essais). Majuscules, tirets et
+        espaces sont ignorés dans `code`.
       security: []
       requestBody:
         required: true
@@ -247,14 +257,16 @@ paths:
           application/json:
             schema:
               type: object
-              required: [token, newPassword]
+              required: [email, code, newPassword]
               properties:
-                token: { type: string, minLength: 16, maxLength: 256 }
+                email: { type: string, format: email, maxLength: 254 }
+                code: { type: string, maxLength: 20 }
                 newPassword: { $ref: '#/components/schemas/Password' }
       responses:
         '204': { description: Mot de passe changé. }
         '400': { $ref: '#/components/responses/BadRequest' }
-        '410': { $ref: '#/components/responses/Gone' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
   /auth/email/verify:
     post:
@@ -295,19 +307,19 @@ paths:
       operationId: requestAccountDeletion
       summary: Demander la suppression du compte (RGPD art. 17)
       description: |
-        **Pas encore implémenté** (le serveur répond 404), ainsi que `/me/deletion/cancel` : dépend de la conservation des données (D-030).
-        Désactivation immédiate (profil invisible, sessions révoquées), effacement définitif après 30 jours de délai de
-        rétractation. Les tenues publiées deviennent des **nœuds fantômes** (D-006 / GAME_DESIGN §1.5).
-        Ré-authentification exigée (`password` ou jeton OAuth récent).
+        Compte invisible et sessions révoquées tout de suite, effacement définitif après 30 jours (D-054). Pour annuler, se
+        reconnecter avec `cancelDeletion` (voir `/auth/login`). À l'effacement, une tenue mutée par d'autres devient un **nœud fantôme**
+        (ni auteur, ni légende) ; les photos de dressing sont effacées partout.
+        `403 PASSWORD_INCORRECT` si le mot de passe est faux.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [password]
               properties:
                 password: { type: string, maxLength: 128 }
-                reason: { type: string, maxLength: 500 }
       responses:
         '202':
           description: Suppression planifiée.
@@ -318,16 +330,11 @@ paths:
                 required: [scheduledFor]
                 properties:
                   scheduledFor: { type: string, format: date-time }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        default: { $ref: '#/components/responses/Default' }
-  /me/deletion/cancel:
-    post:
-      tags: [me]
-      operationId: cancelAccountDeletion
-      summary: Annuler une suppression de compte en attente
-      responses:
-        '204': { description: Suppression annulée. }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
   /me/profile:
     patch:
@@ -1472,7 +1479,10 @@ paths:
       tags: [lineage]
       operationId: resolveLineageCode
       summary: Résoudre un code de lignée public (ex. `MT-7K2Q`) vers sa racine
-      description: Utilisé par les deep links et les exports partagés.
+      description: |
+        Utilisé pour ouvrir le code imprimé sur une affiche (D-058). La saisie est tolérante : préfixe `MT-` facultatif, minuscules,
+        O pour 0, I ou L pour 1. `404 LINEAGE_NOT_FOUND`, identique, pour un code inconnu et pour une lignée dont l'appelant ne
+        peut ouvrir aucune tenue.
       security:
         - bearerAuth: []
         - {}
@@ -1480,7 +1490,7 @@ paths:
         - name: lineageCode
           in: path
           required: true
-          schema: { $ref: '#/components/schemas/LineageCode' }
+          schema: { type: string, maxLength: 20 }
       responses:
         '200':
           description: Racine et statistiques.
@@ -1488,11 +1498,93 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [rootOutfitId, stats]
+                required: [lineageCode, rootOutfitId, outfitId, stats]
                 properties:
+                  lineageCode: { $ref: '#/components/schemas/LineageCode' }
                   rootOutfitId: { $ref: '#/components/schemas/Uuid' }
+                  outfitId:
+                    description: Première tenue de la lignée que l'appelant peut ouvrir. Différente de la racine si celle-ci est masquée ou supprimée.
+                    $ref: '#/components/schemas/Uuid'
                   stats: { $ref: '#/components/schemas/LineageStats' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Default' }
+
+  # ------------------------------------------------------------------ DEVINE L'ANCÊTRE
+  /ancestor-quiz:
+    get:
+      tags: [lineage]
+      operationId: getAncestorQuestion
+      summary: Une tenue de 4e génération ou plus et quatre origines possibles
+      description: |
+        Une seule option est l'origine de la tenue (D-059). Rien dans la réponse ne la désigne : `parentId` et `originItemId` sont
+        nuls, les compteurs valent 0. Sans 20 lignées réelles atteignant la 4e génération, seules les données de démonstration
+        sont utilisées. `404 QUIZ_UNAVAILABLE` s'il n'y a pas de quoi jouer.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - name: exclude
+          in: query
+          description: Tenues déjà posées, séparées par des virgules (50 au plus).
+          schema: { type: string }
+      responses:
+        '200':
+          description: Question.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [outfit, options, isDemo]
+                properties:
+                  outfit: { $ref: '#/components/schemas/LineageNode' }
+                  options:
+                    type: array
+                    minItems: 4
+                    maxItems: 4
+                    items: { $ref: '#/components/schemas/LineageNode' }
+                  isDemo: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Default' }
+  /ancestor-quiz/answers:
+    post:
+      tags: [lineage]
+      operationId: answerAncestorQuestion
+      summary: Vérifier une réponse
+      description: Rien n'est enregistré, ni score ni historique.
+      security:
+        - bearerAuth: []
+        - {}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outfitId, rootOutfitId]
+              properties:
+                outfitId: { $ref: '#/components/schemas/Uuid' }
+                rootOutfitId: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '200':
+          description: Résultat.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [correct, rootOutfitId, lineageCode]
+                properties:
+                  correct: { type: boolean }
+                  rootOutfitId: { $ref: '#/components/schemas/Uuid' }
+                  lineageCode:
+                    oneOf:
+                      - $ref: '#/components/schemas/LineageCode'
+                      - type: 'null'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
 
   # ------------------------------------------------------------------ PIECES
@@ -1565,6 +1657,8 @@ paths:
         Les tenues visibles sont triées par date de publication décroissante. `following` regroupe
         les abonnements acceptés et les tenues de l'appelant connecté ; sans session, `401 AUTH_REQUIRED`.
         `for_you` classe chaque page selon l'ADN du profil, ou les univers choisis à l'inscription tant qu'il est vide. `daily_drop` expose les participations visibles du Drop en cours.
+        `for_you` ajoute une tenue publique jamais mutée pour dix tenues au plus, avec la raison `awaiting_relay` (D-057) : la page peut
+        donc dépasser `limit` d'un dixième, et cette tenue peut réapparaître plus loin à sa place normale. Dédoublonner par `id`.
       security:
         - bearerAuth: []
         - {}
@@ -2194,6 +2288,7 @@ components:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, maxLength: 128 }
         deviceName: { type: string, maxLength: 80 }
+        cancelDeletion: { type: boolean, default: false, description: Rétablir un compte en cours de suppression. }
     OAuthLoginRequest:
       type: object
       required: [idToken]
@@ -2946,11 +3041,16 @@ components:
               description: Nombre de tenues qui ont gardé la pièce juste après celle-ci. Plus de 1 = bifurcation.
     PieceLife:
       type: object
-      required: [id, garment, rootId, introducedBy, stats, steps, end]
+      required: [id, garment, rootId, lineageCode, exportable, introducedBy, stats, steps, end]
       properties:
         id: { $ref: '#/components/schemas/Uuid' }
         garment: { $ref: '#/components/schemas/GarmentSummary' }
         rootId: { $ref: '#/components/schemas/Uuid' }
+        lineageCode:
+          oneOf:
+            - $ref: '#/components/schemas/LineageCode'
+            - type: 'null'
+        exportable: { type: boolean, description: "Vrai si l'image de la pièce peut figurer sur une affiche : pièce du catalogue, non retirée." }
         introducedBy:
           type: object
           required: [outfitId, generation, author]
@@ -2995,9 +3095,9 @@ components:
                 - type: 'null'
             canRelay: { type: boolean }
             reason:
-              description: Pourquoi le relais est impossible, comme `OutfitViewerState.cannotMutateReason`.
+              description: Pourquoi le relais est impossible, comme `OutfitViewerState.cannotMutateReason`. `withdrawn` = l'image de la pièce a été effacée avec le compte de son propriétaire.
               type: [string, 'null']
-              enum: [own_limit_reached, disabled_by_author, private, blocked, ghost, cooldown, not_authenticated, null]
+              enum: [own_limit_reached, disabled_by_author, private, blocked, ghost, cooldown, not_authenticated, withdrawn, null]
             myMutationId: { type: [string, 'null'], format: uuid }
     PieceHeirPage:
       type: object
@@ -3084,7 +3184,7 @@ components:
         reason:
           type: string
           description: Explication courte de la présence (transparence de reco).
-          enum: [following, popular_mutations, fresh, new_creator, daily_drop, universe_match, discovery]
+          enum: [following, popular_mutations, fresh, new_creator, daily_drop, universe_match, discovery, awaiting_relay]
         position: { type: integer, minimum: 0 }
     FeedPage:
       type: object

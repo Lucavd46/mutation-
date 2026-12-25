@@ -14,6 +14,9 @@ services:
       DATABASE_URL: postgresql://mutation:mutation@db:5432/mutation
       # Vide : un secret aléatoire est créé au premier démarrage et gardé dans le volume `secrets`.
       JWT_SECRET: ${JWT_SECRET:-}
+      # Vide : aucun e-mail n'est envoyé, le code « mot de passe oublié » s'affiche dans `docker compose logs api`.
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
     ports: ["0.0.0.0:3000:3000"]
     volumes: [uploads:/data/uploads, secrets:/data/secrets]
 volumes: { db: {}, uploads: {}, secrets: {} }

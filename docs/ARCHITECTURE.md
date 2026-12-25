@@ -639,7 +639,7 @@ Images : ré-encodage serveur systématique (strip EXIF, dont la géolocalisatio
   analytics non essentielles). Hébergement **UE** (base, stockage, logs).
 - **Export** (art. 15/20) : `POST /me/data-exports` → job → archive ZIP (JSON + images propres) sur S3, lien signé 7 j,
   notification. Délai cible < 24 h (légal : 1 mois).
-- **Suppression** (art. 17) : `DELETE /me` → `PENDING_DELETION` 30 j (annulable, `/me/deletion/cancel`), puis
+- **Suppression** (art. 17) : `DELETE /me` → `PENDING_DELETION` 30 j (annulable en se reconnectant, D-054), puis
   `user_purge()` (09) : feuilles supprimées, nœuds internes → **nœuds fantômes** (squelette : ids, génération,
   pièces catalogue ; pas d'auteur, de légende, de rendu, de pays) ; option de retrait des visuels uploadés
   (`VISUAL_WITHDRAWN` → silhouette). Les clés S3 renvoyées par la fonction sont supprimées par le job, puis purge
@@ -647,7 +647,7 @@ Images : ré-encodage serveur systématique (strip EXIF, dont la géolocalisatio
 - **Nœuds fantômes** : le squelette ne contient plus de donnée personnelle *directement* identifiante ; le risque
   résiduel (ré-identification par la structure de l'arbre + pièces uploadées) justifie l'avis juridique demandé
   par 02 (Q2). En attendant, le comportement par défaut retire aussi les visuels uploadés **si** le compte supprimé
-  est mineur.
+  est mineur. *(Depuis D-054 : les visuels importés sont retirés pour tout le monde.)*
 - Minimisation : pas d'IP stockée (pays estimé à la connexion seulement, déjà prévu par 09), logs 30 j, analytics
   pseudonymisées (id haché salé).
 - Registre des traitements et AIPD (public mineur + profilage de recommandation) : à produire avant la bêta (12/juridique).

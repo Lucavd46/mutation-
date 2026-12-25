@@ -228,8 +228,11 @@ void main() {
     expect(find.textContaining('@'), findsNothing);
     expect(find.textContaining('s-n'), findsNothing);
     await t.runAsync(() async { await t.tap(_k('dna.save')); await Future<void>.delayed(const Duration(milliseconds: 100)); });
-    await t.pump();
-    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+    // Encodage réel de l'image : sa durée dépend de la machine.
+    for (var i = 0; i < 200 && saved.isEmpty; i++) {
+      await t.pump();
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    }
     await t.pump();
     expect(saved.single.arguments['filename'], 'mutation-MT-7K2Q.png');
     final header = ByteData.sublistView(saved.single.arguments['bytes'] as Uint8List, 16, 24);

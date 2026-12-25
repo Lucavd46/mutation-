@@ -270,6 +270,11 @@ void main() {
       Future<void> nextOutfit() async {
         await t.fling(find.byKey(const Key('feed.pager')), Offset(0, -screenH * 0.4), 2000);
         await t.pump(const Duration(milliseconds: 900));
+        // Émulateur lent : attendre que la page soit posée, sinon deux tenues sont à l'écran.
+        final pages = t.widget<PageView>(find.byKey(const Key('feed.pager'))).controller!;
+        for (var i = 0; i < 50 && (pages.page! - pages.page!.round()).abs() > 0.001; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
         await t.pump(const Duration(milliseconds: 300));
       }
 

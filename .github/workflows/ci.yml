@@ -143,11 +143,8 @@ jobs:
       matrix:
         include:
           - { essai: parcours, partie: parcours, ecran: '', gpu: swiftshader_indirect }
+          # L'ancien rendu logiciel se fige sur ce format, ANGLE non (B-058).
           - { essai: petit, partie: petit, ecran: '-skin 720x1280', gpu: swangle_indirect }
-          # Comparaison provisoire des deux moteurs de rendu logiciels (B-058).
-          - { essai: petit-angle-2, partie: petit, ecran: '-skin 720x1280', gpu: swangle_indirect }
-          - { essai: petit-ancien-1, partie: petit, ecran: '-skin 720x1280', gpu: swiftshader_indirect }
-          - { essai: petit-ancien-2, partie: petit, ecran: '-skin 720x1280', gpu: swiftshader_indirect }
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -227,6 +224,9 @@ jobs:
       - name: Mémoire et arrêts forcés
         if: always()
         run: cat /tmp/memoire.log; sudo dmesg | grep -iE 'oom|killed process|segfault' || echo "Aucun arrêt forcé par le noyau."
+      - name: Fin du journal Android
+        if: failure()
+        run: grep -E 'app\.mutation|flutter|libc|DEBUG|SurfaceFlinger|Watchdog|lowmemory|EGL|gralloc|ranchu|goldfish|ANR|FATAL' /tmp/logcat.txt | tail -120 | cut -c1-220; echo ---; tail -40 /tmp/logcat.txt | cut -c1-220
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

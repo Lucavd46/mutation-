@@ -274,8 +274,10 @@ void main() {
       }
 
       final demoTag = find.text('DÉMO');
+      final mutable = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.mutate.'));
+      // Ni la carte du jeu, ni une carte « en attente de relais » (discovery_flow_test.dart les montre).
       Future<void> reachDemo() async {
-        for (var i = 0; i < 80 && demoTag.evaluate().isEmpty; i++) {
+        for (var i = 0; i < 80 && (demoTag.evaluate().isEmpty || mutable.evaluate().isEmpty); i++) {
           await nextOutfit();
         }
         expect(demoTag, findsOneWidget, reason: 'aucune tenue de démonstration dans le fil (seed manquant ?)');

@@ -118,10 +118,10 @@ class Outfit {
   final DateTime publishedAt;
   final UserSummary? inheritedFrom;
   Piece? get inherited => pieces.where((p) => p.isInherited).firstOrNull;
-  /// La même tenue, vue comme un porteur dans la vie d'une pièce.
-  LineageNode get node => LineageNode(
+  /// La même tenue comme porteur d'une pièce, sans ses autres pièces : la pièce seule.
+  LineageNode get bareNode => LineageNode(
         id: id, parentId: parentId, generation: generation, author: author, inherited: inherited?.garment, survivalStreak: inherited?.survivalStreak ?? 0,
-        children: children, descendants: descendants, pieces: pieces, freeLayout: freeLayout);
+        children: children, descendants: descendants, pieces: const []);
 
   factory Outfit.fromJson(Map<String, dynamic> j) {
     final counters = (j['counters'] as Map?) ?? const {};

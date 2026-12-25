@@ -138,10 +138,12 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
           child: Stack(fit: StackFit.expand, children: [
             AnimatedSwitcher(
               duration: still ? Duration.zero : const Duration(milliseconds: 260),
+              // Sans cela, le contenu se réduirait à la pièce centrale et le reste passerait derrière elle.
+              layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
               child: _travelling
                   ? PieceFrame(key: const ValueKey('frame'), pieceId: _life!.id, garment: _life!.garment, node: _node, background: false)
                   : _relayPiece != null
-                  ? PieceFrame(key: const ValueKey('relay'), pieceId: _relayPiece!.originId!, garment: _relayPiece!.garment, node: o.node, background: false)
+                  ? PieceFrame(key: const ValueKey('relay'), pieceId: _relayPiece!.originId!, garment: _relayPiece!.garment, node: o.bareNode, background: false)
                   : FlatLay(key: const ValueKey('own'), pieces: o.pieces, placements: o.placements, marks: false, background: false, onInheritedTap: pieceTap(context, o.inherited, o.id)),
             ),
             // Voisines préparées hors écran : leurs images sont prêtes au moment du geste.

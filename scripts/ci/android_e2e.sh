@@ -28,9 +28,10 @@ adb shell dumpsys gfxinfo "$paquet" | sed -n '1,40p' || true
 adb uninstall "$paquet"
 echo "::endgroup::"
 
-# 2. Parcours complets : compte, tenue, mutation entre comptes, trois générations, arbre, notifications.
+# 2. Parcours complets : compte, tenue, mutation entre comptes, trois générations, arbre, notifications, puis fil, affiche, code, jeu et suppression du compte.
 e2e integration_test/app_flow_test.dart
 e2e integration_test/social_flow_test.dart
+e2e integration_test/discovery_flow_test.dart
 
 # 3. Tous les écrans, au format du Galaxy A56 (1080 × 2340) puis sur un petit écran (360 × 640 dp).
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=a56-

@@ -19,7 +19,7 @@ class ApiError implements Exception {
         'AGE_BELOW_MINIMUM' => 'MUTATION est ouvert à partir de 15 ans.',
         'INVALID_CREDENTIALS' => 'E-mail ou mot de passe incorrect.',
         'PASSWORD_INCORRECT' => 'Mot de passe incorrect.',
-        'RESET_CODE_INVALID' => 'Code faux ou expiré. Vérifie-le, ou demandes-en un nouveau.',
+        'RESET_CODE_INVALID' => 'Code faux ou expiré. Vérifie-le, ou demande-en un nouveau.',
         'ACCOUNT_PENDING_DELETION' => 'La suppression de ce compte est déjà demandée.',
         'LINEAGE_NOT_FOUND' => 'Aucune lignée ouverte avec ce code.',
         'OUTFIT_COMPOSITION_INVALID' => 'Composition invalide : 3 à 6 pièces principales, avec un haut, un bas et des chaussures.',

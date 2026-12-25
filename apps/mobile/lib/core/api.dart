@@ -5,9 +5,11 @@ import 'models.dart';
 
 /// Erreur RFC 9457 traduite pour l'interface (champ `code` stable, cf. ARCHITECTURE.md §7).
 class ApiError implements Exception {
-  ApiError(this.status, this.code, this.message);
+  ApiError(this.status, this.code, this.message, {this.scheduledFor});
   final int status;
   final String code, message;
+  /// Date d'effacement d'un compte en cours de suppression (`ACCOUNT_PENDING_DELETION`).
+  final DateTime? scheduledFor;
   @override
   String toString() => message;
 
@@ -16,6 +18,9 @@ class ApiError implements Exception {
         'HANDLE_TAKEN' => 'Ce pseudo est déjà pris.',
         'AGE_BELOW_MINIMUM' => 'MUTATION est ouvert à partir de 15 ans.',
         'INVALID_CREDENTIALS' => 'E-mail ou mot de passe incorrect.',
+        'PASSWORD_INCORRECT' => 'Mot de passe incorrect.',
+        'RESET_CODE_INVALID' => 'Code faux ou expiré. Vérifie-le, ou demandes-en un nouveau.',
+        'ACCOUNT_PENDING_DELETION' => 'La suppression de ce compte est déjà demandée.',
         'OUTFIT_COMPOSITION_INVALID' => 'Composition invalide : 3 à 6 pièces principales, avec un haut, un bas et des chaussures.',
         'MUTATION_ALREADY_EXISTS' => 'Tu as déjà muté cette tenue.',
         'MUTATION_TOO_MANY_INHERITED' => 'Une seule pièce principale du parent peut survivre.',
@@ -179,7 +184,8 @@ class Api {
       final data = e.response?.data;
       if (data is Map && data['code'] is String) {
         final code = data['code'] as String;
-        throw ApiError(e.response!.statusCode ?? 0, code, ApiError.humanize(code, (data['title'] ?? 'Erreur') as String));
+        throw ApiError(e.response!.statusCode ?? 0, code, ApiError.humanize(code, (data['title'] ?? 'Erreur') as String),
+            scheduledFor: DateTime.tryParse('${data['scheduledFor']}'));
       }
       throw ApiError(0, 'NETWORK', ApiError.humanize('NETWORK', 'Erreur réseau'));
     }
@@ -204,8 +210,8 @@ class Api {
         return Me.fromJson(r.data['me'] as Map<String, dynamic>);
       });
 
-  Future<Me> login(String email, String password) => _wrap(() async {
-        final r = await _dio.post('/auth/login', data: {'email': email, 'password': password});
+  Future<Me> login(String email, String password, {bool cancelDeletion = false}) => _wrap(() async {
+        final r = await _dio.post('/auth/login', data: {'email': email, 'password': password, if (cancelDeletion) 'cancelDeletion': true});
         await _saveTokens(r.data['tokens'] as Map<String, dynamic>);
         return Me.fromJson(r.data['me'] as Map<String, dynamic>);
       });
@@ -219,6 +225,15 @@ class Api {
     }
     await clearTokens();
   }
+
+  /// Même réponse que l'adresse soit connue ou non.
+  Future<void> forgotPassword(String email) => _wrap(() async => _dio.post('/auth/password/forgot', data: {'email': email}));
+  Future<void> resetPassword(String email, String code, String newPassword) =>
+      _wrap(() async => _dio.post('/auth/password/reset', data: {'email': email, 'code': code, 'newPassword': newPassword}));
+
+  /// Demande la suppression du compte ; renvoie la date d'effacement.
+  Future<DateTime> deleteAccount(String password) =>
+      _wrap(() async => DateTime.parse((await _dio.delete('/me', data: {'password': password})).data['scheduledFor'] as String));
 
   Future<Me> me() => _wrap(() async => Me.fromJson((await _dio.get('/me')).data as Map<String, dynamic>));
 

@@ -5,6 +5,7 @@ import '../../core/session.dart';
 import '../../core/config.dart';
 import '../../core/models.dart';
 import '../../core/theme.dart';
+import '../../widgets/date.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/garment_layout.dart';
 import '../../widgets/ui.dart';
@@ -33,6 +34,14 @@ class WelcomeScreen extends ConsumerWidget {
                   child: Semantics(
                     liveRegion: true,
                     child: Text('Session expirée. Reconnecte-toi pour retrouver ton compte.', key: const Key('welcome.expired'), style: MuText.body.copyWith(color: MuColors.acc)),
+                  ),
+                ),
+              if (ref.watch(deletionDateProvider) case final at?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text('Suppression demandée. Ton compte sera effacé le ${frenchDate(at)}. Tu changes d\'avis ? Reconnecte-toi avant.', key: const Key('welcome.deleted'), style: MuText.body.copyWith(color: MuColors.acc)),
                   ),
                 ),
               const Expanded(child: _WelcomeOutfit()),

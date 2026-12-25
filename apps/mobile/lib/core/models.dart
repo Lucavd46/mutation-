@@ -33,6 +33,9 @@ class Garment {
   /// Largeur / hauteur de l'image, si l'API la donne (photos importées de toutes proportions).
   final double? imageAspect;
   bool get isPrincipal => family != Family.accessory;
+  /// Photo retirée (compte supprimé, modération) : la pièce garde sa place mais ne se transmet plus.
+  bool isWithdrawn = false;
+  bool get canBeKept => isPrincipal && !isWithdrawn;
   bool isPrivate = false; // pièce importée du dressing (visible par son seul propriétaire)
 
   Map<String, dynamic> toJson() => {
@@ -40,6 +43,7 @@ class Garment {
         'family': switch (family) { Family.top => 'TOP', Family.outerwear => 'OUTERWEAR', Family.bottom => 'BOTTOM', Family.footwear => 'FOOTWEAR', Family.accessory => 'ACCESSORY' },
         'image': imagePath == null ? null : {'variants': {'medium': imagePath}, if (dominant != null) 'dominantColor': dominant, if (imageAspect != null) ...{'width': imageAspect, 'height': 1}},
         if (isPrivate) 'isPrivate': true,
+        if (isWithdrawn) 'isWithdrawn': true,
       };
 
   factory Garment.fromJson(Map<String, dynamic> j) => Garment(
@@ -53,7 +57,7 @@ class Garment {
         universes: [for (final u in (j['universes'] as List? ?? const [])) u as String],
         fit: j['fit'] as String?,
         imageAspect: _aspect(j['image'] as Map?),
-      )..isPrivate = j['isPrivate'] == true;
+      )..isPrivate = j['isPrivate'] == true..isWithdrawn = j['isWithdrawn'] == true;
 }
 
 class UserSummary {

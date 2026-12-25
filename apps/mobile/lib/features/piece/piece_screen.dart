@@ -302,6 +302,7 @@ class _RelayBar extends ConsumerWidget {
             'own_limit_reached' => 'Tu as déjà muté cette tenue.',
             'disabled_by_author' => 'Son auteur ne permet pas de muter cette tenue.',
             'ghost' => 'Sa dernière tenue a été supprimée : cette branche s\'arrête ici.',
+            'withdrawn' => 'Sa photo a été retirée : elle ne se transmet plus.',
             'cooldown' => 'Tu viens de supprimer ta reprise. Reviens dans 10 minutes.',
             _ => 'Sa dernière tenue est réservée : elle ne peut pas être reprise.',
           };

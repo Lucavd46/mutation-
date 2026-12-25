@@ -42,7 +42,26 @@ class _Api extends Api {
   @override
   Future<Me> me() async { if (offline) throw _net; return Me.fromJson({'user': _user(account!)}); }
   @override
-  Future<Me> login(String email, String password) async { login_(email); return me(); }
+  Future<Me> login(String email, String password, {bool cancelDeletion = false}) async {
+    if (deletion != null && !cancelDeletion) throw ApiError(403, 'ACCOUNT_PENDING_DELETION', 'x', scheduledFor: deletion);
+    deletion = null;
+    login_(email);
+    return me();
+  }
+  DateTime? deletion;
+  @override
+  Future<DateTime> deleteAccount(String password) async {
+    if (password != 'mot-de-passe') throw ApiError(403, 'PASSWORD_INCORRECT', 'Mot de passe incorrect.');
+    account = null;
+    return deletion = DateTime(2027, 1, 24);
+  }
+  @override
+  Future<void> forgotPassword(String email) async { calls.add('forgot.$email'); if (offline) throw _net; }
+  @override
+  Future<void> resetPassword(String email, String code, String newPassword) async {
+    calls.add('reset.$email.$code.$newPassword');
+    if (code != 'AB12-CD34') throw ApiError(422, 'RESET_CODE_INVALID', 'Code faux ou expiré.');
+  }
   @override
   Future<Me> register({required String email, required String password, required String handle, required String birthDate, required List<String> universes}) async { login_(handle); return me(); }
   @override
@@ -241,6 +260,64 @@ void main() {
     await _end(t);
   });
 
+  testWidgets('Mot de passe oublié : e-mail, mauvais code, bon code, connexion et écran demandé', (t) async {
+    final api = await _boot(t, _Api());
+    await _tap(t, 'welcome.explore');
+    await _tap(t, 'feed.mutate.o1');
+    await _tap(t, 'register.login');
+    await t.enterText(_k('login.email'), 'neo@test.invalid');
+    await _tap(t, 'login.forgot');
+    expect(t.widget<TextField>(_k('forgot.email')).controller!.text, 'neo@test.invalid');
+    await t.enterText(_k('forgot.email'), 'neo');
+    await _tap(t, 'forgot.send');
+    expect(_k('forgot.error'), findsOneWidget);
+    expect(_k('forgot.sent'), findsNothing);
+    await t.enterText(_k('forgot.email'), 'neo@test.invalid');
+    await _tap(t, 'forgot.send');
+    expect(_k('forgot.sent'), findsOneWidget);
+    expect(api.count('forgot.neo@test.invalid'), 1);
+    await t.enterText(_k('forgot.code'), 'ZZZZ-ZZZZ');
+    await t.enterText(_k('forgot.password'), 'court');
+    await _tap(t, 'forgot.reset');
+    expect(find.textContaining('10 caractères minimum'), findsOneWidget);
+    await t.enterText(_k('forgot.password'), 'nouveau-mot-de-passe');
+    await _tap(t, 'forgot.reset');
+    expect(find.text('Code faux ou expiré.'), findsOneWidget);
+    await t.enterText(_k('forgot.code'), 'AB12-CD34');
+    await _tap(t, 'forgot.reset');
+    expect(api.count('reset.neo@test.invalid.AB12-CD34.nouveau-mot-de-passe'), 1);
+    expect(_k('keep.o1-g0'), findsOneWidget);
+    await _end(t);
+  });
+
+  testWidgets('Suppression du compte : mot de passe exigé, date rappelée, rétablissement à la connexion', (t) async {
+    final api = await _boot(t, _Api()..account = 'luca');
+    await _tap(t, 'nav.2');
+    await _tap(t, 'profile.settings');
+    await _tap(t, 'settings.delete');
+    await _tap(t, 'delete.confirm');
+    expect(find.textContaining('Saisis ton mot de passe'), findsOneWidget);
+    await t.enterText(_k('delete.password'), 'faux');
+    await _tap(t, 'delete.confirm');
+    expect(find.text('Mot de passe incorrect.'), findsOneWidget);
+    expect(_container(t).read(accountIdProvider), 'u-luca');
+    await t.enterText(_k('delete.password'), 'mot-de-passe');
+    await _tap(t, 'delete.confirm');
+    expect(find.textContaining('24 janvier 2027'), findsOneWidget);
+    expect((_container(t).read(accountIdProvider), api.accessToken, api.refreshToken), (null, null, null));
+    await _tap(t, 'welcome.login');
+    await t.enterText(_k('login.email'), 'luca');
+    await t.enterText(_k('login.password'), 'mot-de-passe');
+    await _tap(t, 'login.submit');
+    await _tap(t, 'restore.no');
+    expect(_container(t).read(accountIdProvider), isNull);
+    await _tap(t, 'login.submit');
+    await _tap(t, 'restore.yes');
+    expect(_container(t).read(accountIdProvider), 'u-luca');
+    expect(_container(t).read(deletionDateProvider), isNull);
+    await _end(t);
+  });
+
   testWidgets('Lignée absente : message en moins d\'une seconde, un seul appel', (t) async {
     final api = await _boot(t, _Api()..account = 'luca');
     _container(t).read(routerProvider).push('/lineage/absent');
@@ -429,6 +506,12 @@ void main() {
       await t.tap(find.byType(BackButton).last);
       await _settle(t);
       await _tap(t, 'welcome.login');
+      await _tap(t, 'login.forgot');
+      await t.enterText(_k('forgot.email'), 'enzo@test.invalid');
+      await _tap(t, 'forgot.send');
+      expect(t.takeException(), isNull, reason: 'mot de passe oublié');
+      await t.tap(find.byType(BackButton).last);
+      await _settle(t);
       await t.enterText(_k('login.email'), 'enzo');
       await t.enterText(_k('login.password'), 'mot-de-passe');
       await _tap(t, 'login.submit');
@@ -442,7 +525,7 @@ void main() {
       final router = _container(t).read(routerProvider);
       await _tap(t, 'nav.2');
       expect(t.takeException(), isNull, reason: 'profil');
-      for (final r in ['/collections', '/collections/c1', '/blocked', '/saves']) {
+      for (final r in ['/collections', '/collections/c1', '/blocked', '/saves', '/account/delete']) {
         router.push(r);
         await _settle(t);
         expect(t.takeException(), isNull, reason: r);

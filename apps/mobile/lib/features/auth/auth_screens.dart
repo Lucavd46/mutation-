@@ -2,9 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/api.dart';
 import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/date.dart';
 import '../../widgets/ui.dart';
 
 const kUniverses = <(String, String)>[
@@ -13,8 +15,8 @@ const kUniverses = <(String, String)>[
   ('luxe', 'Luxury streetwear'), ('oldschool', 'Old school'), ('football', 'Football culture'), ('japan', 'Japanese streetwear'),
 ];
 
-class _Header extends StatelessWidget {
-  const _Header(this.kicker, this.title);
+class AuthHeader extends StatelessWidget {
+  const AuthHeader(this.kicker, this.title, {super.key});
   final String kicker, title;
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -89,7 +91,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
           autovalidateMode: AutovalidateMode.onUserInteraction,
           // Champs gardés montés hors écran : sinon `Form` ne valide pas ceux du haut.
           child: AutofillGroup(child: ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(2000), padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
-            const _Header('NOUVEAU COMPTE', 'REJOINS\nLE LAB'),
+            const AuthHeader('NOUVEAU COMPTE', 'REJOINS\nLE LAB'),
             const SizedBox(height: 16),
             // En tête du formulaire : visible sans défiler pour qui arrive ici depuis le fil.
             MuButton('J\'ai déjà un compte', key: const Key('register.login'), primary: false, onPressed: _busy ? null : () => context.pushReplacement(authRoute('/login', widget.next))),
@@ -112,7 +114,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             TextFormField(
               key: const Key('register.password'), controller: _pwd, obscureText: !_showPwd,
               textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.newPassword],
-              decoration: InputDecoration(labelText: 'MOT DE PASSE (10 CARACTÈRES MIN.)', suffixIcon: _PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), style: MuText.body,
+              decoration: InputDecoration(labelText: 'MOT DE PASSE (10 CARACTÈRES MIN.)', suffixIcon: PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), style: MuText.body,
               validator: (v) => (v ?? '').length >= 10 ? null : '10 caractères minimum',
             ),
             const SizedBox(height: 12),
@@ -162,8 +164,8 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
 }
 
 /// Afficher ou masquer le mot de passe saisi.
-class _PwdEye extends StatelessWidget {
-  const _PwdEye(this.shown, this.onTap);
+class PwdEye extends StatelessWidget {
+  const PwdEye(this.shown, this.onTap, {super.key});
   final bool shown;
   final VoidCallback onTap;
   @override
@@ -207,7 +209,21 @@ class _LoginState extends ConsumerState<LoginScreen> {
   bool _busy = false, _showPwd = false;
   String? _error;
 
-  Future<void> _submit() async {
+  /// Suppression demandée il y a moins de 30 jours : le compte se rétablit d'ici (D-054).
+  Future<bool> _askRestore(DateTime? at) async => await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: const Text('RÉTABLIR TON COMPTE ?', style: MuText.d3),
+          content: Text('Tu as demandé sa suppression.${at == null ? '' : ' Il sera effacé le ${frenchDate(at)}.'} Le rétablir annule la demande et rend tes tenues visibles.', style: MuText.body),
+          actions: [
+            MuButton('Laisser supprimer', key: const Key('restore.no'), primary: false, expand: false, onPressed: () => Navigator.pop(d, false)),
+            MuButton('Rétablir mon compte', key: const Key('restore.yes'), expand: false, onPressed: () => Navigator.pop(d, true)),
+          ],
+          actionsOverflowButtonSpacing: 8,
+        ),
+      ) ?? false;
+
+  Future<void> _submit({bool restore = false}) async {
     if (_email.text.trim().isEmpty || _pwd.text.isEmpty) {
       setState(() => _error = 'Saisis ton e-mail et ton mot de passe.');
       return;
@@ -215,11 +231,16 @@ class _LoginState extends ConsumerState<LoginScreen> {
     setState(() { _busy = true; _error = null; });
     final router = GoRouter.of(context), api = ref.read(apiProvider), next = widget.next;
     try {
-      await ref.read(sessionProvider.notifier).login(_email.text.trim(), _pwd.text);
+      await ref.read(sessionProvider.notifier).login(_email.text.trim(), _pwd.text, cancelDeletion: restore);
       TextInput.finishAutofillContext();
       await openAfterAuth(router, api, next);
-    } catch (e) {
-      if (mounted) setState(() => _error = '$e');
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      if (e.code == 'ACCOUNT_PENDING_DELETION' && !restore) {
+        if (await _askRestore(e.scheduledFor) && mounted) return _submit(restore: true);
+      } else {
+        setState(() => _error = '$e');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -230,15 +251,21 @@ class _LoginState extends ConsumerState<LoginScreen> {
         appBar: AppBar(backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0),
         body: SafeArea(
           child: AutofillGroup(child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
-            const _Header('RETOUR AU LAB', 'CONNEXION'),
+            const AuthHeader('RETOUR AU LAB', 'CONNEXION'),
             const SizedBox(height: 24),
             TextField(key: const Key('login.email'), textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.email], controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, style: MuText.body, decoration: const InputDecoration(labelText: 'E-MAIL')),
             const SizedBox(height: 12),
             TextField(key: const Key('login.password'), controller: _pwd, obscureText: !_showPwd, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.password], style: MuText.body,
-                decoration: InputDecoration(labelText: 'MOT DE PASSE', suffixIcon: _PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), onSubmitted: (_) => _submit()),
+                decoration: InputDecoration(labelText: 'MOT DE PASSE', suffixIcon: PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), onSubmitted: (_) => _submit()),
             if (_error != null)
               Padding(padding: const EdgeInsets.only(top: 10), child: Semantics(liveRegion: true, child: Text(_error!, key: const Key('login.error'), style: MuText.sm.copyWith(color: MuColors.red)))),
-            const SizedBox(height: 24),
+            Align(alignment: Alignment.centerRight, child: TextButton(
+              key: const Key('login.forgot'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: _busy ? null : () => context.push(authRoute('/forgot', widget.next), extra: _email.text.trim()),
+              child: Text('MOT DE PASSE OUBLIÉ ?', style: MuText.mono.copyWith(color: MuColors.tx)),
+            )),
+            const SizedBox(height: 12),
             MuButton('Se connecter', key: const Key('login.submit'), loading: _busy, onPressed: _submit),
             const SizedBox(height: 12),
             MuButton('Créer un compte', key: const Key('login.register'), primary: false, onPressed: _busy ? null : () => context.pushReplacement(authRoute('/register', widget.next))),

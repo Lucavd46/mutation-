@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/next_route.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
+import 'features/auth/account_screens.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/offline_screen.dart';
 import 'features/auth/welcome_screen.dart';
@@ -46,12 +47,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       if (session.hasError) return loc == '/offline' ? null : '/offline'; // serveur injoignable, pas déconnecté
       final loggedIn = session.value != null;
-      const authPages = {'/welcome', '/login', '/register'};
+      const authPages = {'/welcome', '/login', '/register', '/forgot'};
       // D-022 : le fil et l'arbre sont ouverts aux invités ; le compte n'est demandé qu'au moment de créer ou muter.
       if (loc == '/splash' || loc == '/offline') return loggedIn ? '/' : '/welcome';
       if (!loggedIn && (loc.startsWith('/mutate/') || loc == '/saves' || loc == '/wardrobe' || loc == '/progress' || loc.startsWith('/collections') || loc == '/blocked')) {
         return authRoute('/register', state.uri.toString());
       }
+      if (!loggedIn && loc == '/account/delete') return '/welcome';
       if (loggedIn && authPages.contains(loc)) return '/';
       return null;
     },
@@ -61,6 +63,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/offline', builder: (_, _) => const OfflineScreen()),
       GoRoute(path: '/login', builder: (_, s) => LoginScreen(next: s.uri.queryParameters['next'])),
       GoRoute(path: '/register', builder: (_, s) => RegisterScreen(next: s.uri.queryParameters['next'])),
+      GoRoute(path: '/forgot', builder: (_, s) => ForgotPasswordScreen(next: s.uri.queryParameters['next'], email: s.extra is String ? s.extra! as String : '')),
+      GoRoute(path: '/account/delete', builder: (_, _) => const DeleteAccountScreen()),
       // Un état d'accueil par compte : fil, studio, alertes et profil repartent de zéro quand le compte change.
       GoRoute(path: '/', builder: (_, _) => Consumer(builder: (_, ref, _) => HomeShell(key: ValueKey(ref.watch(accountIdProvider))))),
       GoRoute(path: '/drop', builder: (_, _) => const DropScreen()),

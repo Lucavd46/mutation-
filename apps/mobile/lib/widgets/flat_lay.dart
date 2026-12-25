@@ -6,6 +6,7 @@ import '../core/models.dart';
 import '../core/session.dart';
 import '../core/theme.dart';
 import 'garment_layout.dart';
+import 'ui.dart';
 
 /// Composition « flat lay » à l'échelle réelle (prototype E, tour 3) : haut en haut, bas sous l'ourlet,
 /// paire de chaussures en bas, accessoires sur les côtés (`garment_layout.dart`).
@@ -132,7 +133,8 @@ class FlatLayPiece extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
         final side = c.maxWidth;
         final width = fullResolution ? null : decodeWidth(side, MediaQuery.devicePixelRatioOf(context));
-        final inner = GarmentImage(
+        // Pièce retirée : une étiquette à la place de la photo.
+        final inner = piece.garment.isWithdrawn ? const Center(child: FittedBox(fit: BoxFit.scaleDown, child: MuTag('Pièce retirée'))) : GarmentImage(
           url: url, side: side, cacheWidth: width, shadow: !compact, rim: highlight ? MuColors.acc : GarmentImage.softRim,
           label: piece.garment.name,
           fallback: Center(child: Text(piece.garment.name, textAlign: TextAlign.center, style: MuText.monoSm)),

@@ -21,6 +21,15 @@ class SessionExpired extends Notifier<bool> {
 
 final sessionExpiredProvider = NotifierProvider<SessionExpired, bool>(SessionExpired.new);
 
+/// Date d'effacement du compte qui vient d'être supprimé : l'accueil la rappelle.
+class DeletionDate extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+  void set(DateTime? v) => state = v;
+}
+
+final deletionDateProvider = NotifierProvider<DeletionDate, DateTime?>(DeletionDate.new);
+
 /// Session courante : null = invité ; erreur = serveur injoignable au démarrage (jetons gardés, écran « Hors ligne »).
 class SessionNotifier extends AsyncNotifier<Me?> {
   Api get _api => ref.read(apiProvider);
@@ -57,11 +66,20 @@ class SessionNotifier extends AsyncNotifier<Me?> {
 
   void _open(Me me) {
     ref.read(sessionExpiredProvider.notifier).set(false);
+    ref.read(deletionDateProvider.notifier).set(null);
     state = AsyncData(me);
   }
 
-  Future<void> login(String email, String password) async {
-    _open(await _api.login(email, password));
+  Future<void> login(String email, String password, {bool cancelDeletion = false}) async {
+    _open(await _api.login(email, password, cancelDeletion: cancelDeletion));
+  }
+
+  /// Les sessions sont déjà révoquées par le serveur : il reste à oublier les jetons.
+  Future<void> deleteAccount(String password) async {
+    final at = await _api.deleteAccount(password);
+    await _api.clearTokens();
+    ref.read(deletionDateProvider.notifier).set(at);
+    state = const AsyncData(null);
   }
 
   Future<void> register({required String email, required String password, required String handle, required String birthDate, required List<String> universes}) async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'core/models.dart';
 import 'core/next_route.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
@@ -12,7 +13,9 @@ import 'features/auth/welcome_screen.dart';
 import 'features/builder/builder_screen.dart';
 import 'features/drop/drop_screen.dart';
 import 'features/feed/feed_screen.dart';
+import 'features/guess/guess_screen.dart';
 import 'features/lineage/lineage_screen.dart';
+import 'features/piece/piece_poster.dart';
 import 'features/piece/piece_replay.dart';
 import 'features/piece/piece_screen.dart';
 import 'features/profile/profile_screen.dart';
@@ -86,6 +89,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         through: s.uri.queryParameters['through'],
         maxGeneration: int.tryParse(s.uri.queryParameters['max'] ?? ''),
       )),
+      GoRoute(path: '/piece/:id/poster', builder: (_, s) => PiecePosterScreen(pieceId: s.pathParameters['id']!, through: s.uri.queryParameters['through'])),
+      GoRoute(path: '/guess', builder: (_, s) => GuessScreen(first: s.extra is AncestorQuestion ? s.extra! as AncestorQuestion : null)),
       GoRoute(path: '/lineage/:id', builder: (_, s) => LineageScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/user/:id', builder: (_, s) => UserProfileScreen(userId: s.pathParameters['id']!)),
       GoRoute(path: '/saves', builder: (_, _) => const SavesScreen()),

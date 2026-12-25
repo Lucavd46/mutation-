@@ -21,6 +21,7 @@ class ApiError implements Exception {
         'PASSWORD_INCORRECT' => 'Mot de passe incorrect.',
         'RESET_CODE_INVALID' => 'Code faux ou expiré. Vérifie-le, ou demandes-en un nouveau.',
         'ACCOUNT_PENDING_DELETION' => 'La suppression de ce compte est déjà demandée.',
+        'LINEAGE_NOT_FOUND' => 'Aucune lignée ouverte avec ce code.',
         'OUTFIT_COMPOSITION_INVALID' => 'Composition invalide : 3 à 6 pièces principales, avec un haut, un bas et des chaussures.',
         'MUTATION_ALREADY_EXISTS' => 'Tu as déjà muté cette tenue.',
         'MUTATION_TOO_MANY_INHERITED' => 'Une seule pièce principale du parent peut survivre.',
@@ -256,7 +257,7 @@ class Api {
           'limit': 20, 'cursor': ?cursor,
           if (dailyDrop) 'mode': 'daily_drop' else if (following) 'mode': 'following',
         });
-        final list = [for (final f in r.data['data'] as List) Outfit.fromJson(f['outfit'] as Map<String, dynamic>)];
+        final list = [for (final f in r.data['data'] as List) Outfit.fromJson(f['outfit'] as Map<String, dynamic>)..awaitingRelay = f['reason'] == 'awaiting_relay'];
         return (list, r.data['page']['nextCursor'] as String?);
       });
 
@@ -331,6 +332,31 @@ class Api {
             (outfitId: h['outfitId'] as String, generation: h['generation'] as int, reaches: h['reachesGeneration'] as int,
                 author: h['author'] == null ? null : UserSummary.fromJson(h['author'] as Map<String, dynamic>)),
         ], r.data['page']['nextCursor'] as String?);
+      });
+
+  /// Tenue à ouvrir pour un code de lignée (`MT-7K2Q`, avec ou sans préfixe).
+  Future<String> openCode(String code) => _wrap(() async => (await _dio.get('/lineages/${Uri.encodeComponent(code)}')).data['outfitId'] as String);
+
+  /// Nul s'il n'y a pas encore assez de lignées pour jouer.
+  Future<AncestorQuestion?> ancestorQuestion({List<String> exclude = const []}) async {
+    try {
+      return await _wrap(() async {
+        final j = (await _dio.get('/ancestor-quiz', queryParameters: {if (exclude.isNotEmpty) 'exclude': exclude.join(',')})).data as Map<String, dynamic>;
+        return (
+          outfit: LineageNode.fromJson(j['outfit'] as Map<String, dynamic>),
+          options: [for (final o in j['options'] as List) LineageNode.fromJson(o as Map<String, dynamic>)],
+          isDemo: j['isDemo'] == true,
+        );
+      });
+    } on ApiError catch (e) {
+      if (e.code == 'QUIZ_UNAVAILABLE') return null;
+      rethrow;
+    }
+  }
+
+  Future<AncestorAnswer> answerAncestor(String outfitId, String rootId) => _wrap(() async {
+        final j = (await _dio.post('/ancestor-quiz/answers', data: {'outfitId': outfitId, 'rootOutfitId': rootId})).data as Map<String, dynamic>;
+        return (correct: j['correct'] == true, rootId: j['rootOutfitId'] as String, code: j['lineageCode'] as String?);
       });
 
   /// Bouts de chaîne à reprendre dans le Drop en cours (trois au plus).

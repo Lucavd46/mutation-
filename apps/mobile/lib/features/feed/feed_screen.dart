@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
@@ -5,6 +6,8 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import '../drop/drop_screen.dart';
+import '../guess/guess_screen.dart' show GuessTeaser;
+import 'open_code.dart';
 import 'outfit_card.dart';
 
 /// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTER.
@@ -23,6 +26,12 @@ class _FeedState extends ConsumerState<FeedScreen> {
   String? _cursor;
   bool _loading = false, _done = false, _following = false;
   Object? _error;
+
+  /// Une carte de jeu, une fois par fil, si des lignées assez longues existent.
+  static const _quizAt = 8;
+  AncestorQuestion? _quiz;
+  bool _quizAsked = false;
+  bool get _hasQuiz => _quiz != null && !_following && _items.length > _quizAt;
 
   @override
   void initState() {
@@ -49,12 +58,15 @@ class _FeedState extends ConsumerState<FeedScreen> {
       if (gen != _generation || !mounted) return;
       setState(() {
         if (reset) _items.clear();
-        _items.addAll(list);
+        // Une tenue glissée dans une page précédente (« en attente de relais ») peut revenir à sa date.
+        final known = {for (final o in _items) o.id};
+        _items.addAll(list.where((o) => known.add(o.id)));
         _cursor = next;
         _done = next == null;
       });
       // Nouvelle liste : retour en tête (une publication y apparaît), pas à une autre tenue de même rang.
       if (reset && _pager.hasClients) _pager.jumpToPage(0);
+      if (!widget.dailyDrop && !_following && _items.length > _quizAt) unawaited(_askQuiz());
     } catch (e) {
       if (gen != _generation || !mounted) return;
       setState(() => _error = e);
@@ -62,6 +74,16 @@ class _FeedState extends ConsumerState<FeedScreen> {
     } finally {
       if (gen == _generation && mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _askQuiz() async {
+    if (_quizAsked) return;
+    _quizAsked = true;
+    try {
+      final q = await ref.read(apiProvider).ancestorQuestion();
+      // Déjà plus loin dans le fil : insérer une page avant décalerait celle qu'on regarde.
+      if (mounted && q != null && (!_pager.hasClients || (_pager.page ?? 0) < _quizAt - 1)) setState(() => _quiz = q);
+    } catch (_) {} // le fil se passe du jeu
   }
 
   /// Retour de l'écran de mutation : seule cette tenue est relue, la position dans le fil ne bouge pas.
@@ -110,6 +132,13 @@ class _FeedState extends ConsumerState<FeedScreen> {
                 ),
               ),
             const Expanded(child: DropEntryButton(key: Key('feed.drop'))),
+            DecoratedBox(
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: MuColors.line, width: 2))),
+              child: IconButton(
+                key: const Key('feed.code'), tooltip: 'Ouvrir une lignée avec son code MT-', constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: const Icon(Icons.search, size: 22, color: MuColors.tx2), onPressed: () => showOpenCode(context),
+              ),
+            ),
           ]),
         ),
       Expanded(child: _body()),
@@ -143,15 +172,19 @@ class _FeedState extends ConsumerState<FeedScreen> {
         scrollDirection: Axis.vertical,
         controller: _pager,
         // Dernière page tant que la suite n'est pas chargée : un échec y reste visible.
-        itemCount: _items.length + (_done ? 0 : 1),
+        itemCount: _items.length + (_hasQuiz ? 1 : 0) + (_done ? 0 : 1),
         onPageChanged: (i) { if (i >= _items.length - 3) _load(); },
-        itemBuilder: (_, i) => i == _items.length
-            ? _tail()
-            : OutfitCard(
-                key: ValueKey(_items[i].id), outfit: _items[i],
-                onChanged: () => _refreshOne(_items[i].id),
-                onBlocked: () { final author = _items[i].author?.id; _removeWhere((o) => o.author?.id == author); },
-              ),
+        itemBuilder: (_, page) {
+          if (_hasQuiz && page == _quizAt) return GuessTeaser(_quiz!, key: const Key('feed.quiz'));
+          final i = page - (_hasQuiz && page > _quizAt ? 1 : 0);
+          if (i >= _items.length) return _tail();
+          final o = _items[i];
+          return OutfitCard(
+            key: ValueKey(o.id), outfit: o,
+            onChanged: () => _refreshOne(o.id),
+            onBlocked: () => _removeWhere((x) => x.author?.id == o.author?.id),
+          );
+        },
       ),
     );
   }

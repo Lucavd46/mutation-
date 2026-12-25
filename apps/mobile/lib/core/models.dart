@@ -104,6 +104,8 @@ class Outfit {
   });
   final int saves;
   bool liked, saved;
+  /// Glissée dans le fil parce que personne ne l'a encore mutée.
+  bool awaitingRelay = false;
   /// Composée librement dans le Fit Builder (sprint 3) : rendu avec les transformations enregistrées.
   final bool freeLayout;
   List<Placement>? get placements => _placements(freeLayout, pieces);
@@ -116,6 +118,10 @@ class Outfit {
   final DateTime publishedAt;
   final UserSummary? inheritedFrom;
   Piece? get inherited => pieces.where((p) => p.isInherited).firstOrNull;
+  /// La même tenue, vue comme un porteur dans la vie d'une pièce.
+  LineageNode get node => LineageNode(
+        id: id, parentId: parentId, generation: generation, author: author, inherited: inherited?.garment, survivalStreak: inherited?.survivalStreak ?? 0,
+        children: children, descendants: descendants, pieces: pieces, freeLayout: freeLayout);
 
   factory Outfit.fromJson(Map<String, dynamic> j) {
     final counters = (j['counters'] as Map?) ?? const {};
@@ -218,6 +224,9 @@ class Lineage {
 /// Un porteur de la pièce (`GET /pieces/{id}`) : `heirs` > 1 = bifurcation.
 typedef PieceStep = ({LineageNode node, int heirs});
 typedef PieceHeir = ({String outfitId, UserSummary? author, int generation, int reaches});
+/// « Devine l'ancêtre » : une tenue lointaine et quatre racines, dont la sienne.
+typedef AncestorQuestion = ({LineageNode outfit, List<LineageNode> options, bool isDemo});
+typedef AncestorAnswer = ({bool correct, String rootId, String? code});
 typedef DropRelay = ({Outfit outfit, String reason});
 
 UserSummary? _author(Object? j) => j == null ? null : UserSummary.fromJson(j as Map<String, dynamic>);
@@ -238,6 +247,8 @@ class PieceLife {
         endAuthor = _author(j['end']['author']),
         canRelay = j['end']['canRelay'] == true,
         relayReason = j['end']['reason'] as String?,
+        lineageCode = j['lineageCode'] as String?,
+        exportable = j['exportable'] == true,
         myMutationId = j['end']['myMutationId'] as String?;
   final String id, endOutfitId;
   final Garment garment;
@@ -245,8 +256,9 @@ class PieceLife {
   final UserSummary? introducedBy, endAuthor;
   final int introducedIn, generations, stylists, branches;
   final List<PieceStep> steps;
-  final String? nextCursor, relayReason, myMutationId;
-  final bool canRelay;
+  final String? nextCursor, relayReason, myMutationId, lineageCode;
+  /// `exportable` : l'affiche de la pièce est possible (ni photo de dressing, ni pièce retirée).
+  final bool canRelay, exportable;
 }
 
 class Me {

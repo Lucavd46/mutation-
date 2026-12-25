@@ -34,6 +34,10 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
   int _reads = 0;
   Timer? _delay;
 
+  /// « En attente de relais » : la carte met en avant la pièce qui attend.
+  bool get _awaiting => widget.outfit.awaitingRelay && widget.outfit.myMutationId == null;
+  Piece? get _relayPiece => _awaiting && widget.outfit.inherited?.originId != null ? widget.outfit.inherited : null;
+
   bool get _travelling => _life != null && _at != _own;
   LineageNode get _node => _steps[_at];
   bool get _hasPrevious => _life != null && _at > 0;
@@ -136,6 +140,8 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
               duration: still ? Duration.zero : const Duration(milliseconds: 260),
               child: _travelling
                   ? PieceFrame(key: const ValueKey('frame'), pieceId: _life!.id, garment: _life!.garment, node: _node, background: false)
+                  : _relayPiece != null
+                  ? PieceFrame(key: const ValueKey('relay'), pieceId: _relayPiece!.originId!, garment: _relayPiece!.garment, node: o.node, background: false)
                   : FlatLay(key: const ValueKey('own'), pieces: o.pieces, placements: o.placements, marks: false, background: false, onInheritedTap: pieceTap(context, o.inherited, o.id)),
             ),
             // Voisines préparées hors écran : leurs images sont prêtes au moment du geste.
@@ -153,6 +159,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
               Text(genLabel(generation), key: const Key('feed.generation'), style: MuText.d1.copyWith(color: generation > 0 ? MuColors.acc : MuColors.tx)),
               // Fond plein : un haut clair passe derrière ces repères.
               if (o.lineageCode != null) Container(color: MuColors.bg, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(o.lineageCode!, style: MuText.mono.copyWith(color: MuColors.tx))),
+              if (_awaiting && !_travelling) const Padding(padding: EdgeInsets.only(bottom: 4), child: ColoredBox(color: MuColors.bg, child: MuTag('En attente de relais', color: MuColors.tx))),
               if (o.isDemo) Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const ColoredBox(color: MuColors.bg, child: MuTag('Démo'))),
             ]),
             Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -188,6 +195,16 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
         ),
         if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
         if (o.inheritedFrom != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Garde ${o.inherited?.garment.name.toLowerCase() ?? ''} de @${o.inheritedFrom!.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm.copyWith(color: MuColors.acc))),
+        if (_awaiting) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 8),
+            child: Text(_relayPiece == null ? 'Personne ne l\'a encore mutée.' : 'Cette pièce a tenu ${_relayPiece!.survivalStreak + 1} générations.', key: const Key('feed.awaiting'), style: MuText.sm),
+          ),
+          MuButton(_relayPiece == null ? 'Lancer la chaîne' : 'Prendre le relais', key: Key('feed.relay.${o.id}'), onPressed: () => _mutate(
+            Uri(path: '/mutate/${o.id}', queryParameters: _relayPiece == null ? null : {'keep': _relayPiece!.garment.id}).toString(),
+            guest: ref.read(sessionProvider).value == null,
+          )),
+        ],
         if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
       ]);
 
@@ -217,8 +234,8 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
       RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', semantic: 'ADN : voir la lignée', icon: Icons.account_tree_outlined, onTap: () => context.push('/lineage/${o.id}')),
       gap,
       RailButton(key: Key('feed.more.${o.id}'), label: 'PLUS', semantic: 'Plus d\'actions : collection, réagir, signaler, bloquer', icon: Icons.more_horiz, onTap: () => showOutfitActions(context, ref, o, onBlocked: widget.onBlocked)),
-      const SizedBox(height: 12),
-      _MutateButton(
+      if (!_awaiting) const SizedBox(height: 12),
+      if (!_awaiting) _MutateButton(
         key: Key('feed.mutate.${o.id}'),
         label: o.myMutationId != null ? 'MA\nMUT.' : 'MUTER',
         semantic: o.myMutationId != null ? 'Voir ma mutation' : 'Muter cette tenue',

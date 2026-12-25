@@ -1,18 +1,12 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/api.dart';
 import '../../core/models.dart';
-import '../../core/png_export.dart';
-import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
-import '../../widgets/ui.dart';
+import '../../widgets/poster.dart';
 import '../piece/piece_screen.dart' show pieceRoute;
 import 'transmission.dart';
 
@@ -359,151 +353,30 @@ class _CompareState extends State<_Compare> {
   }
 }
 
-class _Poster extends ConsumerStatefulWidget {
+class _Poster extends StatelessWidget {
   const _Poster({required this.node, required this.code});
   final LineageNode node;
   final String? code;
-  @override
-  ConsumerState<_Poster> createState() => _PosterState();
-}
-
-class _PosterState extends ConsumerState<_Poster> {
-  final boundaryKey = GlobalKey();
-  bool busy = false;
-  Future<void> save() async {
-    if (busy) return;
-    setState(() => busy = true);
-    try {
-      // Wait for the same image providers as FlatLay before capturing the frame.
-      final api = ref.read(apiProvider);
-      var missing = false;
-      final urls = widget.node.pieces
-          .map((p) => p.garment.imagePath)
-          .whereType<String>()
-          .map(api.imageUrl);
-      await Future.wait([
-        for (final url in urls)
-          precacheImage(
-            NetworkImage(url, headers: Api.imageHeaders(url)),
-            context,
-            onError: (error, stack) => missing = true,
-          ),
-      ]).timeout(const Duration(seconds: 15));
-      if (!mounted) return;
-      if (missing) {
-        showError(
-          context,
-          'Image manquante. Recharge la lignée puis réessaie.',
-        );
-        return;
-      }
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
-      final boundary =
-          boundaryKey.currentContext!.findRenderObject()!
-              as RenderRepaintBoundary;
-      final image = await boundary.toImage(pixelRatio: 3);
-      final bytes = await image
-          .toByteData(format: ui.ImageByteFormat.png)
-          .whenComplete(image.dispose);
-      if (bytes == null) throw StateError('Encodage PNG impossible');
-      if (!mounted) return;
-      final saved = await exportPng(
-        bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
-        'mutation-g${widget.node.generation}.png',
-      );
-      if (mounted && saved) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Poster enregistré')));
-      }
-    } catch (_) {
-      if (mounted) showError(context, 'Impossible d’enregistrer le poster.');
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final node = widget.node;
     final inherited = node.pieces.where((p) => p.isInherited).firstOrNull;
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        children: [
-          Expanded(
-            child: FittedBox(
-              child: RepaintBoundary(
-                key: boundaryKey,
-                child: MediaQuery.withNoTextScaling(
-                  child: SizedBox(
-                    width: 360,
-                    height: 640,
-                    child: ColoredBox(
-                      color: MuColors.s1,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'MUTATION   /   FASHION DNA',
-                              style: MuText.mono.copyWith(color: MuColors.tx),
-                            ),
-                            const SizedBox(height: 12),
-                            FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerLeft,
-                              child: Text(
-                                widget.code ?? 'ORIGINAL',
-                                style: MuText.d1,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Expanded(
-                              child: FlatLay(
-                                placements: node.placements,
-                                pieces: node.pieces,
-                                compact: true,
-                                fullResolution: true, // exporté en 1080 × 1920
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'G${node.generation}',
-                              style: MuText.hero.copyWith(color: MuColors.acc),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              inherited == null
-                                  ? 'À TOI DE LA MUTER'
-                                  : 'HÉRITÉE   /   ${inherited.garment.name.toUpperCase()}',
-                              style: MuText.mono,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
-            child: Text('PNG · 1080 × 1920 · sans pseudo', style: MuText.sm),
-          ),
-          MuButton(
-            'Enregistrer',
-            key: const Key('dna.save'),
-            loading: busy,
-            onPressed: save,
-          ),
-        ],
-      ),
+    return Poster(
+      filename: 'mutation-g${node.generation}.png',
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('MUTATION   /   FASHION DNA', style: MuText.mono.copyWith(color: MuColors.tx)),
+        const SizedBox(height: 12),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(code ?? 'ORIGINAL', style: MuText.d1)),
+        const SizedBox(height: 12),
+        Expanded(child: FlatLay(placements: node.placements, pieces: node.pieces, compact: true, fullResolution: true)), // exporté en 1080 × 1920
+        const SizedBox(height: 12),
+        Text('G${node.generation}', style: MuText.hero.copyWith(color: MuColors.acc)),
+        const SizedBox(height: 10),
+        Text(
+          inherited == null ? 'À TOI DE LA MUTER' : 'HÉRITÉE   /   ${inherited.garment.name.toUpperCase()}',
+          style: MuText.mono, maxLines: 2, overflow: TextOverflow.ellipsis,
+        ),
+      ]),
     );
   }
 }

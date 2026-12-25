@@ -7,10 +7,11 @@ import '../../widgets/flat_lay.dart';
 
 /// Une tenue vue depuis la pièce : la pièce ne bouge jamais, le reste change autour d'elle.
 class PieceFrame extends ConsumerWidget {
-  const PieceFrame({super.key, required this.pieceId, required this.garment, required this.node});
+  const PieceFrame({super.key, required this.pieceId, required this.garment, required this.node, this.background = true});
   final String pieceId;
   final Garment garment;
   final LineageNode node;
+  final bool background;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,8 +27,7 @@ class PieceFrame extends ConsumerWidget {
         ? const <Garment>[]
         : [for (final p in node.pieces) if (p.originId != pieceId && p.garment.id != garment.id) p.garment];
     return Stack(alignment: Alignment.center, children: [
-      const Positioned.fill(child: FlatLayBackground()),
-      const Positioned.fill(child: FlatLayMarks()),
+      if (background) ...const [Positioned.fill(child: FlatLayBackground()), Positioned.fill(child: FlatLayMarks())],
       Positioned.fill(
         child: AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 320),

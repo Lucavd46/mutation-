@@ -10,6 +10,7 @@ e2e() { flutter test "$1" --dart-define=API_BASE_URL=$api --dart-define=SHOTS_ON
 ecran() { adb shell wm size "$1"; adb shell wm density "$2"; sleep 2; adb shell wm size; adb shell wm density; }
 capture() { adb exec-out screencap -p > "shots/$1.png"; }
 mkdir -p shots
+adb logcat -v time > /tmp/logcat.txt 2>/dev/null & # joint en cas d'échec : l'émulateur s'arrête parfois sans rien dire (B-058)
 
 if [ "$partie" = parcours ]; then
 # 1. Application telle qu'elle est distribuée : compilation release, installée puis ouverte.

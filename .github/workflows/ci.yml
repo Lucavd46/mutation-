@@ -142,8 +142,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { essai: parcours, partie: parcours, ecran: '' }
-          - { essai: petit, partie: petit, ecran: '-skin 720x1280' }
+          - { essai: parcours, partie: parcours, ecran: '', gpu: swiftshader_indirect }
+          - { essai: petit, partie: petit, ecran: '-skin 720x1280', gpu: swangle_indirect }
+          # Comparaison provisoire des deux moteurs de rendu logiciels (B-058).
+          - { essai: petit-angle-2, partie: petit, ecran: '-skin 720x1280', gpu: swangle_indirect }
+          - { essai: petit-ancien-1, partie: petit, ecran: '-skin 720x1280', gpu: swiftshader_indirect }
+          - { essai: petit-ancien-2, partie: petit, ecran: '-skin 720x1280', gpu: swiftshader_indirect }
     services:
       postgres:
         image: pgvector/pgvector:pg18
@@ -217,7 +221,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           force-avd-creation: false
-          emulator-options: -no-snapshot ${{ matrix.ecran }} -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot ${{ matrix.ecran }} -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
           working-directory: apps/mobile
           script: ../../scripts/ci/android_e2e.sh ${{ matrix.partie }}
       - name: Mémoire et arrêts forcés
@@ -227,7 +231,9 @@ jobs:
         if: failure()
         with:
           name: emulateur-arret-${{ matrix.essai }}-${{ github.sha }}
-          path: /tmp/android-runner/emu-crash*
+          path: |
+            /tmp/android-runner/emu-crash*
+            /tmp/logcat.txt
           if-no-files-found: ignore
           retention-days: 7
       # Démarrage de l'APK release + 11 captures du parcours social + tournée des écrans en deux formats.

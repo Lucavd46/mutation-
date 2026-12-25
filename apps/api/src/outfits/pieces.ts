@@ -111,13 +111,15 @@ export class Pieces {
   }
 
   /** Dernier porteur de la branche : peut-on en reprendre la pièce, et sinon pourquoi. */
-  private async relay(outfitId: string, originItemId: string, garment: { id: string; source: string; ownerId: string | null }, viewerId?: string) {
+  private async relay(outfitId: string, originItemId: string, garment: { id: string; source: string; ownerId: string | null; imageUploadId: string | null }, viewerId?: string) {
     const o = await this.outfits.get(outfitId, viewerId).catch((e) => {
       if (e instanceof Problem && e.getStatus() === 404) return null; // masquée pour ce lecteur
       throw e;
     });
     const base = { outfitId, garmentId: garment.id, originItemId };
     if (!o) return { ...base, generation: null, author: null, canRelay: false, reason: 'private', myMutationId: null };
+    // Compte effacé : sa photo de dressing n'existe plus, la pièce ne peut plus être posée sur une tenue.
+    if (!garment.imageUploadId) return { ...base, generation: o.generation, author: o.author, canRelay: false, reason: 'withdrawn', myMutationId: o.viewer.myMutationId };
     // D-041 : la photo importée d'une tenue non publique ne se transmet que par son propriétaire.
     const reserved = garment.source === 'USER_UPLOAD' && o.visibility !== 'public' && garment.ownerId !== viewerId;
     return {

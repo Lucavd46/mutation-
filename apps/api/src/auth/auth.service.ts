@@ -71,7 +71,7 @@ export class AuthService {
     return this.openSession(user.id, userAgent);
   }
 
-  async login(emailRaw: string, password: string, userAgent?: string, ip = '') {
+  async login(emailRaw: string, password: string, userAgent?: string, ip = '', restore = false) {
     const email = emailRaw.trim().toLowerCase();
     const who = `${ip}|${email}`;
     // Compté avant la vérification (des essais simultanés ne passent pas), remis à zéro en cas de succès.
@@ -82,7 +82,13 @@ export class AuthService {
     const ok = await argon2.verify(user?.passwordHash ?? (await DUMMY_HASH), password) && !!user?.passwordHash;
     if (!user || !ok) throw new Problem(401, 'INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect');
     this.limiter.reset(LOGIN_FAILURES, who);
-    if (user.status !== 'ACTIVE') throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
+    if (user.status === 'PENDING_DELETION') {
+      const at = user.deletionScheduledFor!;
+      // Délai passé : l'effacement est en cours, le compte n'existe déjà plus.
+      if (at <= new Date()) throw new Problem(401, 'INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect');
+      if (!restore) throw new Problem(403, 'ACCOUNT_PENDING_DELETION', 'Suppression du compte demandée', undefined, undefined, { scheduledFor: at.toISOString() });
+      await this.db.user.updateMany({ where: { id: user.id, status: 'PENDING_DELETION', deletionScheduledFor: { gt: new Date() } }, data: { status: 'ACTIVE', deletionRequestedAt: null, deletionScheduledFor: null } });
+    } else if (user.status !== 'ACTIVE') throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
     return this.openSession(user.id, userAgent);
   }
 

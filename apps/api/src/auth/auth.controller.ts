@@ -33,8 +33,9 @@ export class AuthController {
     const v = new V(body);
     const email = v.str('email', { max: 254 })!;
     const password = v.str('password', { max: 128 })!;
+    if (body?.cancelDeletion !== undefined && typeof body.cancelDeletion !== 'boolean') v.add('cancelDeletion', 'TYPE');
     v.done();
-    return this.auth.login(email, password, req.headers['user-agent'], req.ip);
+    return this.auth.login(email, password, req.headers['user-agent'], req.ip, body.cancelDeletion === true);
   }
 
   @Public() @IgnoresToken() @RateLimit('refresh', 60, MIN, 'ip') @Post('auth/refresh') @HttpCode(200)

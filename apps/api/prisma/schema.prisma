@@ -364,6 +364,7 @@ model User {
   profile            Profile?
   identities         AuthIdentity[]
   sessions           Session[]
+  passwordReset      PasswordReset?
   devices            PushDevice[]
   uploads            Upload[]
   ownedGarments      Garment[]                @relation("GarmentOwner")
@@ -443,6 +444,22 @@ model Session {
   @@index([familyId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Demande « mot de passe oublié » (D-055) : un code court envoyé par e-mail, valable 15 minutes.
+/// Une demande par compte : la suivante remplace la précédente.
+model PasswordReset {
+  userId    String   @id @map("user_id") @db.Uuid
+  /// HMAC-SHA256 du code (jamais le code en clair) : 40 bits seuls seraient devinables hors ligne.
+  codeHash  String   @map("code_hash")
+  /// Essais restants ; à 0, le code ne sert plus à rien.
+  attempts  Int      @default(5) @db.SmallInt
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("password_resets")
 }
 
 model PushDevice {

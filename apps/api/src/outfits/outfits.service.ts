@@ -236,25 +236,36 @@ export class OutfitsService {
   async remove(userId: string, idRaw: string) {
     if (!UUID_RE.test(idRaw)) throw notFoundOutfit();
     const id = idRaw.toLowerCase();
+    const o = await this.db.outfit.findUnique({ where: { id }, select: { authorId: true } });
+    if (o?.authorId !== userId) {
+      await this.access.visibleOutfit(id, userId); // 404 si la tenue est invisible pour l'appelant
+      throw new Problem(403, 'FORBIDDEN', 'Seul l\'auteur peut supprimer cette tenue');
+    }
+    const parentId = await this.erase(userId, id, 'AUTHOR_DELETED_OUTFIT');
+    if (parentId === undefined) throw notFoundOutfit(); // suppression simultanée
+    if (parentId) this.limiter.startCooldown(userId, parentId);
+  }
+
+  /** Effacement d'une tenue et de tous ses liens. Renvoie la tenue mutée (nulle pour une racine), ou undefined si elle a déjà disparu. */
+  async erase(userId: string, id: string, reason: 'AUTHOR_DELETED_OUTFIT' | 'ACCOUNT_DELETED'): Promise<string | null | undefined> {
     const seen = await this.db.outfit.findUnique({ where: { id }, select: {
       authorId: true, rootId: true, path: true, parent: { select: { id: true, authorId: true } },
       items: { select: { id: true, originItemId: true, inheritedFromItemId: true, origin: { select: { outfit: { select: { authorId: true } } } } } },
     } });
-    if (seen?.authorId !== userId) {
-      await this.access.visibleOutfit(id, userId); // 404 si la tenue est invisible pour l'appelant
-      throw new Problem(403, 'FORBIDDEN', 'Seul l\'auteur peut supprimer cette tenue');
-    }
+    if (seen?.authorId !== userId) return undefined;
     const kept = seen.items.find((i) => i.inheritedFromItemId);
     const carried = kept?.originItemId && kept.origin?.outfit.authorId ? { recipientId: kept.origin.outfit.authorId, originItemId: kept.originItemId } : null;
-    let parentId: string | null = null;
+    let parentId: string | null | undefined;
     const files = await retryOnConflict(() => this.db.$transaction(async (tx) => {
       if (seen.parent?.authorId) await this.notes.lockMutations(tx, seen.parent.authorId, seen.parent.id);
       if (carried) await this.notes.lockPiece(tx, carried.recipientId, carried.originItemId);
-      await this.progress.lockActive(tx, userId);
+      // Un compte en cours d'effacement n'est plus actif.
+      await (reason === 'ACCOUNT_DELETED' ? this.progress.lock(tx, userId) : this.progress.lockActive(tx, userId));
       await tx.$queryRaw`SELECT 1 AS ok FROM lineages WHERE root_outfit_id = ${seen.rootId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT 1 AS ok FROM outfits WHERE id = ANY(${seen.path}::uuid[]) ORDER BY id FOR UPDATE`;
       const o = await tx.outfit.findUnique({ where: { id }, select: { authorId: true, parentId: true } });
-      if (o?.authorId !== userId) throw notFoundOutfit(); // suppression simultanée
+      parentId = undefined;
+      if (o?.authorId !== userId) return [];
       parentId = o.parentId;
       // Les ancêtres fantômes devenus feuilles partent avec la tenue : leurs pièces sont verrouillées aussi.
       const items = await tx.outfitItem.findMany({
@@ -270,14 +281,14 @@ export class OutfitsService {
       if (carried) await this.notes.retractPiece(tx, carried.recipientId, carried.originItemId, id);
       // Pièces introduites par cette tenue : leur suite ne concerne plus son auteur.
       await tx.notification.deleteMany({ where: { recipientId: userId, groupKey: { in: seen.items.map((i) => pieceKey(i.id)) } } });
-      const renders = await tx.$queryRaw<{ key: string }[]>`SELECT key FROM outfit_delete(${id}::uuid, 'AUTHOR_DELETED_OUTFIT'::ghost_reason) AS key`;
+      const renders = await tx.$queryRaw<{ key: string }[]>`SELECT key FROM outfit_delete(${id}::uuid, ${reason}::ghost_reason) AS key`;
       // Sans effet si la lignée entière a disparu. Appels isolés : les triggers ont déjà ajusté les enfants directs.
       await tx.$executeRaw`SELECT lineage_refresh_descendants(${seen.rootId}::uuid)`;
       await tx.$executeRaw`SELECT lineage_refresh_stats(${seen.rootId}::uuid)`;
       return [...renders.map((r) => r.key), ...await releaseImported(tx, garmentIds)];
     }, TX));
     eraseFiles(files);
-    if (parentId) this.limiter.startCooldown(userId, parentId);
+    return parentId;
   }
 
   private async viewerFlags(viewerId: string | undefined, ids: string[]) {

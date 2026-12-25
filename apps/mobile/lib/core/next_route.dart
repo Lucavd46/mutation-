@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'api.dart';
 
 /// Écrans sur lesquels un invité peut atterrir après son inscription ou sa connexion.
-const _allowed = {'mutate', 'lineage', 'user', 'drop', 'saves', 'wardrobe', 'progress', 'collections', 'blocked'};
+const _allowed = {'mutate', 'lineage', 'piece', 'user', 'drop', 'saves', 'wardrobe', 'progress', 'collections', 'blocked'};
 
 /// Destination `next` seulement si elle est interne et connue : jamais d'adresse externe ni de boucle vers l'authentification.
 String? safeNext(String? raw) {

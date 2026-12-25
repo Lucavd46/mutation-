@@ -65,3 +65,14 @@ Copier `build/app/outputs/flutter-apk/app-release.apk` sur les deux téléphones
 2. Sur le second, ouvrir le Daily Drop dans le fil. Publier une mutation avec la pièce imposée, puis revenir au défi. Le bouton doit ouvrir la participation existante.
 3. Sur le premier, consulter les participations visibles du jour. Sur le second, ouvrir **Profil → Progression** deux fois et vérifier que les XP et les badges ne sont pas crédités une seconde fois.
 4. Le défi change à 19 h en heure de Paris. Après la clôture, la tenue est accessible par les archives. Une tentative de validation depuis un ancien écran doit indiquer que le défi est terminé.
+
+## 7. Vérifier le sprint 4 (0.6.0)
+
+Mettre à jour le serveur et les deux téléphones : la page Pièce a besoin de l'API 0.6.0.
+
+1. Téléphone 1, compte A : publier une tenue. Téléphone 2, compte B : la muter en gardant le pantalon. A reçoit « a muté ta tenue ».
+2. Sur le téléphone 2, passer sur un compte C et muter la tenue de B en gardant le même pantalon. A reçoit une seule nouvelle ligne : sa pièce est passée en G2.
+3. Compte A : toucher cette alerte. La page montre les trois porteurs. **PRENDRE LE RELAIS** ouvre le studio avec le pantalon déjà gardé.
+4. Dans le fil, toucher la pièce HÉRITÉE d'une tenue : sa vie s'ouvre.
+5. Daily Drop : **PRENDRE LE RELAIS** n'apparaît qu'après une première participation. Le lendemain après 19 h, la carte « Hier » affiche le résultat et ta place.
+6. Profil → Réglages : couper « Nouvelles de tes pièces », refaire l'étape 2 avec un autre compte et vérifier qu'aucune alerte de pièce n'arrive.

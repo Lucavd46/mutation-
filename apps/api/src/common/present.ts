@@ -66,7 +66,7 @@ export class Present {
       items: items.map((i: any) => ({
         id: i.id, garment: this.garment(i.garment, ghost), role: i.isMain ? 'principal' : 'secondary',
         transform: { x: i.posX, y: i.posY, scale: i.scale, rotation: i.rotationDeg, z: i.zIndex },
-        isInherited: !!i.inheritedFromItemId,
+        isInherited: !!i.inheritedFromItemId, originItemId: i.originItemId,
         survivalStreak: i.inheritedFromItemId ? i.survivalGenerations - 1 : 0,
       })),
       parentId: o.parentId, rootId: o.rootId, lineageCode: o.root?.lineage?.code ?? o.lineage?.code ?? null,

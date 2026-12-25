@@ -1,4 +1,20 @@
-# PROGRESS — 24/12/2026
+# PROGRESS — 25/12/2026
+
+## Sprint 4, noyau 1 à 3 · version 0.6.0
+
+| Critère de validation (`docs/SPRINT4_PROPOSITION.md`) | Preuve |
+|---|---|
+| G0 → G5 à 6 comptes : une ligne à jour, aucun doublon | `pieces.e2e.spec.ts` |
+| Aucune alerte entre comptes bloqués, pseudo masqué, réglage | idem, plus la tournée des écrans |
+| 25 générations affichées entières | 26 côté API, 25 côté écran (`piece_test.dart`) |
+| Porteur privé, bloqué ou supprimé : place gardée, rien d'autre | API et écran |
+| Pièce importée : aucun dressing révélé | API |
+| p95 < 300 ms sur 10 000 tenues | page Pièce 55 à 72 ms, héritiers 73 ms, relais 39 ms, Drop 30 ms (PostgreSQL 16, machine de développement, un arbre de 204 générations) |
+| Relais en 2 appuis | parcours social réel |
+| Deux relais simultanés acceptés, récapitulatif stable et égal au SQL | API |
+| ≥ 40 % d'alertes ouvertes en 24 h, ≥ 40 % de relais au Drop | **non mesurable avant le test privé** ; les données sont enregistrées |
+
+Tests : 81 API, 143 Flutter. Parcours social et tournée des écrans verts sous Linux (95 captures par format) ; résultat sur émulateur Android dans la PR. Non vérifié : vrai téléphone.
 
 ## Reprise du sprint 3 · version 0.5.1
 

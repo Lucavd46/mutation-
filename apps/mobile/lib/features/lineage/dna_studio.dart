@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
@@ -12,6 +13,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import '../piece/piece_screen.dart' show pieceRoute;
 import 'transmission.dart';
 
 class DnaTools extends StatelessWidget {
@@ -51,6 +53,23 @@ class DnaTools extends StatelessWidget {
       );
     }
 
+    // Les pièces transmises par la tenue sélectionnée, sinon toutes celles de l'arbre affiché ;
+    // une seule entrée par pièce, la branche la plus longue.
+    final here = options.where((p) => p.steps.any((n) => n.id == selected));
+    final pieces = <String, Transmission>{};
+    for (final p in here.isEmpty ? options : here) {
+      if (p.originId != null) pieces.putIfAbsent(p.originId!, () => p);
+    }
+    Future<void> openPiece(bool replay) async {
+      final id = pieces.length == 1 ? pieces.keys.first : await _pickPiece(context, pieces);
+      if (id == null || !context.mounted) return;
+      final path = pieces[id]!;
+      final through = path.steps.any((n) => n.id == selected) ? selected : path.steps.last.id;
+      unawaited(context.push(replay
+          ? Uri(path: '/piece/$id/replay', queryParameters: {'through': through}).toString()
+          : pieceRoute(id, through)));
+    }
+
     Widget action(String id, String label, IconData icon, VoidCallback onTap) {
       return Expanded(
         child: TextButton(
@@ -84,7 +103,7 @@ class DnaTools extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.all(8),
             child: Text(
-              'Le passeport et le replay se débloquent dès la première transmission visible.',
+              'La vie de la pièce et le replay se débloquent dès la première transmission visible.',
               style: MuText.sm,
               textAlign: TextAlign.center,
             ),
@@ -101,36 +120,13 @@ class DnaTools extends StatelessWidget {
                   _Journey(
                     paths: options,
                     selected: selected,
-                    mode: _Mode.compare,
                   ),
                 ),
               ),
-              action(
-                'passport',
-                'Passeport',
-                Icons.book_outlined,
-                () => open(
-                  'PASSEPORT',
-                  _Journey(
-                    paths: options,
-                    selected: selected,
-                    mode: _Mode.passport,
-                  ),
-                ),
-              ),
-              action(
-                'replay',
-                'Replay',
-                Icons.play_circle_outline,
-                () => open(
-                  'SURVIVOR',
-                  _Journey(
-                    paths: options,
-                    selected: selected,
-                    mode: _Mode.replay,
-                  ),
-                ),
-              ),
+              if (pieces.isNotEmpty) ...[
+                action('piece', 'Pièce', Icons.checkroom, () => openPiece(false)),
+                action('replay', 'Replay', Icons.play_circle_outline, () => openPiece(true)),
+              ],
             ],
             if (current != null && current.exportable)
               action(
@@ -146,17 +142,41 @@ class DnaTools extends StatelessWidget {
   }
 }
 
-enum _Mode { compare, passport, replay }
+Future<String?> _pickPiece(BuildContext context, Map<String, Transmission> pieces) => showModalBottomSheet<String>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: MuColors.s1,
+      shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          children: [
+            const Text('QUELLE PIÈCE ?', style: MuText.d3),
+            const SizedBox(height: 8),
+            for (final MapEntry(key: id, value: p) in pieces.entries)
+              ListTile(
+                key: Key('dna.pick.$id'),
+                contentPadding: EdgeInsets.zero,
+                minTileHeight: 56,
+                title: Text(p.garment.name, style: MuText.h2),
+                subtitle: Text(p.span, style: MuText.sm),
+                trailing: const Icon(Icons.arrow_forward),
+                onTap: () => Navigator.pop(ctx, id),
+              ),
+          ],
+        ),
+      ),
+    );
 
 class _Journey extends StatefulWidget {
   const _Journey({
     required this.paths,
     required this.selected,
-    required this.mode,
   });
   final List<Transmission> paths;
   final String selected;
-  final _Mode mode;
   @override
   State<_Journey> createState() => _JourneyState();
 }
@@ -195,15 +215,11 @@ class _JourneyState extends State<_Journey> {
           style: MuText.mono.copyWith(color: MuColors.acc),
         ),
         const SizedBox(height: 16),
-        switch (widget.mode) {
-          _Mode.compare => _Compare(
-            key: ValueKey(index),
-            path: path,
-            selected: widget.selected,
-          ),
-          _Mode.passport => _Passport(path: path),
-          _Mode.replay => _Replay(key: ValueKey(index), path: path),
-        },
+        _Compare(
+          key: ValueKey(index),
+          path: path,
+          selected: widget.selected,
+        ),
       ],
     );
   }
@@ -338,219 +354,6 @@ class _CompareState extends State<_Compare> {
         for (final p in a.pieces)
           if (!b.pieces.any((q) => p.garment.id == q.garment.id))
             Text('−  ${p.garment.name}', style: MuText.sm),
-      ],
-    );
-  }
-}
-
-class _Passport extends StatelessWidget {
-  const _Passport({required this.path});
-  final Transmission path;
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final (i, n) in path.steps.indexed)
-          Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: MuColors.s1,
-              border: Border.all(color: MuColors.line2),
-            ),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 76,
-                  height: 100,
-                  child: FlatLay(placements: n.placements, pieces: n.pieces, compact: true, marks: false),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'G${n.generation}',
-                        style: MuText.d2.copyWith(color: MuColors.acc),
-                      ),
-                      Text(
-                        '@${n.author?.handle ?? "anonyme"}',
-                        style: MuText.body,
-                      ),
-                      Text(
-                        i == 0
-                            ? 'DÉPART VISIBLE'
-                            : 'TRANSMISSION ${i.toString().padLeft(2, '0')}',
-                        style: MuText.mono,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Replay extends ConsumerStatefulWidget {
-  const _Replay({super.key, required this.path});
-  final Transmission path;
-  @override
-  ConsumerState<_Replay> createState() => _ReplayState();
-}
-
-class _ReplayState extends ConsumerState<_Replay> {
-  int frame = 0;
-  Timer? timer;
-  List<LineageNode> get steps => widget.path.steps;
-  bool get last => frame == steps.length - 1;
-
-  void stop() {
-    timer?.cancel();
-    timer = null;
-  }
-
-  void toggle() {
-    setState(() {
-      if (timer != null) {
-        stop();
-        return;
-      }
-      if (last) frame = 0;
-      timer = Timer.periodic(const Duration(milliseconds: 1500), (_) {
-        setState(() {
-          frame++;
-          if (last) stop();
-        });
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    stop();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final n = steps[frame];
-    final hero = widget.path.garment;
-    final rest = n.pieces.where((p) => p.garment.id != hero.id).toList();
-    Widget render(Garment garment, {bool kept = false}) => FlatLayPiece(
-      piece: Piece(garment: garment, isInherited: kept),
-      url: garment.imagePath == null
-          ? null
-          : ref.watch(apiProvider).imageUrl(garment.imagePath!),
-      highlight: kept,
-      compact: true,
-    );
-    return Column(
-      children: [
-        AspectRatio(
-          aspectRatio: .94,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Positioned.fill(child: FlatLayBackground()),
-              const Positioned.fill(child: FlatLayMarks()),
-              Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 320),
-                  child: Column(
-                    key: ValueKey(frame),
-                    children: [
-                      for (final row in [0, 1]) ...[
-                        if (row == 1) const Spacer(flex: 5),
-                        Expanded(
-                          flex: 3,
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              for (final (i, p) in rest.indexed)
-                                if (i % 2 == row)
-                                  Flexible(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(8),
-                                      child: render(p.garment),
-                                    ),
-                                  ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              FractionallySizedBox(
-                widthFactor: .55,
-                heightFactor: .43,
-                child: render(hero, kept: true),
-              ),
-            ],
-          ),
-        ),
-        LinearProgressIndicator(
-          value: (frame + 1) / steps.length,
-          semanticsLabel: 'Progression du replay',
-        ),
-        const SizedBox(height: 12),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            'G${n.generation}  /  @${n.author?.handle ?? "anonyme"}',
-            style: MuText.h2,
-          ),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            IconButton(
-              tooltip: 'Précédente',
-              onPressed: frame == 0
-                  ? null
-                  : () => setState(() {
-                      stop();
-                      frame--;
-                    }),
-              icon: const Icon(Icons.skip_previous),
-            ),
-            IconButton(
-              key: const Key('dna.play'),
-              tooltip: timer != null
-                  ? 'Pause'
-                  : last
-                  ? 'Rejouer'
-                  : 'Lire',
-              onPressed: toggle,
-              iconSize: 40,
-              color: MuColors.acc,
-              icon: Icon(
-                timer != null
-                    ? Icons.pause_circle
-                    : last
-                    ? Icons.replay
-                    : Icons.play_circle,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Suivante',
-              onPressed: last
-                  ? null
-                  : () => setState(() {
-                      stop();
-                      frame++;
-                    }),
-              icon: const Icon(Icons.skip_next),
-            ),
-          ],
-        ),
       ],
     );
   }

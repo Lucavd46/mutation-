@@ -46,6 +46,8 @@ class _Api extends Api {
   }
 
   @override
+  Future<Map<String, dynamic>> pastDrops({String? cursor, int? limit}) async => {'data': [], 'page': {'nextCursor': null}};
+  @override
   Future<Outfit> outfit(String id) async => Outfit.fromJson(_root);
   @override
   Future<List<Garment>> catalog() async => [Garment.fromJson(_garment)];
@@ -128,7 +130,7 @@ void main() {
 
   testWidgets('Participation supprimée à l’instant : le Drop le dit au lieu de laisser composer pour rien', (t) async {
     await _pump(t, const DropScreen(), _Api()..reason = 'cooldown');
-    expect(find.text('Participer'), findsNothing);
+    expect(find.textContaining(RegExp('Partir de la racine', caseSensitive: false)), findsNothing);
     expect(find.textContaining(RegExp('10 minutes', caseSensitive: false)), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });

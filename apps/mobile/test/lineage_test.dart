@@ -2,6 +2,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mutation/core/api.dart';
 import 'package:mutation/core/models.dart';
@@ -35,7 +36,7 @@ Map<String, dynamic> _node(
     'author': {'id': id, 'handle': 'stylist$id'},
     if (kept) 'inheritedGarment': garment,
     'pieces': [
-      {'garment': garment, 'isInherited': kept},
+      {'garment': garment, 'isInherited': kept, 'originItemId': 'piece-j1'},
       {
         'garment': {
           'id': 'tee$id',
@@ -108,7 +109,7 @@ void main() {
   });
 
   testWidgets(
-    'L’arbre pagine, compare, rejoue puis propose un poster anonyme',
+    'L’arbre pagine, compare, mène à la vie de la pièce puis propose un poster anonyme',
     (t) async {
       t.view.physicalSize = const Size(390, 850);
       t.view.devicePixelRatio = 1;
@@ -117,9 +118,13 @@ void main() {
       await t.pumpWidget(
         ProviderScope(
           overrides: [apiProvider.overrideWithValue(api)],
-          child: MaterialApp(
+          child: MaterialApp.router(
             theme: buildTheme(),
-            home: const LineageScreen(outfitId: 'a'),
+            routerConfig: GoRouter(routes: [
+              GoRoute(path: '/', builder: (_, _) => const LineageScreen(outfitId: 'a')),
+              GoRoute(path: '/piece/:id', builder: (_, s) => Scaffold(body: Text('ICI ${s.uri}'))),
+              GoRoute(path: '/piece/:id/replay', builder: (_, s) => Scaffold(body: Text('ICI ${s.uri}'))),
+            ]),
           ),
         ),
       );
@@ -142,15 +147,11 @@ void main() {
       expect(find.byKey(const Key('dna.slider')), findsOneWidget);
       expect(find.text('+  Tee c'), findsOneWidget);
       await back();
-      await tap('dna.passport');
-      expect(find.text('TRANSMISSION 02'), findsOneWidget);
+      await tap('dna.piece');
+      expect(find.text('ICI /piece/piece-j1?through=a'), findsOneWidget);
       await back();
       await tap('dna.replay');
-      await t.tap(find.byKey(const Key('dna.play')));
-      await t.pump(const Duration(milliseconds: 1550));
-      expect(find.text('G1  /  @stylistb'), findsOneWidget);
-      await t.pump(const Duration(milliseconds: 1550));
-      expect(find.text('G2  /  @stylistc'), findsOneWidget);
+      expect(find.text('ICI /piece/piece-j1/replay?through=a'), findsOneWidget);
       await back();
       await tap('dna.poster');
       expect(find.textContaining('@stylist'), findsNothing);

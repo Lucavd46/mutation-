@@ -67,13 +67,15 @@ class UserSummary {
 }
 
 class Piece {
-  Piece({required this.garment, required this.isInherited, this.survivalStreak = 0, this.itemId, this.transform});
+  Piece({required this.garment, required this.isInherited, this.survivalStreak = 0, this.itemId, this.originId, this.transform});
   final Garment garment;
   /// Transformation enregistrée (x, y, scale, rotation, z) — null pour les anciennes tenues.
   final Map<String, dynamic>? transform;
   final bool isInherited;
   final int survivalStreak;
   final String? itemId;
+  /// Identité de la pièce dans la lignée, commune à tous ses porteurs : ouvre `/piece/{originId}` (D-050).
+  final String? originId;
 }
 
 List<Placement>? _placements(bool freeLayout, List<Piece> pieces) => freeLayout
@@ -126,6 +128,7 @@ class Outfit {
             isInherited: i['isInherited'] == true,
             survivalStreak: (i['survivalStreak'] ?? 0) as int,
             itemId: i['id'] as String?,
+            originId: i['originItemId'] as String?,
             transform: (i['transform'] as Map?)?.cast<String, dynamic>(),
           ),
       ],
@@ -184,7 +187,7 @@ class LineageNode {
         descendants: (j['descendantsCount'] ?? 0) as int,
         pieces: [
           for (final p in (j['pieces'] as List? ?? const []))
-            Piece(garment: Garment.fromJson(p['garment'] as Map<String, dynamic>), isInherited: p['isInherited'] == true, transform: (p['transform'] as Map?)?.cast<String, dynamic>()),
+            Piece(garment: Garment.fromJson(p['garment'] as Map<String, dynamic>), isInherited: p['isInherited'] == true, originId: p['originItemId'] as String?, transform: (p['transform'] as Map?)?.cast<String, dynamic>()),
         ],
       );
 }
@@ -206,6 +209,40 @@ class Lineage {
         descendants: [for (final d in (j['descendants'] as Map)['nodes'] as List) LineageNode.fromJson(d as Map<String, dynamic>)],
         stats: (j['stats'] as Map<String, dynamic>?) ?? const {},
       );
+}
+
+/// Un porteur de la pièce (`GET /pieces/{id}`) : `heirs` > 1 = bifurcation.
+typedef PieceStep = ({LineageNode node, int heirs});
+typedef PieceHeir = ({String outfitId, UserSummary? author, int generation, int reaches});
+typedef DropRelay = ({Outfit outfit, String reason});
+
+UserSummary? _author(Object? j) => j == null ? null : UserSummary.fromJson(j as Map<String, dynamic>);
+
+/// Une page de la vie d'une pièce, le long d'une branche.
+class PieceLife {
+  PieceLife.fromJson(Map<String, dynamic> j)
+      : id = j['id'] as String,
+        garment = Garment.fromJson(j['garment'] as Map<String, dynamic>),
+        introducedBy = _author(j['introducedBy']['author']),
+        introducedIn = j['introducedBy']['generation'] as int,
+        generations = j['stats']['generations'] as int,
+        stylists = j['stats']['stylists'] as int,
+        branches = j['stats']['branches'] as int,
+        steps = [for (final n in j['steps']['nodes'] as List) (node: LineageNode.fromJson(n as Map<String, dynamic>), heirs: n['heirsCount'] as int)],
+        nextCursor = j['steps']['page']['nextCursor'] as String?,
+        endOutfitId = j['end']['outfitId'] as String,
+        endAuthor = _author(j['end']['author']),
+        canRelay = j['end']['canRelay'] == true,
+        relayReason = j['end']['reason'] as String?,
+        myMutationId = j['end']['myMutationId'] as String?;
+  final String id, endOutfitId;
+  final Garment garment;
+  /// Nul si la tenue d'introduction est masquée pour ce lecteur, ou supprimée.
+  final UserSummary? introducedBy, endAuthor;
+  final int introducedIn, generations, stylists, branches;
+  final List<PieceStep> steps;
+  final String? nextCursor, relayReason, myMutationId;
+  final bool canRelay;
 }
 
 class Me {
@@ -293,13 +330,15 @@ class PublicProfile {
 
 /// Notification interne persistante (`GET /notifications`).
 class AppNotification {
-  AppNotification({required this.id, required this.type, required this.read, required this.groupCount, required this.actor, required this.outfitId, required this.data, required this.createdAt});
+  AppNotification({required this.id, required this.type, required this.read, required this.groupCount, required this.actor, required this.outfitId, required this.data, required this.createdAt, this.thumbnail});
   final String id, type;
   bool read;
   final int groupCount;
   final UserSummary? actor;
-  final String? outfitId;
+  final String? outfitId, thumbnail;
   final Map<String, dynamic> data;
+  /// Pièce dont on ouvre la vie (alerte `piece_survival`).
+  String? get pieceId => data['originItemId'] as String?;
   final DateTime createdAt;
   /// Tenue dont on ouvre la lignée (null pour un abonnement).
   String? get lineageOutfitId => (data['lineageOutfitId'] as String?) ?? outfitId;
@@ -308,6 +347,7 @@ class AppNotification {
         actor: (j['actors'] as List? ?? const []).isEmpty ? null : UserSummary.fromJson((j['actors'] as List).first as Map<String, dynamic>),
         outfitId: j['outfitId'] as String?, data: ((j['data'] as Map?) ?? const {}).cast<String, dynamic>(),
         createdAt: DateTime.parse(j['createdAt'] as String),
+        thumbnail: (j['thumbnail'] as Map?)?['variants']?['medium'] as String?,
       );
 }
 

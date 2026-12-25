@@ -138,13 +138,20 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-/// Réglages du compte : confidentialité, comptes bloqués, déconnexion.
+/// Vrai si les alertes de pièce sont reçues.
+final _pieceAlertsProvider = FutureProvider.autoDispose<bool>((ref) async {
+  ref.watch(accountIdProvider);
+  return (await ref.read(apiProvider).settings())['notifications']['pieceSurvival'] == true;
+});
+
+/// Réglages du compte : confidentialité, alertes, comptes bloqués, déconnexion.
 class _Settings extends ConsumerWidget {
   const _Settings({required this.onBlocked, required this.onLogout});
   final VoidCallback onBlocked, onLogout;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pr = ref.watch(myProfileProvider).value;
+    final alerts = ref.watch(_pieceAlertsProvider);
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
@@ -163,6 +170,21 @@ class _Settings extends ConsumerWidget {
               onChanged: pr == null ? null : (v) async {
                 try { await ref.read(apiProvider).updateProfile(isPrivate: v); } catch (e) { if (context.mounted) showError(context, e.toString()); }
                 ref.invalidate(myProfileProvider);
+              },
+            ),
+          ),
+          Semantics(
+            toggled: alerts.value ?? false,
+            child: SwitchListTile(
+              key: const Key('settings.pieceSurvival'),
+              contentPadding: EdgeInsets.zero,
+              activeThumbColor: MuColors.acc,
+              title: const Text('Nouvelles de tes pièces', style: MuText.body),
+              subtitle: Text(alerts.hasError ? 'Réglage indisponible pour le moment.' : 'Une alerte quand une pièce que tu as introduite passe à un autre styliste.', style: MuText.sm),
+              value: alerts.value ?? false,
+              onChanged: alerts.value == null ? null : (v) async {
+                try { await ref.read(apiProvider).updateSettings({'notifications': {'pieceSurvival': v}}); } catch (e) { if (context.mounted) showError(context, e.toString()); }
+                ref.invalidate(_pieceAlertsProvider);
               },
             ),
           ),

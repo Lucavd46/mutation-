@@ -8,6 +8,7 @@ import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 import '../drop/drop_screen.dart';
+import '../piece/piece_screen.dart' show pieceTap;
 import '../social/outfit_actions.dart';
 
 /// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTER.
@@ -204,7 +205,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     return Stack(fit: StackFit.expand, children: [
       const FlatLayBackground(),
       const FlatLayMarks(),
-      Padding(padding: const EdgeInsets.fromLTRB(8, 12, 72, 104), child: FlatLay(pieces: o.pieces, placements: o.placements, marks: false, background: false)),
+      Padding(padding: const EdgeInsets.fromLTRB(8, 12, 72, 104), child: FlatLay(pieces: o.pieces, placements: o.placements, marks: false, background: false, onInheritedTap: pieceTap(context, o.inherited, o.id))),
       const Align(alignment: Alignment.bottomCenter, child: IgnorePointer(child: SizedBox(height: 200, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xEB080808), Color(0xB3080808), Color(0x00080808)], stops: [0, .55, 1])))))),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),

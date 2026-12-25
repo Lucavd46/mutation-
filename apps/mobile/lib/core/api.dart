@@ -230,8 +230,8 @@ class Api {
   Future<Map<String, dynamic>> currentDrop() => _wrap(() async =>
       (await _dio.get('/daily-drops/current')).data as Map<String, dynamic>);
 
-  Future<Map<String, dynamic>> pastDrops({String? cursor}) => _wrap(() async =>
-      (await _dio.get('/daily-drops', queryParameters: {'cursor': ?cursor})).data as Map<String, dynamic>);
+  Future<Map<String, dynamic>> pastDrops({String? cursor, int? limit}) => _wrap(() async =>
+      (await _dio.get('/daily-drops', queryParameters: {'cursor': ?cursor, 'limit': ?limit})).data as Map<String, dynamic>);
 
   Future<Map<String, dynamic>> progress() => _wrap(() async =>
       (await _dio.get('/me/progress')).data as Map<String, dynamic>);
@@ -303,6 +303,29 @@ class Api {
         });
         return Lineage.fromJson(r.data as Map<String, dynamic>);
       });
+
+  // --- La vie d'une pièce (sprint 4) ---
+  Future<PieceLife> piece(String id, {String? through, String? cursor, int limit = 30}) => _wrap(() async =>
+      PieceLife.fromJson((await _dio.get('/pieces/$id', queryParameters: {'limit': limit, 'through': ?through, 'cursor': ?cursor})).data as Map<String, dynamic>));
+
+  /// Ceux qui ont gardé la pièce juste après [outfitId].
+  Future<(List<PieceHeir>, String?)> heirs(String id, String outfitId, {String? cursor}) => _wrap(() async {
+        final r = await _dio.get('/pieces/$id/heirs/$outfitId', queryParameters: {'cursor': ?cursor});
+        return ([
+          for (final h in r.data['data'] as List)
+            (outfitId: h['outfitId'] as String, generation: h['generation'] as int, reaches: h['reachesGeneration'] as int,
+                author: h['author'] == null ? null : UserSummary.fromJson(h['author'] as Map<String, dynamic>)),
+        ], r.data['page']['nextCursor'] as String?);
+      });
+
+  /// Bouts de chaîne à reprendre dans le Drop en cours (trois au plus).
+  Future<List<DropRelay>> dropRelays(String dropId) => _wrap(() async {
+        final r = await _dio.get('/daily-drops/$dropId/relays');
+        return [for (final x in r.data['data'] as List) (outfit: Outfit.fromJson(x['outfit'] as Map<String, dynamic>), reason: x['reason'] as String)];
+      });
+
+  Future<Map<String, dynamic>> settings() => _wrap(() async => (await _dio.get('/me/settings')).data as Map<String, dynamic>);
+  Future<void> updateSettings(Map<String, dynamic> patch) => _wrap(() async => _dio.patch('/me/settings', data: patch));
 
   // --- Social (sprint 3) ---
   Future<void> setLike(String outfitId, bool on) => _wrap(() async => on ? _dio.put('/outfits/$outfitId/like') : _dio.delete('/outfits/$outfitId/like'));

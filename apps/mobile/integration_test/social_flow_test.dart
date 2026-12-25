@@ -164,8 +164,8 @@ void main() {
     await typeKey(t, 'login.password', 'mot-de-passe-e2e');
     await tapKey(t, 'login.submit');
     await pumpUntil(t, find.byKey(const Key('nav.3')));
-    // 3 notifications non lues : abonnement, like, mutation
-    await pumpUntil(t, find.descendant(of: find.byKey(const Key('nav.badge.3')), matching: find.text('3')));
+    // 4 notifications non lues : abonnement, like, mutation, et le pantalon passé en G2 chez Yuki
+    await pumpUntil(t, find.descendant(of: find.byKey(const Key('nav.badge.3')), matching: find.text('4')));
     await shot(t, '05-badge-alertes');
     await tapKey(t, 'nav.3');
     final mutated = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.'));
@@ -187,6 +187,38 @@ void main() {
     await shot(t, '07b-poster');
     await goBack(t);
     debugPrint('ÉTAPE 5 notifications + arbre + poster OK');
+    await goBack(t);
+
+    // --- Sprint 4 : l'alerte ouvre la vie du pantalon, le relais s'ouvre avec la pièce déjà gardée
+    final survived = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.piece_survival.'));
+    await pumpUntil(t, survived);
+    expect(find.textContaining('est passée en G2, portée par @${yuki['handle']}'), findsOneWidget);
+    await t.tap(survived.first);
+    await pumpUntil(t, find.byKey(const Key('piece.relay')));
+    expect(find.text('Introduite par @${luca['handle']} en G0'), findsOneWidget);
+    expect(find.text('3 GÉNÉRATIONS · 3 STYLISTES'), findsOneWidget);
+    await shot(t, '11-vie-de-la-piece');
+    for (final i in [0, 1, 2]) {
+      await t.scrollUntilVisible(find.byKey(Key('piece.step.$i')), 200, scrollable: find.descendant(of: find.byKey(const Key('piece.scroll')), matching: find.byType(Scrollable)).first);
+    }
+    expect(find.text('Portée en dernier par @${yuki['handle']}'), findsOneWidget);
+    await shot(t, '12-dernier-porteur');
+    await tapKey(t, 'piece.relay');
+    await pumpUntil(t, find.byKey(const Key('builder.grid')));
+    expect(find.text('GARDE UNE PIÈCE'), findsNothing);
+    final g3Ids = {...g1Ids, yTop, yShoes};
+    for (final fam in ['TOP', 'FOOTWEAR']) {
+      await pickGarment(t, catalog.firstWhere((g) => g['family'] == fam && !g3Ids.contains(g['id']) && !parentIds.contains(g['id'])));
+    }
+    await shot(t, '13-relais-studio');
+    await tapKey(t, 'builder.publish');
+    await pumpUntil(t, find.byKey(const Key('lineage.code')));
+    final life = (await dio.get('/pieces/${(g2r.data['items'] as List).firstWhere((i) => i['isInherited'] == true)['originItemId']}')).data;
+    expect([for (final s in life['steps']['nodes'] as List) s['author']['handle']], [luca['handle'], enzoHandle, yuki['handle'], luca['handle']]);
+    debugPrint('ÉTAPE 5b vie de la pièce + relais publié en G3 OK');
+    await goBack(t); // l'arbre se ferme ; la page Pièce, relue, montre la reprise
+    await pumpUntil(t, find.byKey(const Key('piece.reason')));
+    await shot(t, '14-relais-pris');
     await goBack(t);
 
     // --- Relance de l'application : session, notifications lues et abonnés persistés

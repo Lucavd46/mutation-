@@ -9,6 +9,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import '../piece/piece_screen.dart' show pieceTap;
 import '../social/outfit_actions.dart';
 import '../social/social_screens.dart';
 import 'dna_studio.dart';
@@ -460,6 +461,9 @@ Future<void> _openNode(
   final me = ref.read(accountIdProvider);
   final loggedIn = me != null;
   final mine = loggedIn && o.author?.id == me;
+  final toPiece = pieceTap(context, o.inherited, o.id);
+  // La fiche se referme avant d'ouvrir la page de la pièce.
+  final openPiece = toPiece == null ? null : () { Navigator.pop(context); toPiece(); };
   await showModalBottomSheet<void>(
     context: context,
     backgroundColor: MuColors.s1,
@@ -507,12 +511,17 @@ Future<void> _openNode(
                 ],
               ),
               if (o.inherited != null)
-                Text(
-                  'Garde : ${o.inherited!.garment.name}${o.inherited!.survivalStreak > 1 ? ' · survie ×${o.inherited!.survivalStreak}' : ''}',
-                  style: MuText.mono.copyWith(color: MuColors.acc),
+                TextButton(
+                  key: const Key('sheet.piece'),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+                  onPressed: openPiece,
+                  child: Text(
+                    'Garde : ${o.inherited!.garment.name}${o.inherited!.survivalStreak > 1 ? ' · survie ×${o.inherited!.survivalStreak}' : ''}\u00a0→',
+                    style: MuText.mono.copyWith(color: MuColors.acc),
+                  ),
                 ),
               const SizedBox(height: 10),
-              SizedBox(height: 260, child: FlatLay(placements: o.placements, pieces: o.pieces)),
+              SizedBox(height: 260, child: FlatLay(placements: o.placements, pieces: o.pieces, onInheritedTap: openPiece)),
               if ((o.caption ?? '').isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

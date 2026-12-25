@@ -11,10 +11,12 @@ import { RateLimiter, RateLimitGuard } from './common/rate-limit';
 import { OutfitsController } from './outfits/outfits.controller';
 import { OutfitsService } from './outfits/outfits.service';
 import { DailyDrops } from './outfits/daily-drops';
+import { Pieces, PiecesController } from './outfits/pieces';
 import { Progress } from './outfits/progress';
 import { PrismaService } from './prisma.service';
 import { Access } from './social/access';
 import { NotificationsController, NotificationsService } from './social/notifications';
+import { SettingsController, SettingsService } from './social/settings';
 import { SocialController, SocialService } from './social/social';
 import { WardrobeController, WardrobeService } from './social/wardrobe';
 
@@ -24,7 +26,7 @@ class HealthController {
   @Public() @IgnoresToken() @Get('health')
   async health() {
     await this.db.$queryRaw`SELECT 1`;
-    return { status: 'ok', db: 'ok', version: '0.5.1' };
+    return { status: 'ok', db: 'ok', version: '0.6.0' };
   }
 }
 
@@ -38,9 +40,9 @@ function jwtSecret(): string {
 
 @Module({
   imports: [JwtModule.register({ secret: jwtSecret(), signOptions: { algorithm: 'HS256', issuer: 'mutation-api' }, verifyOptions: { issuer: 'mutation-api' } })],
-  controllers: [HealthController, AuthController, CatalogController, OutfitsController, SocialController, NotificationsController, WardrobeController],
+  controllers: [HealthController, AuthController, CatalogController, OutfitsController, SocialController, NotificationsController, WardrobeController, PiecesController, SettingsController],
   providers: [
-    PrismaService, Present, AuthService, OutfitsService, DailyDrops, Progress, Access, NotificationsService, SocialService, WardrobeService, RateLimiter,
+    PrismaService, Present, AuthService, OutfitsService, DailyDrops, Progress, Access, NotificationsService, SocialService, WardrobeService, Pieces, SettingsService, RateLimiter,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_FILTER, useClass: ProblemFilter },

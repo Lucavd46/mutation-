@@ -12,6 +12,8 @@ import 'features/builder/builder_screen.dart';
 import 'features/drop/drop_screen.dart';
 import 'features/feed/feed_screen.dart';
 import 'features/lineage/lineage_screen.dart';
+import 'features/piece/piece_replay.dart';
+import 'features/piece/piece_screen.dart';
 import 'features/profile/profile_screen.dart';
 import 'features/progression/progress_screen.dart';
 import 'features/social/collections_screen.dart';
@@ -72,6 +74,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         dailyDropId: s.uri.queryParameters['dailyDropId'],
         imposedId: s.uri.queryParameters['imposedId'],
         draftId: s.uri.queryParameters['draftId'],
+        keepId: s.uri.queryParameters['keep'],
+      )),
+      GoRoute(path: '/piece/:id', builder: (_, s) => PieceScreen(pieceId: s.pathParameters['id']!, through: s.uri.queryParameters['through'])),
+      GoRoute(path: '/piece/:id/replay', builder: (_, s) => PieceReplayScreen(
+        pieceId: s.pathParameters['id']!,
+        through: s.uri.queryParameters['through'],
+        maxGeneration: int.tryParse(s.uri.queryParameters['max'] ?? ''),
       )),
       GoRoute(path: '/lineage/:id', builder: (_, s) => LineageScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/user/:id', builder: (_, s) => UserProfileScreen(userId: s.pathParameters['id']!)),

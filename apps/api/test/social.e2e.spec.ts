@@ -196,10 +196,12 @@ describe('parcours Luca → Enzo → Yuki', () => {
   });
 
   it('Luca retrouve ses notifications, l\'arbre et les liens parent/enfant', async () => {
-    expect((await call('GET', '/notifications/unread-count', undefined, luca.token)).body.count).toBe(4);
+    expect((await call('GET', '/notifications/unread-count', undefined, luca.token)).body.count).toBe(5);
     const n = await call('GET', '/notifications', undefined, luca.token);
     const types = n.body.data.map((x: any) => x.type);
-    expect(types).toEqual(expect.arrayContaining(['new_follower', 'likes_grouped', 'critique_received', 'outfit_mutated']));
+    expect(types).toEqual(expect.arrayContaining(['new_follower', 'likes_grouped', 'critique_received', 'outfit_mutated', 'piece_survival']));
+    // Sprint 4 : son pantalon est passé en G2 chez Yuki, qui n'a pas muté sa tenue à lui.
+    expect(n.body.data.find((x: any) => x.type === 'piece_survival')).toMatchObject({ actors: [{ handle: yuki.handle }], data: { generation: 2, garmentName: PANTS, lineageOutfitId: g2.id } });
     const mutated = n.body.data.find((x: any) => x.type === 'outfit_mutated');
     expect(mutated.outfitId).toBe(g1.id);
     expect(mutated.deepLink).toBe(`mutation://outfits/${g1.id}/lineage`);
@@ -215,7 +217,7 @@ describe('parcours Luca → Enzo → Yuki', () => {
     expect(tree.body.stats.longestSurvivor.generations).toBe(3);
 
     expect((await call('POST', '/notifications/read', { ids: [mutated.id] }, luca.token)).status).toBe(204);
-    expect((await call('GET', '/notifications/unread-count', undefined, luca.token)).body.count).toBe(3);
+    expect((await call('GET', '/notifications/unread-count', undefined, luca.token)).body.count).toBe(4);
     await call('POST', '/notifications/read', {}, luca.token);
     expect((await call('GET', '/notifications/unread-count', undefined, luca.token)).body.count).toBe(0);
   });

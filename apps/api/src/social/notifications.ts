@@ -5,6 +5,7 @@ import { Present } from '../common/present';
 import { TX } from '../common/retry';
 import { decodeCursor, encodeCursor, queryInt, UUID_RE } from '../common/validate';
 import { AuthUser, CurrentUser } from '../auth/auth.guard';
+import { authorInclude, garmentInclude } from '../outfits/includes';
 import { Access } from './access';
 
 /** Personnes regroupées, gardées dans `payload` et jamais renvoyées au client. */
@@ -13,6 +14,13 @@ const actorsOf = (n: { actorId: string | null; payload: unknown }): string[] =>
   ((n.payload as { actorIds?: string[] } | null)?.actorIds) ?? (n.actorId ? [n.actorId] : []);
 const HOUR = 3600_000;
 const SINGLES_PER_HOUR = 3;
+
+/** Une alerte par pièce et par personne qui l'a introduite (D-050). */
+export const pieceKey = (originItemId: string) => `piece:${originItemId}`;
+/** Porteurs successifs regroupés dans une alerte de pièce : gardés dans `payload`, jamais renvoyés tels quels. */
+interface Step { outfitId: string; actorId: string; generation: number; record: boolean; at: string }
+const MAX_STEPS = 50;
+const stepsOf = (n: { payload: unknown }): Step[] => (n.payload as { steps?: Step[] } | null)?.steps ?? [];
 
 interface Note { recipientId: string | null | undefined; actorId: string; type: NotificationType; outfitId?: string | null; groupKey?: string; data?: Record<string, unknown> }
 
@@ -44,6 +52,71 @@ export class NotificationsService {
         ? { ...base, outfitId: m.outfitId, data: { generation: m.generation, garmentName: m.garmentName, parentId: m.parentId, lineageOutfitId: m.outfitId } }
         : { ...base, groupKey, outfitId: m.parentId, data: { generation: m.generation, garmentName: null, parentId: m.parentId, lineageOutfitId: m.parentId } });
     });
+  }
+
+  /**
+   * Une pièce poursuit sa vie loin de la personne qui l'a introduite. Une seule ligne par pièce, qui suit le dernier
+   * porteur tant qu'elle n'est pas lue. Rien entre comptes bloqués. `outfitId` reste nul en base : la ligne survit
+   * à la suppression d'une des tenues (`retractPiece`).
+   */
+  async pieceCarried(p: { recipientId: string; actorId: string; originItemId: string; outfitId: string; generation: number; survival: number; at: Date }) {
+    const groupKey = pieceKey(p.originItemId);
+    const where = { recipientId: p.recipientId, groupKey, readAt: null };
+    await this.guarded({ recipientId: p.recipientId, actorId: p.actorId, type: 'PIECE_SURVIVAL', groupKey }, async (tx) => {
+      const { recipientId: r, actorId: a } = p;
+      if (await tx.block.count({ where: { OR: [{ blockerId: r, blockedId: a }, { blockerId: a, blockedId: r }] } })) return;
+      if (!await tx.outfit.count({ where: { id: p.outfitId, status: 'PUBLISHED' } })) return; // supprimée entre-temps
+      const further = await tx.outfitItem.count({ where: { originItemId: p.originItemId, outfitId: { not: p.outfitId }, survivalGenerations: { gte: p.survival } } });
+      const open = await tx.notification.findFirst({ where, orderBy: { createdAt: 'desc' } });
+      const steps = [...(open ? stepsOf(open) : []), { outfitId: p.outfitId, actorId: a, generation: p.generation, record: !further, at: p.at.toISOString() }]
+        .sort((x, y) => x.at.localeCompare(y.at)).slice(-MAX_STEPS);
+      const data = this.pieceRow(p.originItemId, steps);
+      if (open) await tx.notification.update({ where: { id: open.id }, data: { ...data, createdAt: new Date() } });
+      else await tx.notification.create({ data: { ...data, recipientId: r, type: 'PIECE_SURVIVAL', groupKey } });
+    });
+  }
+
+  private pieceRow(originItemId: string, steps: Step[]) {
+    const actorIds = [...new Set(steps.map((s) => s.actorId))];
+    return { actorId: steps[steps.length - 1].actorId, groupCount: actorIds.length, payload: { originItemId, steps, actorIds } as unknown as Prisma.InputJsonObject };
+  }
+
+  /** Même règle que `lockMutations`. */
+  lockPiece(tx: Prisma.TransactionClient, recipientId: string, originItemId: string) {
+    return this.lock(tx, recipientId, pieceKey(originItemId));
+  }
+
+  /** Tenue supprimée : elle sort des alertes de la pièce qu'elle portait. */
+  async retractPiece(tx: Prisma.TransactionClient, recipientId: string, originItemId: string, outfitId: string) {
+    for (const n of await tx.notification.findMany({ where: { recipientId, groupKey: pieceKey(originItemId) } })) {
+      const rest = stepsOf(n).filter((s) => s.outfitId !== outfitId);
+      if (!rest.length) await tx.notification.delete({ where: { id: n.id } });
+      else await tx.notification.update({ where: { id: n.id }, data: this.pieceRow(originItemId, rest) });
+    }
+  }
+
+  /** Alertes de pièces : dernier porteur non bloqué, nommé seulement si le lecteur peut ouvrir sa tenue. */
+  private async pieceNews(userId: string, notes: { id: string; type: string; payload: unknown }[], blocked: string[]) {
+    const last = new Map(notes.filter((n) => n.type === 'PIECE_SURVIVAL').flatMap((n) => {
+      const step = stepsOf(n).filter((s) => !blocked.includes(s.actorId)).pop();
+      return step ? [[n.id, { step, originItemId: (n.payload as { originItemId: string }).originItemId }] as const] : [];
+    }));
+    if (!last.size) return new Map();
+    const [viewer, outfits, items] = await Promise.all([
+      this.access.viewer(userId),
+      this.db.outfit.findMany({ where: { id: { in: [...last.values()].map((x) => x.step.outfitId) } }, select: { id: true, status: true, visibility: true, deletedAt: true, authorId: true, author: authorInclude } }),
+      this.db.outfitItem.findMany({ where: { id: { in: [...last.values()].map((x) => x.originItemId) } }, select: { id: true, garment: { include: garmentInclude } } }),
+    ]);
+    return new Map([...last].map(([id, { step, originItemId }]) => {
+      const o = outfits.find((x) => x.id === step.outfitId);
+      const item = items.find((x) => x.id === originItemId);
+      const garment = item ? this.present.garment(item.garment) : null; // le destinataire l'a introduite : il la connaît
+      return [id, {
+        actor: o && this.access.canSee(viewer, o) ? this.present.author(o) : null, outfitId: step.outfitId, thumbnail: garment?.image ?? null,
+        data: { originItemId, generation: step.generation, record: step.record, garmentName: garment?.name ?? null, lineageOutfitId: step.outfitId },
+        deepLink: `mutation://pieces/${originItemId}?through=${step.outfitId}`,
+      }];
+    }));
   }
 
   /** Sans ce verrou, des likes ou des mutations simultanés créent chacun leur ligne. */
@@ -114,8 +187,14 @@ export class NotificationsService {
     const users = new Map((await this.db.user.findMany({
       where: { id: { in: shown.flatMap((x) => x.actorId ?? []) }, status: 'ACTIVE' }, select: { id: true, role: true, profile: true },
     })).map((u) => [u.id, u]));
+    const news = await this.pieceNews(userId, shown.map((x) => x.n), blocked);
     return {
       data: shown.map(({ n, actorId, count }) => {
+        const piece = news.get(n.id);
+        if (piece) {
+          const { actor, ...rest } = piece;
+          return { id: n.id, type: 'piece_survival', createdAt: n.createdAt.toISOString(), read: !!n.readAt, groupCount: count, actors: actor ? [actor] : [], ...rest };
+        }
         const { actorIds: _internal, ...data } = (n.payload ?? {}) as Record<string, unknown>;
         const lineageOf = (data.lineageOutfitId as string | undefined) ?? n.outfitId;
         const actor = actorId ? users.get(actorId) : undefined;

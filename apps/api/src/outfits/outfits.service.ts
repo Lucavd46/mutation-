@@ -9,6 +9,7 @@ import { retryOnConflict, TX } from '../common/retry';
 import { garmentInclude, nodeInclude, outfitInclude } from './includes';
 import { Access, notFoundOutfit, Viewer } from '../social/access';
 import { eraseFiles, releaseImported } from '../social/imported';
+import { awaitingRelay, relaySlots } from './awaiting-relay';
 import { NotificationsService, pieceKey } from '../social/notifications';
 import { Prisma } from '../generated/prisma/client';
 import { DailyDrops } from './daily-drops';
@@ -402,9 +403,24 @@ export class OutfitsService {
     });
     // Tri stable : à égalité, conserver l'ordre published_at puis id, sans toucher au curseur.
     if (personalize) ranked.sort((a, b) => b.score - a.score);
+    const entries: { outfit: (typeof p.data)[number]; reason: string }[] = ranked.map(({ outfit, reason }) => ({ outfit, reason }));
+    let nextCursor = p.page.nextCursor;
+    if (mode === 'for_you') {
+      // Le rang de la page voyage dans le curseur : les cartes de relais tournent sans répéter les précédentes.
+      const pageNo = Number(/\|(\d{1,4})$/.exec(Buffer.from(cursor ?? '', 'base64url').toString())?.[1] ?? 0);
+      if (nextCursor) nextCursor = Buffer.from(`${Buffer.from(nextCursor, 'base64url')}|${Math.min(pageNo + 1, 9999)}`).toString('base64url');
+      const ids = await awaitingRelay(this.db, await this.access.viewer(viewerId), relaySlots(p.data.length), pageNo, {
+        ids: p.data.map((o) => o.id), authorIds: p.data.flatMap((o) => o.author?.id ?? []),
+      });
+      const found = new Map((await this.byIds(ids, viewerId)).map((o) => [o.id, o]));
+      ids.forEach((id, i) => {
+        const outfit = found.get(id);
+        if (outfit && outfit.viewer.cannotMutateReason !== 'cooldown') entries.splice(5 + i * 11, 0, { outfit, reason: 'awaiting_relay' });
+      });
+    }
     return {
-      data: ranked.map(({ outfit, reason }, position) => ({ outfit, reason, position })),
-      page: p.page,
+      data: entries.map((e, position) => ({ ...e, position })),
+      page: { ...p.page, nextCursor },
       feedRequestId: crypto.randomUUID(),
     };
   }

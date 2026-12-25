@@ -15,6 +15,7 @@ import { OutfitsController } from './outfits/outfits.controller';
 import { OutfitsService } from './outfits/outfits.service';
 import { DailyDrops } from './outfits/daily-drops';
 import { Pieces, PiecesController } from './outfits/pieces';
+import { Discovery, DiscoveryController } from './outfits/discovery';
 import { Progress } from './outfits/progress';
 import { PrismaService } from './prisma.service';
 import { Access } from './social/access';
@@ -37,9 +38,9 @@ if (!process.env.JWT_SECRET) console.warn('[MUTATION] JWT_SECRET absent : secret
 
 @Module({
   imports: [JwtModule.register({ secret: jwtSecret(), signOptions: { algorithm: 'HS256', issuer: 'mutation-api' }, verifyOptions: { issuer: 'mutation-api' } })],
-  controllers: [HealthController, AuthController, AccountController, CatalogController, OutfitsController, SocialController, NotificationsController, WardrobeController, PiecesController, SettingsController],
+  controllers: [HealthController, AuthController, AccountController, CatalogController, OutfitsController, SocialController, NotificationsController, WardrobeController, PiecesController, DiscoveryController, SettingsController],
   providers: [
-    PrismaService, Present, AuthService, AccountService, AccountPurge, Mailer, OutfitsService, DailyDrops, Progress, Access, NotificationsService, SocialService, WardrobeService, Pieces, SettingsService, RateLimiter,
+    PrismaService, Present, AuthService, AccountService, AccountPurge, Mailer, OutfitsService, DailyDrops, Progress, Access, NotificationsService, SocialService, WardrobeService, Pieces, Discovery, SettingsService, RateLimiter,
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_FILTER, useClass: ProblemFilter },

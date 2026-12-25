@@ -81,13 +81,14 @@ export class Pieces {
     const branch = end.path.slice(intro.generation);
     const from = cursor?.n ?? 0;
     const ids = branch.slice(from, from + limit);
-    const [rows, [stats], last] = await Promise.all([
+    const [rows, [stats], last, lineage] = await Promise.all([
       this.db.outfit.findMany({ where: { id: { in: ids } }, include: nodeInclude, orderBy: { generation: 'asc' } }),
       this.db.$queryRaw<{ generations: number; stylists: number; wearers: number; branches: number }[]>`
         SELECT max(i.survival_generations)::int AS generations, count(DISTINCT o.author_id)::int AS stylists, count(*)::int AS wearers,
                count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM outfit_items n WHERE n.inherited_from_item_id = i.id))::int AS branches
           FROM outfit_items i JOIN outfits o ON o.id = i.outfit_id WHERE i.origin_item_id = ${id}::uuid`,
       this.relay(end.id, id, origin.garment, viewerId),
+      this.db.lineage.findUnique({ where: { rootOutfitId: intro.rootId }, select: { code: true } }),
     ]);
     const itemOf = (o: { items: { id: string; originItemId: string | null }[] }) => o.items.find((i) => i.originItemId === id)!.id;
     const heirs = new Map((await this.db.outfitItem.groupBy({
@@ -95,7 +96,9 @@ export class Pieces {
     })).map((h) => [h.inheritedFromItemId, h._count]));
     const next = from + limit;
     return {
-      id, garment: this.present.garment(origin.garment), rootId: intro.rootId,
+      id, garment: this.present.garment(origin.garment), rootId: intro.rootId, lineageCode: lineage?.code ?? null,
+      // Affiche (D-058) : ni photo de dressing, ni pièce retirée.
+      exportable: origin.garment.source === 'CATALOG' && !!origin.garment.imageUploadId,
       introducedBy: { outfitId: intro.id, generation: intro.generation, author: this.access.canSee(viewer, intro) ? this.present.author(intro) : null },
       stats,
       steps: {

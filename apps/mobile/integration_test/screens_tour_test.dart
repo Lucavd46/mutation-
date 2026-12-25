@@ -347,7 +347,13 @@ void main() {
       await goBack(t);
       await tapKey(t, 'profile.settings');
       await pumpUntil(t, find.byKey(const Key('profile.private')));
+      await pumpUntil(t, find.byWidgetPredicate((w) => w is SwitchListTile && w.key == const Key('settings.pieceSurvival') && w.value));
       await capture('17-reglages');
+      for (final on in [false, true]) {
+        await tapKey(t, 'settings.pieceSurvival');
+        await pumpUntil(t, find.byWidgetPredicate((w) => w is SwitchListTile && w.key == const Key('settings.pieceSurvival') && w.value == on));
+        expect((await call('GET', '/me/settings', vega))['notifications']['pieceSurvival'], on);
+      }
       await tapKey(t, 'profile.blocked');
       await pumpUntil(t, find.textContaining('bloqué personne'));
       await capture('18-comptes-bloques-vide');
@@ -602,8 +608,18 @@ void main() {
       await pumpUntil(t, find.byKey(const Key('dna.slider')));
       await capture('59-comparaison');
       await goBack(t);
-      await tapKey(t, 'dna.passport');
-      await capture('60-passeport');
+      await tapKey(t, 'dna.piece');
+      await pumpUntil(t, find.byKey(const Key('piece.name')));
+      await capture('60-piece');
+      final fork = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('piece.fork.'));
+      final life = find.descendant(of: find.byKey(const Key('piece.scroll')), matching: find.byType(Scrollable)).first;
+      await t.scrollUntilVisible(fork, 200, scrollable: life);
+      await tap(fork);
+      await pumpUntil(t, find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('heir.')));
+      await capture('60b-piece-branches');
+      await closeSheet();
+      await t.scrollUntilVisible(find.text('DERNIER PORTEUR'), 300, scrollable: life);
+      await capture('60c-piece-dernier-porteur');
       await goBack(t);
       await tapKey(t, 'dna.replay');
       await pumpUntil(t, find.byKey(const Key('dna.play')));
@@ -629,7 +645,19 @@ void main() {
       }
       await tapKey(t, 'nav.0');
       await tapKey(t, 'feed.drop');
+      await pumpUntil(t, find.byKey(const Key('drop.chain')));
       await capture('63-daily-drop');
+      if (((await dio.get('/daily-drops')).data['data'] as List).isNotEmpty) {
+        await pumpUntil(t, find.byKey(const Key('drop.recap')));
+        await t.ensureVisible(find.byKey(const Key('drop.recap')));
+        await capture('63b-drop-hier');
+        await tapKey(t, 'drop.recap.replay');
+        await pumpUntil(t, find.byKey(const Key('dna.play')));
+        await capture('63c-drop-hier-replay');
+        await goBack(t);
+        await t.drag(find.byType(SingleChildScrollView).last, Offset(0, screenH * 2));
+        await t.pump(const Duration(milliseconds: 600));
+      }
       await tap(find.byTooltip('Archives des Drops'));
       await pumpUntil(t, find.text('ARCHIVES'));
       await capture('64-drop-archives');
@@ -641,11 +669,20 @@ void main() {
         await pumpUntil(t, find.byKey(const Key('feed.pager')));
         await capture('65-drop-participations');
         await goBack(t);
-        await tapKey(t, 'drop.enter');
-        await pumpUntil(t, find.byKey(const Key('builder.grid')));
-        await capture('66-drop-composer');
-        await goBack(t);
-        if (find.text('GARDE UNE PIÈCE').evaluate().isNotEmpty) await goBack(t); // 2/2 revient à 1/2
+        // Deux départs : la racine, ou le bout de chaîne laissé par nox.
+        for (final (key, name) in [('drop.enter', '66-drop-composer'), ('drop.relay', '66c-drop-relais-composer')]) {
+          await tapKey(t, key);
+          if (key == 'drop.relay') {
+            await pumpUntil(t, find.byKey(const Key('relay.0')));
+            await capture('66b-drop-relais');
+            await tapKey(t, 'relay.0');
+          }
+          await pumpUntil(t, find.byKey(const Key('builder.grid')));
+          await capture(name);
+          await goBack(t);
+          if (find.text('GARDE UNE PIÈCE').evaluate().isNotEmpty) await goBack(t); // 2/2 revient à 1/2
+          await pumpUntil(t, find.byKey(const Key('drop.enter')).hitTestable());
+        }
       }
       await goBack(t);
 
@@ -655,13 +692,27 @@ void main() {
       await call('PUT', "/outfits/${root['id']}/critiques", nox, {
         'tags': ['silhouette', 'audace'],
       });
-      await call('POST', "/outfits/${root['id']}/mutations", nox, mutation(root, mains(root)[1]));
+      final spread = await call('POST', "/outfits/${root['id']}/mutations", nox, mutation(root, mains(root)[1]));
+      // Un troisième compte garde la même pièce : « ta pièce est passée en G2 ».
+      final oko = 'oko_$run';
+      final third = await dio.post('/auth/register', data: {
+        'email': '$oko@test.invalid', 'password': _password, 'handle': oko, 'birthDate': '2002-06-01', 'acceptedTermsVersion': '2026-12',
+      });
+      expect(third.statusCode, 201, reason: '${third.data}');
+      tokens[oko] = third.data['tokens']['accessToken'] as String;
+      await call('POST', "/outfits/${spread['id']}/mutations", oko, mutation(spread, mains(root)[1]));
       await tapKey(t, 'nav.3');
       await pumpUntil(
         t,
         find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.')),
       );
+      final news = find.textContaining('est passée en G2, portée par @$oko');
+      await pumpUntil(t, news);
       await capture('67-alertes-remplies');
+      await tap(news);
+      await pumpUntil(t, find.text('Portée en dernier par @$oko'));
+      await capture('67b-nouvelle-de-ma-piece');
+      await goBack(t);
       await tapKey(t, 'nav.2');
       await capture('68-profil-rempli');
       await reveal(find.byKey(Key("profile.outfit.${root['id']}")));
@@ -725,6 +776,11 @@ void main() {
       await open('/lineage/${ghostChild['id']}');
       await pumpUntil(t, find.byKey(Key('node.${ghostChild['id']}')));
       await capture('81-arbre-parent-supprime');
+      await noSnack(); // elle recouvre les outils de l'arbre
+      await tapKey(t, 'dna.piece');
+      await pumpUntil(t, find.text('Introduite en G0'));
+      await t.scrollUntilVisible(find.text('TENUE SUPPRIMÉE'), 200, scrollable: find.descendant(of: find.byKey(const Key('piece.scroll')), matching: find.byType(Scrollable)).first);
+      await capture('81b-piece-porteur-supprime');
 
       // Serveur injoignable au démarrage : toujours connecté, puis reprise.
       await store.write('baseUrl', 'http://127.0.0.1:9');

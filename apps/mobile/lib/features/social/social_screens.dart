@@ -6,7 +6,9 @@ import '../../core/models.dart';
 import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
+import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
+import '../piece/piece_screen.dart' show pieceRoute;
 import 'collections_screen.dart' show RetryMessage;
 import 'outfit_actions.dart';
 import 'paged_outfits.dart';
@@ -28,6 +30,9 @@ String notificationText(AppNotification n) {
     'critique_received' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} réagi à ta tenue',
     'new_follower' => n.data['accepted'] == true ? '$who a accepté ta demande' : '$who s\'est abonné·e à toi',
     'follow_request' => '$who demande à s\'abonner',
+    'piece_survival' => 'Ta pièce${n.data['garmentName'] == null ? '' : ' « ${n.data['garmentName']} »'} '
+        '${n.data['record'] == false ? 'repart en' : 'est passée en'} ${genLabel((n.data['generation'] as num?)?.toInt() ?? 1)}, '
+        'portée par ${n.actor == null ? 'un compte privé' : who}',
     _ => 'Nouvelle activité',
   };
 }
@@ -117,6 +122,8 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
     }
     if (n.type == 'new_follower' || n.type == 'follow_request') {
       if (n.actor != null) await context.push('/user/${n.actor!.id}');
+    } else if (n.type == 'piece_survival' && n.pieceId != null) {
+      await context.push(pieceRoute(n.pieceId!, n.lineageOutfitId));
     } else if (n.lineageOutfitId != null) {
       await context.push('/lineage/${n.lineageOutfitId}');
     }
@@ -131,8 +138,7 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
         child: Row(children: [
-          const Text('ALERTES', style: MuText.d2),
-          const Spacer(),
+          const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text('ALERTES', style: MuText.d2))),
           if (unread > 0)
             TextButton(
               key: const Key('notif.readAll'),
@@ -177,15 +183,19 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
                               child: Row(children: [
                                 Container(width: 8, height: 8, color: n.read ? Colors.transparent : MuColors.acc),
                                 const SizedBox(width: 12),
-                                Icon(switch (n.type) { 'outfit_mutated' => Icons.call_split, 'likes_grouped' => Icons.favorite_border, 'critique_received' => Icons.local_offer_outlined, _ => Icons.person_add_alt }, color: n.type == 'outfit_mutated' ? MuColors.acc : MuColors.tx2),
+                                Icon(switch (n.type) { 'outfit_mutated' => Icons.call_split, 'likes_grouped' => Icons.favorite_border, 'critique_received' => Icons.local_offer_outlined, 'piece_survival' => Icons.checkroom, _ => Icons.person_add_alt }, color: n.type == 'outfit_mutated' ? MuColors.acc : MuColors.tx2),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                     Text(notificationText(n), style: MuText.body),
                                     const SizedBox(height: 2),
-                                    Text('${_ago(n.createdAt)}${n.lineageOutfitId != null && n.type == 'outfit_mutated' ? ' · VOIR LA LIGNÉE' : ''}', style: n.read ? MuText.monoSm : MuText.monoSm.copyWith(color: MuColors.tx2)),
+                                    Text('${_ago(n.createdAt)}${switch (n.type) { 'outfit_mutated' when n.lineageOutfitId != null => ' · VOIR LA LIGNÉE', 'piece_survival' => '${n.groupCount > 1 ? ' · ${n.groupCount} STYLISTES' : ''} · VOIR SA VIE', _ => '' }}', style: n.read ? MuText.monoSm : MuText.monoSm.copyWith(color: MuColors.tx2)),
                                   ]),
                                 ),
+                                if (n.type == 'piece_survival' && n.thumbnail != null) ...[
+                                  const SizedBox(width: 12),
+                                  SizedBox.square(dimension: 52, child: GarmentImage(url: ref.read(apiProvider).imageUrl(n.thumbnail!), side: 52, cacheWidth: 256)),
+                                ],
                               ]),
                             ),
                           ),

@@ -22,6 +22,8 @@ class Transmission {
   const Transmission(this.garment, this.steps);
   final Garment garment;
   final List<LineageNode> steps;
+  /// Identité de la pièce transmise ; nulle avec un ancien serveur.
+  String? get originId => steps.last.pieces.where((p) => p.garment.id == garment.id).firstOrNull?.originId;
   String get span => 'G${steps.first.generation} → G${steps.last.generation}';
 }
 

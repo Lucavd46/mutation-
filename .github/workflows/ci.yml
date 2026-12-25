@@ -168,6 +168,7 @@ jobs:
           npx prisma migrate deploy
           npm run build
           node dist/seed/seed.js
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ../../scripts/ci/drop_hier.sql # carte « Hier » du Drop
           RATE_LIMIT_FACTOR=20 nohup node dist/main.js > api.log 2>&1 & # les parcours créent beaucoup de comptes depuis une seule adresse
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:3000/v1/health && break; sleep 1; done
           curl -sf http://127.0.0.1:3000/v1/health

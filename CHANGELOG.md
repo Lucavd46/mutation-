@@ -1,4 +1,15 @@
 # CHANGELOG
+## [0.6.0] — 2026-12-25 · sprint 4, noyau « La pièce a une vie » (D-049 à D-053)
+
+### Ajouté
+- **Nouvelles de ta pièce** : une alerte quand une pièce que tu as introduite passe à un autre styliste. Une seule ligne par pièce, à jour jusqu'à sa lecture. Réglage pour la couper dans Profil → Réglages.
+- **La vie d'une pièce** : page avec l'origine, tous les porteurs, les bifurcations et le bouton PRENDRE LE RELAIS, qui ouvre le studio avec la pièce déjà gardée. On y arrive en touchant la pièce HÉRITÉE dans le fil ou dans une fiche de l'arbre, depuis l'arbre et depuis une alerte.
+- **Le Drop en relais** : PARTIR DE LA RACINE ou PRENDRE LE RELAIS (trois bouts de chaîne au plus), chaîne la plus longue et nombre de stylistes, carte « Hier » avec le replay et ta place. Aucun rang individuel.
+- API 0.4.0 : `GET /pieces/{id}`, `GET /pieces/{id}/heirs/{outfitId}`, `GET /daily-drops/{id}/relays`, `GET/PATCH /me/settings`. Aucune migration de base.
+### Changé
+- Le passeport et le replay de l'arbre mènent à la page Pièce : ils ne s'arrêtent plus aux générations chargées. Les commandes du replay restent visibles sur un petit écran.
+- Le Drop est relu à chaque ouverture (B-059).
+
 ## [0.5.1] — 2026-12-24 · reprise du sprint 3
 
 Détail et preuves : `docs/AUDIT_SPRINT3.md`.

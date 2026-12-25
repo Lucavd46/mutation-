@@ -25,12 +25,14 @@ import 'rules.dart';
 /// verrouillage, annuler/rétablir, modèles), brouillons serveur et export PNG. Avec [parentId] : écran
 /// MUTATION — on garde exactement 1 pièce principale du parent, puis on compose le reste.
 class BuilderScreen extends ConsumerStatefulWidget {
-  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId, this.draftId});
+  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId, this.draftId, this.keepId});
   final String? parentId;
 
   /// Brouillon de mutation à reprendre (ouvert depuis CRÉER).
   final String? draftId;
   final String? dailyDropId, imposedId;
+  /// Pièce du parent déjà gardée en arrivant (« Prendre le relais ») ; on peut encore en choisir une autre.
+  final String? keepId;
   @override
   ConsumerState<BuilderScreen> createState() => _BuilderState();
 }
@@ -109,6 +111,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
           return;
         }
         _keep(imposed);
+      } else {
+        final relayed = p.pieces.map((x) => x.garment).where((g) => g.id == widget.keepId && g.isPrincipal).firstOrNull;
+        if (relayed != null) _keep(relayed);
       }
       setState(() => _parent = p);
       if (draft != null) {

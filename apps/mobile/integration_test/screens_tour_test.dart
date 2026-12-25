@@ -591,6 +591,8 @@ void main() {
         if (big.isEmpty || (l['stats']['descendants'] as int) > (big['stats']['descendants'] as int)) big = l;
       }
       expect(big['stats']['descendants'], greaterThan(5), reason: 'grande lignée de démonstration absente');
+      // Depuis la racine : le fil peut ne montrer que le bout de la lignée (« en attente de relais »), sans descendant.
+      big = (await dio.get('/outfits/${big['rootId']}/lineage', queryParameters: {'depth': 12, 'limit': 30})).data as Map;
       final nodes = [for (final n in big['descendants']['nodes'] as List) n as Map];
       final deepest = nodes.reduce((a, b) => (b['generation'] as int) > (a['generation'] as int) ? b : a);
       await open('/lineage/${deepest['id']}');

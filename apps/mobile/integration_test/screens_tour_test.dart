@@ -345,7 +345,7 @@ void main() {
       await capture('14-profil-vide');
       await reveal(find.textContaining('Pas encore de tenue.'));
       await tapKey(t, 'profile.saves');
-      await pumpUntil(t, find.textContaining('Touche GARDER'));
+      await pumpUntil(t, find.textContaining('Touche FAVORI'));
       await capture('15-favoris-vides');
       await goBack(t);
       await tapKey(t, 'profile.collections');

@@ -10,6 +10,7 @@ import 'package:mutation/core/theme.dart';
 import 'package:mutation/features/builder/builder_screen.dart';
 import 'package:mutation/features/drop/drop_screen.dart';
 import 'package:mutation/features/feed/outfit_card.dart';
+import 'package:mutation/features/piece/piece_frame.dart';
 import 'package:mutation/features/piece/piece_replay.dart';
 import 'package:mutation/features/piece/piece_screen.dart';
 import 'package:mutation/features/social/social_screens.dart';
@@ -170,6 +171,27 @@ Future<void> _down(WidgetTester t, String key) =>
     t.scrollUntilVisible(_k(key), 200, scrollable: find.descendant(of: _k('piece.scroll'), matching: find.byType(Scrollable)).first);
 
 void main() {
+  testWidgets('Vie d\'une pièce : le haut au-dessus de la pièce, les chaussures en dessous, quel que soit l\'ordre reçu', (t) async {
+    final json = _step(1);
+    json['pieces'] = [
+      {'garment': _g('shoes', 'FOOTWEAR'), 'originItemId': 's'},
+      {'garment': _g('pants', 'BOTTOM'), 'originItemId': 'p'},
+      {'garment': _g('coat', 'OUTERWEAR'), 'originItemId': 'c'},
+      {'garment': _g('polo', 'TOP'), 'isInherited': true, 'originItemId': 'piece'},
+      {'garment': _g('cap', 'ACCESSORY'), 'originItemId': 'a'},
+    ];
+    await t.pumpWidget(ProviderScope(
+      overrides: [apiProvider.overrideWithValue(_Api())],
+      child: MaterialApp(home: Center(child: SizedBox(width: 360, height: 640, child: PieceFrame(
+        pieceId: 'piece', garment: Garment.fromJson(_g('polo', 'TOP')), node: LineageNode.fromJson(json))))),
+    ));
+    double y(String id) => t.getCenter(find.byWidgetPredicate((w) => w is FlatLayPiece && w.piece.garment.id == id)).dy;
+    expect(y('coat'), lessThan(y('polo')));
+    expect(y('cap'), lessThan(y('polo')));
+    expect(y('pants'), greaterThan(y('polo')));
+    expect(y('shoes'), greaterThan(y('polo')));
+  });
+
   setUpAll(loadFonts);
 
   testWidgets('Page Pièce : origine, porteurs dans l’ordre, places masquées sans pseudo, relais avec la pièce déjà gardée', (t) async {

@@ -97,6 +97,10 @@ export async function seed(db: PrismaService, opts: { demo: boolean } = { demo: 
 
   const outfitId: Record<string, string> = {};
   const already = await db.outfit.count({ where: { isDemo: true } });
+  // Aucun faux engagement : les compteurs de démonstration valent les vrais j'aime et favoris (S-14), bases existantes comprises.
+  await db.$executeRaw`UPDATE outfits o SET likes_count = c.l, saves_count = c.s
+    FROM (SELECT d.id, (SELECT count(*)::int FROM likes WHERE outfit_id = d.id) AS l, (SELECT count(*)::int FROM saves WHERE outfit_id = d.id) AS s FROM outfits d WHERE d.is_demo) c
+    WHERE o.id = c.id AND (o.likes_count, o.saves_count) IS DISTINCT FROM (c.l, c.s)`;
   if (already > 0) return { garments: Object.keys(garmentId).length, outfits: already };
   const ordered = [...data.outfits].sort((a, b) => a.gen - b.gen || a.date.localeCompare(b.date));
   let created = 0;
@@ -112,7 +116,6 @@ export async function seed(db: PrismaService, opts: { demo: boolean } = { demo: 
           data: {
             authorId: userId[o.author], parentId: o.parent ? outfitId[o.parent] : null, isDemo: true, origin: 'EDITORIAL',
             caption: o.caption, countryCode: /^[A-Z]{2}$/.test(o.country ?? '') ? o.country : null, publishedAt: new Date(`${o.date}T18:00:00Z`),
-            likesCount: o.likes ?? 0, savesCount: o.saves ?? 0,
             garmentSetHash: createHash('sha256').update(pieces.map((s) => garmentId[s]).sort().join(',')).digest('hex'),
             styleTags: tags[o.style] ? { create: [{ styleTagId: tags[o.style], isPrimary: true }] } : undefined,
             items: {

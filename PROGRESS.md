@@ -1,5 +1,17 @@
 # PROGRESS — 26/12/2026
 
+## Audit et stabilisation avant la bêta privée · version 0.8.0-beta.1
+
+| Demande | Preuve |
+|---|---|
+| Contours visibles (B-064) | cause trouvée, test qui échoue sans la correction, captures d'émulateur relues |
+| Défauts sociaux et de sécurité de l'audit | `beta.e2e.spec.ts`, `concurrency.e2e.spec.ts` |
+| Confirmation de l'e-mail | `signup-confirmation.e2e.spec.ts`, `confirm_email_test.dart`, `scripts/ci/signup_compose.sh`. Éteinte. **Pas de parcours Android de l'écran du code** |
+| Studio au doigt | `builder_gesture_test.dart` sur quatre tailles d'écran ; `beta_flow_test.dart` |
+| Sauvegarde et restauration | essayées sur PostgreSQL, panne au milieu comprise ; mode Docker simulé seulement |
+
+Tests : 134 API, 194 Flutter. Résultats Android dans la PR. Non vérifié : vrai téléphone, envoi par Brevo, HTTPS, vrais utilisateurs.
+
 ## E-mails et deux joueurs · version 0.7.1
 
 | Demande | Preuve |

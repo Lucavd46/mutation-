@@ -22,27 +22,32 @@ export class DailyDrops {
   constructor(private readonly db: PrismaService, private readonly access: Access, private readonly present: Present,
     private readonly limiter: RateLimiter) {}
 
-  /** Fenêtre [19 h, 19 h le lendemain[ en heure civile, y compris les changements d'heure.
-   *  L'horloge de PostgreSQL est aussi la source de published_at. */
+  /** Heure de PostgreSQL, qui fixe aussi `published_at` : l'horloge d'un serveur d'API peut dériver. */
+  private async clock() {
+    const [{ now }] = await this.db.$queryRaw<{ now: Date }[]>`SELECT now() AS now`;
+    return now;
+  }
+
+  /** Fenêtre [19 h, 19 h le lendemain[ en heure civile, y compris les changements d'heure. */
   private async ensureCurrent() {
-    const [window] = await this.db.$queryRaw<{ day: Date; start: Date; end: Date }[]>`
-      SELECT d::date AS day, (d + interval '19 hours') AT TIME ZONE 'Europe/Paris' AS start,
+    const [window] = await this.db.$queryRaw<{ now: Date; day: Date; start: Date; end: Date }[]>`
+      SELECT now() AS now, d::date AS day, (d + interval '19 hours') AT TIME ZONE 'Europe/Paris' AS start,
         (d + interval '43 hours') AT TIME ZONE 'Europe/Paris' AS end
       FROM (SELECT date_trunc('day', (now() AT TIME ZONE 'Europe/Paris') - interval '19 hours') AS d) local_day`;
     const where = { kind_market_dropDate: { kind: 'DAILY_DROP' as const, market, dropDate: window.day } };
     const existing = await this.db.challenge.findUnique({ where });
-    if (existing?.status === 'LIVE') return existing.id;
+    if (existing?.status === 'LIVE') return { id: existing.id, now: window.now };
 
-    return this.db.$transaction(async tx => {
+    const id = await this.db.$transaction(async tx => {
       // Plusieurs instances peuvent recevoir la première requête en même temps.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(190019, 33)`;
       await tx.challenge.updateMany({
-        where: { kind: 'DAILY_DROP', market, status: 'LIVE', endsAt: { lte: new Date() } },
+        where: { kind: 'DAILY_DROP', market, status: 'LIVE', endsAt: { lte: window.now } },
         data: { status: 'CLOSED' },
       });
       const scheduled = await tx.challenge.findUnique({ where });
       if (scheduled) {
-        if (scheduled.status === 'SCHEDULED' && scheduled.startsAt <= new Date() && scheduled.endsAt > new Date()) {
+        if (scheduled.status === 'SCHEDULED' && scheduled.startsAt <= window.now && scheduled.endsAt > window.now) {
           await tx.challenge.update({ where: { id: scheduled.id }, data: { status: 'LIVE' } });
         }
         return scheduled.id;
@@ -86,6 +91,7 @@ export class DailyDrops {
       } });
       return drop.id;
     });
+    return { id, now: window.now };
   }
 
   private async visible(viewerId?: string) {
@@ -127,7 +133,7 @@ export class DailyDrops {
 
   /** Drop en cours, pour en proposer les relais. */
   async live(id: string) {
-    const now = new Date();
+    const now = await this.clock();
     const drop = UUID_RE.test(id) ? await this.db.challenge.findFirst({ where: { id, kind: 'DAILY_DROP', market, startsAt: { lte: now } } }) : null;
     if (!drop) throw noDrop();
     if (drop.status !== 'LIVE' || drop.endsAt <= now) throw closed();
@@ -155,17 +161,19 @@ export class DailyDrops {
 
   async current(viewerId?: string, requestedMarket = 'fr') {
     if (requestedMarket !== 'fr') throw new Problem(400, 'MARKET_INVALID', 'Marché invalide');
-    return this.get(await this.ensureCurrent(), viewerId, true);
+    const { id, now } = await this.ensureCurrent();
+    return this.get(id, viewerId, now);
   }
 
-  async get(id: string, viewerId?: string, liveOnly = false) {
+  /** `liveAt` : heure déjà lue, et seul un Drop en cours à cette heure est rendu. */
+  async get(id: string, viewerId?: string, liveAt?: Date) {
     if (!UUID_RE.test(id)) throw noDrop();
-    const now = new Date();
+    const now = liveAt ?? await this.clock();
     const { where, include } = await this.visible(viewerId);
     const d = await this.db.challenge.findFirst({
       where: { ...where, id, startsAt: { lte: now }, OR: [
         { status: 'LIVE', endsAt: { gt: now } },
-        ...(!liveOnly ? [{ status: { in: ['CLOSED' as const, 'LIVE' as const] }, endsAt: { lte: now } }] : []),
+        ...(!liveAt ? [{ status: { in: ['CLOSED' as const, 'LIVE' as const] }, endsAt: { lte: now } }] : []),
       ] }, include,
     });
     if (!d) throw noDrop();
@@ -173,7 +181,7 @@ export class DailyDrops {
   }
 
   async archives(viewerId?: string, cursor?: string, rawLimit?: string) {
-    const now = new Date();
+    const now = await this.clock();
     const limit = queryInt('limit', rawLimit, 20, 1, 50);
     const c = queryStr('cursor', cursor);
     const before = c ? cursorDate(Buffer.from(c, 'base64url').toString()) : undefined;

@@ -214,7 +214,7 @@ class GarmentImage extends StatelessWidget {
     Widget tint(Color c, double dx, double dy) => Positioned.fill(
           child: Transform.translate(
             offset: Offset(dx, dy),
-            child: Image(image: image, fit: BoxFit.contain, color: c, colorBlendMode: BlendMode.srcIn, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            child: ClipRect(clipper: const _InsideImage(), child: Image(image: image, fit: BoxFit.contain, color: c, colorBlendMode: BlendMode.srcIn, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink())),
           ),
         );
     return Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
@@ -223,4 +223,15 @@ class GarmentImage extends StatelessWidget {
       photo,
     ]);
   }
+}
+
+/// Coupe le bord transparent des copies teintées : certains rendus graphiques y tracent un trait d'un pixel,
+/// donc un rectangle autour du vêtement (B-064). Les photos du catalogue gardent au moins 4 % de marge vide
+/// (vérifié par `scripts/catalog/test_catalog.py`), la coupe ne touche jamais le vêtement.
+class _InsideImage extends CustomClipper<Rect> {
+  const _InsideImage();
+  @override
+  Rect getClip(Size size) => Rect.fromCenter(center: size.center(Offset.zero), width: size.shortestSide * 0.94, height: size.shortestSide * 0.94);
+  @override
+  bool shouldReclip(covariant CustomClipper<Rect> oldClipper) => false;
 }

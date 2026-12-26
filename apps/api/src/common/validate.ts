@@ -28,7 +28,8 @@ export class V {
 }
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-export const HANDLE_RE = /^[a-z0-9](?:[a-z0-9._]{1,22}[a-z0-9])$/;
+/** Deux points de suite : refusés aussi par la base (profiles_handle_chk). */
+export const HANDLE_RE = /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,22}[a-z0-9])$/;
 export const SLUG_RE = /^[a-z0-9]+(?:[-_][a-z0-9]+)*$/;
 
 /** Paramètre d'URL texte. Un paramètre répété arrive en tableau : refusé. */

@@ -130,9 +130,42 @@ class CanvasModel {
     if (!customized) {
       _autoLayout(all);
     } else {
-      _renumber();
-      _items.add(autoLayout(all, template).last..z = _items.length);
+      // À sa place dans les calques : un bas ajouté après une retouche ne passe pas devant le haut.
+      final order = byZ;
+      final above = order.indexWhere((p) => _layer(p.garment) > _layer(g));
+      final fresh = autoLayout(all, template).last;
+      order.insert(above < 0 ? order.length : above, fresh);
+      for (final (i, p) in order.indexed) {
+        p.z = i;
+      }
+      _items.add(fresh);
     }
+  }
+
+  static int _layer(Garment g) => const [Family.bottom, Family.top, Family.outerwear, Family.footwear, Family.accessory].indexOf(g.family);
+
+  /// Échange une pièce contre une autre au même endroit : centre, rotation, calque et taille relative conservés.
+  void replace(String oldId, Garment g) {
+    final i = _items.indexWhere((p) => p.garment.id == oldId);
+    if (i < 0 || _items[i].locked || contains(g.id)) return;
+    checkpoint();
+    final old = _items[i], was = autoLayout(garments, template)[i];
+    final all = [...garments]..[i] = g;
+    if (!customized) {
+      _autoLayout(all);
+    } else {
+      final fresh = autoLayout(all, template)[i];
+      fresh
+        ..scale = (fresh.scale * old.scale / was.scale).clamp(CanvasBounds.minScale, CanvasBounds.maxScale)
+        ..rotation = old.rotation
+        ..z = old.z;
+      final to = visibleBounds(old).center, from = visibleBounds(fresh).center;
+      fresh
+        ..x += to.dx - from.dx
+        ..y += to.dy - from.dy;
+      _items[i] = fresh;
+    }
+    selectedId = g.id;
   }
 
   void remove(String garmentId, {bool record = true}) {
@@ -187,13 +220,30 @@ class CanvasModel {
         p.y += dy;
       });
 
+  /// Position absolue et, à deux doigts, taille et rotation. Une pièce presque droite se redresse (±4°).
+  bool transform(String id, {required double x, required double y, double? scale, double? rotation}) => _change(id, (p) {
+        p.x = x;
+        p.y = y;
+        if (scale != null) p.scale = scale.clamp(CanvasBounds.minScale, CanvasBounds.maxScale);
+        if (rotation != null) {
+          final r = ((rotation + 180) % 360) - 180;
+          p.rotation = r.abs() < 4 ? 0 : r;
+        }
+      });
+
   bool setScale(String id, double s) => _change(id, (p) => p.scale = s.clamp(CanvasBounds.minScale, CanvasBounds.maxScale));
 
   /// Rotation normalisée dans [-180, 180).
   bool setRotation(String id, double deg) => _change(id, (p) => p.rotation = ((deg + 180) % 360) - 180);
 
   bool scaleBy(String id, double f) => _find(id) != null && setScale(id, _find(id)!.scale * f);
-  bool rotateBy(String id, double d) => _find(id) != null && setRotation(id, _find(id)!.rotation + d);
+
+  /// Pivote jusqu'au prochain multiple de [d] : les boutons ramènent toujours une pièce penchée à 0°.
+  bool rotateBy(String id, double d) {
+    final p = _find(id);
+    if (p == null) return false;
+    return setRotation(id, ((p.rotation / d + 1e-6).floor() + 1) * d);
+  }
 
   /// Calques : +1 = vers l'avant, −1 = vers l'arrière (échange avec le voisin). Sans effet sur une pièce verrouillée.
   bool shiftLayer(String id, int dir) {

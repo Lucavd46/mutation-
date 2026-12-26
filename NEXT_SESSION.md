@@ -1,11 +1,12 @@
 # MUTATION · reprise
 
-État au 26/12/2026, version 0.7.1. La branche `claude/project-thread-xk0v07` part de `claude/project-thread-g3auiu` (PR #7). Pile de PR ouvertes, aucune fusionnée : #2 → #3 → #4 → #5 → #6 → #7 → celle-ci. Aucune fusion ni déploiement sans l'accord de luca. **Faits : B-046 et idées 4 à 7** (D-054 à D-059). L'idée 8 et la feuille de partage ne sont pas validées. D-030 inchangée.
+État au 26/12/2026, version 0.8.0-beta.1. La branche `claude/project-thread-btls8h` (PR #9) part de `claude/project-thread-xk0v07` (PR #8). Pile de PR ouvertes, aucune fusionnée : #2 → … → #8 → #9. Aucune fusion ni déploiement sans l'accord de luca. Jamais de « squash » sur cette pile (29 conflits dès la deuxième) : une seule fusion, avec un commit de fusion, base changée pour `main`. Idée 8 et feuille de partage non validées. D-030 inchangée.
 
 ## En attente de luca
 
 - Brevo (D-060) : authentifier le domaine, choisir l'adresse d'expédition, puis remplir `SMTP_URL` et `MAIL_FROM` dans `.env` à partir de `.env.example`.
-- Feuille de route 0.8.0 : proposition à valider. Seule la confirmation de l'e-mail à l'inscription est déjà validée (D-061), après la mise en service de Brevo. Rien n'est développé.
+- Avant les premiers testeurs : texte des conditions et de la confidentialité (B-079), personne chargée des signalements (B-078), fusion de la pile, dépôt privé (B-048).
+- Feuille de route 0.8.0 : proposition à valider. Seule la confirmation de l'e-mail est validée et développée ; elle reste éteinte jusqu'à Brevo et l'accord de luca (D-062).
 - Délai de 30 jours et nœuds fantômes après suppression d'un compte (D-054), avec l'avis d'un avocat.
 - Essai sur un vrai téléphone : `docs/TEST_DEUX_TELEPHONES.md` §7 à §9.
 
@@ -24,7 +25,7 @@
 
 ## Limites
 
-- Points ouverts : B-047, B-048, B-062, B-063, B-064, B-065.
+- Points ouverts : B-048, B-057, B-062, B-063, B-065, B-078 à B-082.
 - Limites de débit en mémoire : une seule instance d'API.
 - Fluidité, clavier Samsung, TalkBack et appareil photo non vérifiés sur un vrai téléphone.
 - Alertes internes seulement, photos importées sur disque local, pas de détourage. Ne pas exposer le serveur de test sur Internet.

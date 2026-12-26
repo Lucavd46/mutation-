@@ -25,7 +25,7 @@ String notificationText(AppNotification n) {
   final who = n.actor == null ? 'Quelqu\'un' : '@${n.actor!.handle}';
   final others = n.groupCount > 1 ? ' et ${n.groupCount - 1} autre${n.groupCount > 2 ? 's' : ''}' : '';
   return switch (n.type) {
-    'outfit_mutated' => '$who a muté ta tenue en ${genLabel((n.data['generation'] as num?)?.toInt() ?? 1)}${n.data['garmentName'] != null ? ' · garde ${(n.data['garmentName'] as String).toLowerCase()}' : ''}',
+    'outfit_mutated' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} muté ta tenue en ${genLabel((n.data['generation'] as num?)?.toInt() ?? 1)}${n.data['garmentName'] != null ? ' · garde ${(n.data['garmentName'] as String).toLowerCase()}' : ''}',
     'likes_grouped' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} aimé ta tenue',
     'critique_received' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} réagi à ta tenue',
     'new_follower' => n.data['accepted'] == true ? '$who a accepté ta demande' : '$who s\'est abonné·e à toi',
@@ -39,7 +39,9 @@ String notificationText(AppNotification n) {
 
 /// Notifications internes persistantes : non lues en évidence, lien vers la lignée ou le profil.
 class NotificationsScreen extends ConsumerStatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({super.key, this.onFeed});
+  /// Ouvre l'onglet FIL, proposé quand il n'y a aucune alerte.
+  final VoidCallback? onFeed;
   @override
   ConsumerState<NotificationsScreen> createState() => _NotificationsState();
 }
@@ -155,7 +157,13 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
           child: items == null
               ? ListView(children: [Padding(padding: const EdgeInsets.all(32), child: _error == null ? const Center(child: CircularProgressIndicator(color: MuColors.acc)) : RetryMessage(_error!, onRetry: _load))])
               : items.isEmpty
-                  ? ListView(children: const [Padding(padding: EdgeInsets.all(32), child: Text('Rien pour l\'instant. Publie une tenue : chaque mutation, abonnement et réaction arrivera ici.', style: MuText.sm, textAlign: TextAlign.center))])
+                  ? ListView(padding: const EdgeInsets.all(32), children: [
+                      const Text('Rien pour l\'instant. Publie une tenue : chaque mutation, abonnement et réaction arrivera ici.', style: MuText.sm, textAlign: TextAlign.center),
+                      if (widget.onFeed != null) ...[
+                        const SizedBox(height: 20),
+                        MuButton('Voir les tenues à muter', key: const Key('notif.feed'), primary: false, onPressed: widget.onFeed),
+                      ],
+                    ])
                   : ListView.separated(
                       itemCount: items.length + (_cursor == null ? 0 : 1),
                       separatorBuilder: (_, _) => const Divider(height: 1),
@@ -345,7 +353,7 @@ class SavesScreen extends ConsumerWidget {
         appBar: AppBar(backgroundColor: MuColors.bg, title: const Text('FAVORIS · PRIVÉS', style: MuText.mono)),
         body: CustomScrollView(slivers: [
           OutfitGrid(
-            pages: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche GARDER dans le fil pour retrouver une tenue ici.', action: ('Voir le fil', () => context.go('/')),
+            pages: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche FAVORI dans le fil pour retrouver une tenue ici.', action: ('Voir le fil', () => context.go('/')),
             onMore: () => ref.read(savesProvider.notifier).more(), onRetry: () => ref.invalidate(savesProvider),
           ),
         ]),

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { RateLimit } from '../common/rate-limit';
 import { retryOnConflict, TX } from '../common/retry';
-import sharp from 'sharp';
+import sharp, { type OutputInfo } from 'sharp';
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
 import { badRequest, Problem } from '../common/problem';
@@ -14,6 +14,10 @@ import { AuthUser, CurrentUser, ExpiredAsGuest, Public } from '../auth/auth.guar
 import { garmentInclude } from '../outfits/includes';
 import { Access } from './access';
 import { eraseFiles, releaseImported, UPLOAD_DIR } from './imported';
+
+// Le type annoncé ne prouve rien : seuls ces trois décodeurs restent actifs, un SVG ou un AVIF déguisé est refusé (B-071).
+sharp.block({ operation: ['VipsForeignLoad'] });
+sharp.unblock({ operation: ['VipsForeignLoadJpeg', 'VipsForeignLoadPng', 'VipsForeignLoadWebp'] });
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const MIME = ['image/jpeg', 'image/png', 'image/webp'];
@@ -76,7 +80,7 @@ export class WardrobeService {
     if (up.status !== 'PENDING') throw new Problem(409, 'UPLOAD_ALREADY_COMPLETED', 'Fichier déjà reçu');
     if (!Buffer.isBuffer(body) || !body.length) throw new Problem(400, 'UPLOAD_EMPTY', 'Fichier vide');
     if (!contentType || !MIME.includes(contentType.split(';')[0].trim())) throw new Problem(415, 'UPLOAD_TYPE_UNSUPPORTED', 'Format non pris en charge (JPEG, PNG, WebP)');
-    let out: { data: Buffer; info: sharp.OutputInfo };
+    let out: { data: Buffer; info: OutputInfo };
     try {
       out = await sharp(body, { limitInputPixels: 40_000_000 }).rotate()
         .resize({ width: 1024, height: 1024, fit: 'inside', withoutEnlargement: true })
@@ -111,6 +115,8 @@ export class WardrobeService {
     if (!UUID_RE.test(id)) throw notFoundUpload();
     const up = await this.db.upload.findUnique({ where: { id }, select: { ownerId: true, storageKey: true, status: true } });
     if (!up || up.status !== 'READY' || !up.storageKey.startsWith('u/')) throw notFoundUpload();
+    // Une photo retirée par la modération ne sort plus, même par son adresse directe (S-02).
+    if (await this.db.garment.count({ where: { imageUploadId: id, status: 'MODERATED' } })) throw notFoundUpload();
     if (up.ownerId !== viewerId) {
       const shown = await this.db.outfitItem.count({ where: { garment: { imageUploadId: id }, outfit: await this.access.outfitWhere(viewerId) } });
       if (!shown) throw notFoundUpload();
@@ -152,14 +158,18 @@ export class WardrobeService {
     if (!up || up.ownerId !== userId) throw notFoundUpload();
     if (up.status !== 'READY') throw new Problem(409, 'UPLOAD_NOT_READY', 'Photo pas encore reçue');
     if (!cat) throw new Problem(400, 'VALIDATION_FAILED', 'Requête invalide', undefined, [{ field: 'category', code: 'UNKNOWN' }]);
-    if (await this.db.garment.findFirst({ where: { imageUploadId: up.id }, select: { id: true } })) throw new Problem(409, 'UPLOAD_ALREADY_USED', 'Photo déjà utilisée');
-    const g = await this.db.garment.create({
-      data: {
-        source: 'USER_UPLOAD', ownerId: userId, categoryId: cat.id, name: name!, colorPrimary: colors[0] ?? 'unknown', colors,
-        imageUploadId: up.id, licenseSource: 'USER_GRANT', licenseRef: `cgu:${new Date().toISOString().slice(0, 10)}`,
-        wardrobe: { create: { userId, owned: true } },
-      },
-    });
+    const g = await this.db.$transaction(async (tx) => {
+      // Une photo, une pièce : deux envois simultanés de la même photo passent l'un après l'autre.
+      await tx.$queryRaw`SELECT 1 AS ok FROM uploads WHERE id = ${up.id}::uuid FOR NO KEY UPDATE`;
+      if (await tx.garment.findFirst({ where: { imageUploadId: up.id }, select: { id: true } })) throw new Problem(409, 'UPLOAD_ALREADY_USED', 'Photo déjà utilisée');
+      return tx.garment.create({
+        data: {
+          source: 'USER_UPLOAD', ownerId: userId, categoryId: cat.id, name: name!, colorPrimary: colors[0] ?? 'unknown', colors,
+          imageUploadId: up.id, licenseSource: 'USER_GRANT', licenseRef: `cgu:${new Date().toISOString().slice(0, 10)}`,
+          wardrobe: { create: { userId, owned: true } },
+        },
+      });
+    }, TX);
     return this.one(userId, g.id);
   }
 

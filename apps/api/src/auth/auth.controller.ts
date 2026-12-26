@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
-import type { FastifyRequest } from 'fastify';
+import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthService } from './auth.service';
 import { CurrentUser, IgnoresToken, Public, AuthUser } from './auth.guard';
 import { HANDLE_RE, SLUG_RE, V } from '../common/validate';
+import { CONFIRMATION_REQUIRED, SignupService } from './signup';
 import { RateLimit } from '../common/rate-limit';
 
 const MIN = 60_000;
@@ -11,10 +12,10 @@ const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
 @Controller()
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly signup: SignupService) {}
 
   @Public() @IgnoresToken() @RateLimit('register', 30, 60 * MIN, 'ip') @Post('auth/register') @HttpCode(201)
-  register(@Body() body: any, @Req() req: FastifyRequest) {
+  async register(@Body() body: any, @Req() req: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
     const v = new V(body);
     const email = v.str('email', { max: 254, pattern: EMAIL_RE })!;
     const password = v.str('password', { min: 10, max: 128 })!;
@@ -25,7 +26,11 @@ export class AuthController {
     const displayName = v.str('displayName', { optional: true, max: 40, trim: true }) || undefined;
     const universes = Array.isArray(body?.universes) ? body.universes.filter((u: unknown) => typeof u === 'string' && SLUG_RE.test(u)).slice(0, 3) : undefined;
     v.done();
-    return this.auth.register({ email, password, handle, birthDate, acceptedTermsVersion, locale, universes, displayName }, req.headers['user-agent']);
+    const input = { email, password, handle, birthDate, acceptedTermsVersion, locale, universes, displayName };
+    if (!this.signup.enabled) return this.auth.register(input, req.headers['user-agent']);
+    await this.signup.request(await this.auth.prepare(input, false), password);
+    reply.status(202);
+    return CONFIRMATION_REQUIRED;
   }
 
   @Public() @IgnoresToken() @RateLimit('login', 30, MIN, 'ip') @Post('auth/login') @HttpCode(200)

@@ -462,6 +462,34 @@ model PasswordReset {
   @@map("password_resets")
 }
 
+/// Inscription qui attend le code reçu par e-mail (D-061). Aucun compte n'existe avant la confirmation ; effacée ensuite,
+/// ou à son échéance. Une seule par adresse. Rien n'y dit si l'adresse a déjà un compte.
+model PendingSignup {
+  /// Normalisé en minuscules (CHECK en SQL).
+  email         String   @id
+  /// Pas réservé : l'unicité est vérifiée à la confirmation.
+  handle        String
+  displayName   String?  @map("display_name")
+  /// Argon2id.
+  passwordHash  String   @map("password_hash")
+  /// Année et mois seulement, jour ramené au 1er (D-030). Âge vérifié avant l'enregistrement.
+  birthDate     DateTime @map("birth_date") @db.Date
+  locale        String
+  universes     String[]
+  termsVersion  String   @map("terms_version")
+  /// HMAC-SHA256 du code, essais restants et échéance du code : mêmes règles que password_resets.
+  codeHash      String   @map("code_hash")
+  attempts      Int      @default(5) @db.SmallInt
+  codeExpiresAt DateTime @map("code_expires_at") @db.Timestamptz(3)
+  /// Échéance de l'inscription elle-même : au-delà, plus de renvoi, et la purge l'efface.
+  expiresAt     DateTime @map("expires_at") @db.Timestamptz(3)
+  /// Vaut aussi date d'acceptation des conditions.
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([expiresAt])
+  @@map("pending_signups")
+}
+
 model PushDevice {
   id         String         @id @default(uuid(7)) @db.Uuid
   userId     String         @map("user_id") @db.Uuid
@@ -659,6 +687,7 @@ model Garment {
   @@index([status, usesCount(sort: Desc)])
   @@index([createdAt(sort: Desc)])
   @@index([colors], type: Gin, map: "garments_colors_gin") // recherche multi-couleurs
+  @@index([imageUploadId])
   @@map("garments")
 }
 

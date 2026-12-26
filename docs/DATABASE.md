@@ -359,6 +359,8 @@ dans les 48 h et journalise les écarts (un écart ≠ 0 = bug à corriger, pas 
 > verrous commun, une transaction à la fois, toutes les heures ; elle
 > retire toujours les visuels importés, puis appelle `user_purge(user, true)` pour effacer le compte lui-même.
 > Table ajoutée : `password_resets` (une ligne par compte, code haché, essais restants, expiration), vidée par le même passage.
+> D-061 ajoute `pending_signups` : inscriptions qui attendent leur code (une par adresse, mot de passe haché, naissance ramenée au 1er
+> du mois). Effacée à la confirmation, sinon après 24 h par ce même passage.
 
 1. Demande → `users.status = PENDING_DELETION`, `deletion_scheduled_for = now() + 30 j`
    (CHECK de cohérence) ; compte invisible immédiatement (filtre API), réactivable pendant 30 j.

@@ -40,6 +40,11 @@ class DraftApi extends FakeApi {
   Future<void> deleteDraft(String id) async { srv.remove(id); log.add('DELETE $id'); }
 }
 
+class _BigCatalog extends DraftApi {
+  @override
+  Future<List<Garment>> catalog() async => [for (final f in [Family.top, Family.bottom]) for (var i = 0; i < 40; i++) g('${f.name}$i', f)];
+}
+
 class _Session extends SessionNotifier {
   _Session([this.first = 'alice']);
   final String first;
@@ -85,11 +90,19 @@ void main() {
     await t.pump(const Duration(seconds: 2));
     expect(d.dx, greaterThan(15));
   });
+  testWidgets('B-085 · changer d\'onglet ouvre la liste au début, même après un long défilement', (t) async {
+    await pump(t, _BigCatalog());
+    await t.drag(k('builder.grid'), const Offset(0, -900)); await t.pumpAndSettle();
+    expect(k('garment.top0'), findsNothing);
+    await t.tap(k('tab.bottom')); await t.pumpAndSettle();
+    expect(k('garment.bottom0').hitTestable(), findsOneWidget);
+  });
   testWidgets('4-16 · une action sans effet garde la pile « rétablir »', (t) async {
     await pump(t); await pickThree(t);
     await t.tap(k('builder.undo')); await t.pumpAndSettle(); // runner annulé -> rétablir le ramènerait
     expect(btn(t, 'builder.redo').onPressed, isNotNull);
     await t.tap(k('canvas.tee')); await t.pumpAndSettle();
+    await t.drag(k('tool.rotL'), const Offset(-160, 0)); await t.pumpAndSettle();
     await t.tap(k('tool.front')); await t.pumpAndSettle(); // déjà devant : sans effet
     await t.tap(k('builder.redo')); await t.pumpAndSettle();
     final back = k('canvas.runner').evaluate().isNotEmpty;

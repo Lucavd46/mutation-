@@ -296,7 +296,7 @@ Future<void> _report(BuildContext context, WidgetRef ref, String type, String id
   if (reason == null) return;
   try {
     await ref.read(apiProvider).report(targetType: type, targetId: id, reason: reason);
-    if (context.mounted) _snack(context, 'Merci, le signalement est transmis à la modération.');
+    if (context.mounted) _snack(context, 'Merci, ton signalement est enregistré.');
   } catch (e) {
     if (context.mounted) showError(context, e.toString());
   }

@@ -66,6 +66,18 @@ const text = (c: Content) => [
 const build = (to: string, c: Content): Mail => ({ to, subject: c.subject, text: text(c), html: html(c) });
 
 export const mails = {
+  signupCode: (to: string, code: string, minutes: number) => build(to, {
+    subject: 'Ton code d\'inscription MUTATION', preview: `Confirme ton adresse. Valable ${minutes} minutes, une seule fois.`, kicker: 'INSCRIPTION', title: ['Encore', 'un code'],
+    lines: ['Saisis ce code dans l\'application pour confirmer ton adresse et créer ton compte.'], code,
+    facts: [['VALABLE', `${minutes} minutes, une seule fois`], ['ENSUITE', 'Ton compte s\'ouvre et tu entres dans la lignée']],
+    warning: 'Tu n\'as rien demandé ? Ignore ce message et ne donne ce code à personne : sans lui, aucun compte n\'est créé.',
+  }),
+  alreadyRegistered: (to: string) => build(to, {
+    subject: 'Tu as déjà un compte MUTATION', preview: 'Quelqu\'un a voulu s\'inscrire avec ton adresse. Rien n\'a changé.', kicker: 'INSCRIPTION', title: ['Déjà dans', 'la lignée'],
+    lines: ['Une inscription vient d\'être demandée avec cette adresse, qui a déjà un compte. Rien n\'a changé.'],
+    facts: [['C\'EST TOI', 'Connecte-toi avec ton mot de passe habituel'], ['OUBLIÉ', 'Choisis « Mot de passe oublié ? » sur l\'écran de connexion']],
+    warning: 'Ce n\'est pas toi ? Tu n\'as rien à faire : l\'application n\'a rien révélé et ton compte est intact.',
+  }),
   resetCode: (to: string, code: string, minutes: number) => build(to, {
     subject: 'Ton code MUTATION', preview: `Valable ${minutes} minutes, une seule fois.`, kicker: 'MOT DE PASSE', title: ['Ton code', 'est prêt'],
     lines: ['Saisis ce code dans l\'application pour choisir un nouveau mot de passe.'], code,

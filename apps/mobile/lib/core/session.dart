@@ -82,8 +82,15 @@ class SessionNotifier extends AsyncNotifier<Me?> {
     state = const AsyncData(null);
   }
 
-  Future<void> register({required String email, required String password, required String handle, required String birthDate, required List<String> universes}) async {
-    _open(await _api.register(email: email, password: password, handle: handle, birthDate: birthDate, universes: universes));
+  /// Faux : le compte n'existe pas encore, il faut d'abord le code reçu par e-mail (D-061).
+  Future<bool> register({required String email, required String password, required String handle, required String birthDate, required List<String> universes}) async {
+    final me = await _api.register(email: email, password: password, handle: handle, birthDate: birthDate, universes: universes);
+    if (me != null) _open(me);
+    return me != null;
+  }
+
+  Future<void> confirmSignup(String email, String code, String password, {String? handle}) async {
+    _open(await _api.confirmSignup(email, code, password, handle: handle));
   }
 
   Future<void> refreshMe() async {

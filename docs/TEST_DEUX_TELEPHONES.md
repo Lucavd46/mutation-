@@ -47,7 +47,7 @@ Copier `build/app/outputs/flutter-apk/app-release.apk` sur les deux téléphones
 ## 5. Scénario conseillé (celui du test automatique `integration_test/social_flow_test.dart`)
 
 1. Téléphone 1 : créer le compte de Luca, importer une pièce (Profil → DRESSING → IMPORTER UNE PIÈCE), publier une tenue G0 avec cette pièce et un pantalon.
-2. Téléphone 2 : créer le compte d'Enzo, toucher le pseudo de Luca → SUIVRE, puis J'AIME, GARDER, PLUS → collection, puis MUTER en gardant uniquement le pantalon → G1.
+2. Téléphone 2 : créer le compte d'Enzo, toucher le pseudo de Luca → SUIVRE, puis J'AIME, FAVORI, PLUS → collection, puis MUTER en gardant uniquement le pantalon → G1.
 3. Téléphone 1 : onglet ALERTES (badge de non-lus) → toucher « a muté ta tenue » → l'arbre s'ouvre sur G1.
 4. Vérifier que le dressing de Luca n'apparaît pas chez Enzo et que la veste importée non publiée reste invisible.
 5. Fermer et rouvrir l'app : la session, les tenues, les abonnés et les notifications lues sont conservés.
@@ -97,11 +97,22 @@ Mettre à jour le serveur (`docker compose up --build`) et les deux téléphones
 3. Supprimer un compte de test, puis le rétablir : un message à chaque étape.
 4. Téléphone A publie une tenue. Téléphone B la mute en gardant le bas. A ouvre l'alerte, retrouve la tenue de B dans le fil et la mute en gardant le haut de B. B reçoit l'alerte : l'arbre montre G0, G1 et G2.
 
+### Nouveautés de la 0.8.0-beta.1
+
+Installation pas à pas : `docs/INSTALLER_SUR_GALAXY_A56.md`. Garder le même dossier que la fois précédente, sinon la base repart vide.
+
+1. **CRÉER** : faire glisser une chaussure lentement vers le haut. Elle suit le doigt et la page ne défile pas. Pincer avec un doigt sur la pièce et l'autre à côté.
+2. Toucher le bas posé, puis un autre bas : il prend sa place. Une seule annulation remet le premier.
+3. Regarder les vêtements du fil en plein écran : aucun trait fin en forme de rectangle autour d'eux.
+4. Créer un compte : la date s'écrit JJ/MM/AAAA et seul le champ quitté peut devenir rouge.
+
 ## 10. Passer à Brevo, quand le domaine sera prêt
 
 1. Dans Brevo, authentifier le domaine (enregistrements DNS) et créer une **clé SMTP** dans SMTP & API.
 2. Copier `.env.example` en `.env`, remplir `SMTP_URL` et `MAIL_FROM`. Dans l'identifiant, écrire `%40` à la place de `@`.
 3. `docker compose up -d`, puis `docker compose logs api` : « Envoi des e-mails prêt (smtp-relay.brevo.com:465) ». Sinon, la raison est écrite, sans la clé.
 4. Demander un code pour sa propre adresse et vérifier qu'il n'arrive pas dans les indésirables. L'offre gratuite de Brevo est limitée à 300 e-mails par jour.
+
+5. Plus tard, quand tous les téléphones ont la 0.8.0 et que luca est d'accord : `EMAIL_CONFIRMATION=on` dans `.env`, puis `docker compose up -d`. Chaque nouveau compte demande alors un code (D-062). Une ancienne version de l'application ne pourrait plus s'inscrire.
 
 Ne jamais envoyer `.env` ni la clé dans une conversation ou sur GitHub.

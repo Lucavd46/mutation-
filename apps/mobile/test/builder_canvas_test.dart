@@ -103,8 +103,10 @@ void main() {
       expect(m.items.first.y, closeTo(CanvasBounds.minPos, 1e-9));
       m.setRotation('tee', 200);
       expect(m.items.first.rotation, -160);
-      m.rotateBy('tee', -45);
+      m.setRotation('tee', -205);
       expect(m.items.first.rotation, 155);
+      m.rotateBy('tee', 15);
+      expect(m.items.first.rotation, 165, reason: 'les boutons vont au multiple de 15° suivant (B-069)');
     });
     test('calques : avant / arrière jusqu\'aux extrémités', () {
       final m = three();

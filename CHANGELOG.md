@@ -1,4 +1,19 @@
 # CHANGELOG
+## [0.8.0-beta.1] — 2026-12-26 · audit et stabilisation avant la bêta privée (D-062, D-063)
+
+### Ajouté
+- **Confirmation de l'e-mail à l'inscription**, éteinte par défaut (`EMAIL_CONFIRMATION`). Développée et testée avec Mailpit, aucun vrai envoi.
+- Scripts de sauvegarde, de restauration et de lecture des signalements (`scripts/ops/`), procédure de modération, guide d'installation sur Galaxy A56 pour une personne qui ne code pas.
+- Parcours Android de la bêta : 200 pièces cherchées, dressing, Drop et relais, jeu, glisser du studio, texte agrandi.
+### Changé
+- **Studio** : la pièce suit le doigt, le pincement marche avec un doigt hors de la pièce, un geste = une annulation, une pièce penchée se redresse, une autre pièce de la même famille la remplace.
+- Fil : GARDER devient **FAVORI**. Profil et alertes vides ont un bouton. Inscription : date en JJ/MM/AAAA, erreurs au bon moment et au bon endroit.
+- API : réponses JSON compressées, `sharp` 0.35.6, arrêt propre.
+### Corrigé
+- Rectangles autour des vêtements sur Android (B-064), ordre des pièces sur la page Pièce (B-068).
+- Studio : changer d'onglet ouvre la liste au début (B-085).
+- Sécurité et social : B-047, B-070 à B-076. Détail : `BUGS.md`.
+
 ## [0.7.1] — 2026-12-26 · e-mails et vérification à deux joueurs (D-060)
 
 ### Ajouté

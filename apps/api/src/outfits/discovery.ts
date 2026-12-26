@@ -68,7 +68,7 @@ export class Discovery {
     const [asked] = await this.db.$queryRaw<{ id: string; root_id: string; garment_id: string | null }[]>`
       SELECT o.id, o.root_id, (SELECT i.garment_id FROM outfit_items i WHERE i.outfit_id = o.id AND i.inherited_from_item_id IS NOT NULL LIMIT 1) AS garment_id
         FROM outfits o JOIN outfits r ON r.id = o.root_id JOIN lineages l ON l.root_outfit_id = r.id
-       WHERE o.generation >= ${QUIZ_GENERATION} AND l.is_demo = ${demo} AND ${this.shown('o', v)} AND ${this.shown('r', v)}
+       WHERE o.generation >= ${QUIZ_GENERATION} AND l.is_demo = ${demo} AND o.is_demo = ${demo} AND ${this.shown('o', v)} AND ${this.shown('r', v)}
          AND NOT o.id = ANY(${exclude}::uuid[])
        ORDER BY random() LIMIT 1`;
     if (!asked) throw none;

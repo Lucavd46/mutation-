@@ -258,24 +258,18 @@ void main() {
       await tapKey(t, 'feed.drop');
       await tapKey(t, 'drop.relay');
       await pumpUntil(t, key('relay.0'));
-      final offer = find.ancestor(of: find.textContaining('@$nina'), matching: starts('relay.'));
+      // Première proposition : la chaîne de nina sur une base neuve, celle d'un autre parcours sinon.
+      final relays = (await get('/daily-drops/${day['id']}/relays', theoToken))['data'] as List;
+      final offered = await get('/outfits/${relays.first['outfit']['id']}', theoToken);
+      expect(find.descendant(of: key('relay.0'), matching: find.text('@${offered['author']['handle']}')), findsOneWidget);
       await capture(t, '06-drop-relais');
-      // Le relais proposé est le bout de la plus longue chaîne : celui de nina sur une base neuve.
-      final own = offer.evaluate().isNotEmpty;
-      await t.tap(own ? offer.first : key('relay.0'));
-      await t.pump(const Duration(milliseconds: 400));
-      await pumpUntil(t, key('builder.grid'));
-      if (own) {
-        final second = await play(theo, theoToken, first);
-        expect(second['inherited']['fromAuthor']['handle'], nina);
-        await capture(t, '07-drop-relaye');
-        await goBack(t);
-        debugPrint('ÉTAPE 4 Drop relayé par un second compte (G${second['generation']})');
-      } else {
-        debugPrint('ÉTAPE 4 NON VÉRIFIÉE : base déjà jouée, la chaîne de nina n\'est pas proposée');
-        await goBack(t);
-        await goBack(t);
-      }
+      await tapKey(t, 'relay.0');
+      final second = await play(theo, theoToken, offered);
+      expect(second['inherited']['fromAuthor']['handle'], offered['author']['handle']);
+      expect(second['generation'], greaterThan(1));
+      await capture(t, '07-drop-relaye');
+      await goBack(t);
+      debugPrint('ÉTAPE 4 Drop relayé par un second compte (G${second['generation']})');
 
       // ============ Devine l'ancêtre : une erreur, puis la bonne réponse ============
       await logout(t);

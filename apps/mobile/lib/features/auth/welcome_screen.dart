@@ -25,8 +25,8 @@ class WelcomeScreen extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 const Text('MUTATION', style: TextStyle(fontFamily: MuFonts.display, fontSize: 20, letterSpacing: 2, color: MuColors.tx)),
-                const Spacer(),
-                const MuTag('LAB · v$kAppVersion'),
+                const SizedBox(width: 12),
+                const Expanded(child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: MuTag('LAB · v$kAppVersion')))),
               ]),
               if (ref.watch(sessionExpiredProvider))
                 Padding(

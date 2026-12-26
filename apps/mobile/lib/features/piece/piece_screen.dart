@@ -129,7 +129,7 @@ class _PieceState extends ConsumerState<PieceScreen> {
               key: const Key('piece.scroll'),
               controller: _scroll,
               slivers: [
-                SliverToBoxAdapter(child: _Header(life: p, onReplay: () => context.push(_replayRoute(p)))),
+                SliverToBoxAdapter(child: _Header(life: p, onReplay: () => context.push(_replayRoute(p)), onPoster: () => context.push(_replayRoute(p, 'poster')))),
                 SliverList.builder(
                   itemCount: _steps.length + (_cursor == null ? 0 : 1),
                   itemBuilder: (_, i) {
@@ -158,13 +158,13 @@ class _PieceState extends ConsumerState<PieceScreen> {
     );
   }
 
-  String _replayRoute(PieceLife p) => Uri(path: '/piece/${p.id}/replay', queryParameters: {'through': p.endOutfitId}).toString();
+  String _replayRoute(PieceLife p, [String view = 'replay']) => Uri(path: '/piece/${p.id}/$view', queryParameters: {'through': p.endOutfitId}).toString();
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.life, required this.onReplay});
+  const _Header({required this.life, required this.onReplay, required this.onPoster});
   final PieceLife life;
-  final VoidCallback onReplay;
+  final VoidCallback onReplay, onPoster;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -209,7 +209,13 @@ class _Header extends ConsumerWidget {
           ),
           if (life.generations > 1) ...[
             const SizedBox(height: 14),
-            MuButton('Revoir sa vie', key: const Key('piece.replay'), primary: false, icon: Icons.play_arrow, onPressed: onReplay),
+            Row(children: [
+              Expanded(child: MuButton('Revoir sa vie', key: const Key('piece.replay'), primary: false, icon: Icons.play_arrow, onPressed: onReplay)),
+              if (life.exportable) ...[
+                const SizedBox(width: 8),
+                Expanded(child: MuButton('Affiche', key: const Key('piece.poster'), primary: false, icon: Icons.image_outlined, onPressed: onPoster)),
+              ],
+            ]),
           ],
         ]),
       ),
@@ -302,6 +308,7 @@ class _RelayBar extends ConsumerWidget {
             'own_limit_reached' => 'Tu as déjà muté cette tenue.',
             'disabled_by_author' => 'Son auteur ne permet pas de muter cette tenue.',
             'ghost' => 'Sa dernière tenue a été supprimée : cette branche s\'arrête ici.',
+            'withdrawn' => 'Sa photo a été retirée : elle ne se transmet plus.',
             'cooldown' => 'Tu viens de supprimer ta reprise. Reviens dans 10 minutes.',
             _ => 'Sa dernière tenue est réservée : elle ne peut pas être reprise.',
           };

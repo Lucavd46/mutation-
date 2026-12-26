@@ -270,12 +270,19 @@ void main() {
       Future<void> nextOutfit() async {
         await t.fling(find.byKey(const Key('feed.pager')), Offset(0, -screenH * 0.4), 2000);
         await t.pump(const Duration(milliseconds: 900));
+        // Émulateur lent : attendre que la page soit posée, sinon deux tenues sont à l'écran.
+        final pages = t.widget<PageView>(find.byKey(const Key('feed.pager'))).controller!;
+        for (var i = 0; i < 50 && (pages.page! - pages.page!.round()).abs() > 0.001; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
         await t.pump(const Duration(milliseconds: 300));
       }
 
       final demoTag = find.text('DÉMO');
+      final mutable = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.mutate.'));
+      // Ni la carte du jeu, ni une carte « en attente de relais » (discovery_flow_test.dart les montre).
       Future<void> reachDemo() async {
-        for (var i = 0; i < 80 && demoTag.evaluate().isEmpty; i++) {
+        for (var i = 0; i < 80 && (demoTag.evaluate().isEmpty || mutable.evaluate().isEmpty); i++) {
           await nextOutfit();
         }
         expect(demoTag, findsOneWidget, reason: 'aucune tenue de démonstration dans le fil (seed manquant ?)');
@@ -589,6 +596,8 @@ void main() {
         if (big.isEmpty || (l['stats']['descendants'] as int) > (big['stats']['descendants'] as int)) big = l;
       }
       expect(big['stats']['descendants'], greaterThan(5), reason: 'grande lignée de démonstration absente');
+      // Depuis la racine : le fil peut ne montrer que le bout de la lignée (« en attente de relais »), sans descendant.
+      big = (await dio.get('/outfits/${big['rootId']}/lineage', queryParameters: {'depth': 12, 'limit': 30})).data as Map;
       final nodes = [for (final n in big['descendants']['nodes'] as List) n as Map];
       final deepest = nodes.reduce((a, b) => (b['generation'] as int) > (a['generation'] as int) ? b : a);
       await open('/lineage/${deepest['id']}');

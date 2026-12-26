@@ -2,16 +2,20 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'core/models.dart';
 import 'core/next_route.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
+import 'features/auth/account_screens.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/offline_screen.dart';
 import 'features/auth/welcome_screen.dart';
 import 'features/builder/builder_screen.dart';
 import 'features/drop/drop_screen.dart';
 import 'features/feed/feed_screen.dart';
+import 'features/guess/guess_screen.dart';
 import 'features/lineage/lineage_screen.dart';
+import 'features/piece/piece_poster.dart';
 import 'features/piece/piece_replay.dart';
 import 'features/piece/piece_screen.dart';
 import 'features/profile/profile_screen.dart';
@@ -46,12 +50,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       if (session.hasError) return loc == '/offline' ? null : '/offline'; // serveur injoignable, pas déconnecté
       final loggedIn = session.value != null;
-      const authPages = {'/welcome', '/login', '/register'};
+      const authPages = {'/welcome', '/login', '/register', '/forgot'};
       // D-022 : le fil et l'arbre sont ouverts aux invités ; le compte n'est demandé qu'au moment de créer ou muter.
       if (loc == '/splash' || loc == '/offline') return loggedIn ? '/' : '/welcome';
       if (!loggedIn && (loc.startsWith('/mutate/') || loc == '/saves' || loc == '/wardrobe' || loc == '/progress' || loc.startsWith('/collections') || loc == '/blocked')) {
         return authRoute('/register', state.uri.toString());
       }
+      if (!loggedIn && loc == '/account/delete') return '/welcome';
       if (loggedIn && authPages.contains(loc)) return '/';
       return null;
     },
@@ -61,6 +66,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/offline', builder: (_, _) => const OfflineScreen()),
       GoRoute(path: '/login', builder: (_, s) => LoginScreen(next: s.uri.queryParameters['next'])),
       GoRoute(path: '/register', builder: (_, s) => RegisterScreen(next: s.uri.queryParameters['next'])),
+      GoRoute(path: '/forgot', builder: (_, s) => ForgotPasswordScreen(next: s.uri.queryParameters['next'], email: s.extra is String ? s.extra! as String : '')),
+      GoRoute(path: '/account/delete', builder: (_, _) => const DeleteAccountScreen()),
       // Un état d'accueil par compte : fil, studio, alertes et profil repartent de zéro quand le compte change.
       GoRoute(path: '/', builder: (_, _) => Consumer(builder: (_, ref, _) => HomeShell(key: ValueKey(ref.watch(accountIdProvider))))),
       GoRoute(path: '/drop', builder: (_, _) => const DropScreen()),
@@ -82,6 +89,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         through: s.uri.queryParameters['through'],
         maxGeneration: int.tryParse(s.uri.queryParameters['max'] ?? ''),
       )),
+      GoRoute(path: '/piece/:id/poster', builder: (_, s) => PiecePosterScreen(pieceId: s.pathParameters['id']!, through: s.uri.queryParameters['through'])),
+      GoRoute(path: '/guess', builder: (_, s) => GuessScreen(first: s.extra is AncestorQuestion ? s.extra! as AncestorQuestion : null)),
       GoRoute(path: '/lineage/:id', builder: (_, s) => LineageScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/user/:id', builder: (_, s) => UserProfileScreen(userId: s.pathParameters['id']!)),
       GoRoute(path: '/saves', builder: (_, _) => const SavesScreen()),

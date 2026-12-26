@@ -162,6 +162,16 @@ export class NotificationsService {
     }
   }
 
+  /** Compte effacé : il sort des alertes des autres (abonnement, j'aime, réactions groupées). */
+  async forget(tx: Prisma.TransactionClient, userId: string) {
+    const mine = await tx.notification.findMany({ where: { OR: [{ actorId: userId }, { payload: { path: ['actorIds'], array_contains: [userId] } }] } });
+    for (const n of mine) {
+      const rest = actorsOf(n).filter((a) => a !== userId);
+      if (!rest.length) await tx.notification.delete({ where: { id: n.id } });
+      else await tx.notification.update({ where: { id: n.id }, data: { groupCount: Math.max(1, n.groupCount - 1), actorId: rest[rest.length - 1], payload: { ...(n.payload as object), actorIds: rest } } });
+    }
+  }
+
   /** Alertes sans celles d'une personne bloquée. Un groupe reste : ses autres membres sont comptés à part. */
   private whereVisible(userId: string, blocked: string[]): Prisma.NotificationWhereInput {
     return { recipientId: userId, ...(blocked.length ? { OR: [{ actorId: null }, { actorId: { notIn: blocked } }, { groupCount: { gt: 1 } }] } : {}) };

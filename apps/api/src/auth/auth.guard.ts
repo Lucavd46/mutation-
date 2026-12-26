@@ -37,6 +37,11 @@ export class AuthGuard implements CanActivate {
       // Le jeton vit 15 min : une suspension ou une suppression doit agir tout de suite.
       const u = await this.db.user.findUnique({ where: { id: payload.sub }, select: { status: true } });
       if (!u) throw new Problem(401, 'AUTH_REQUIRED', 'Compte introuvable');
+      // Suppression demandée : déconnecté partout sans attendre la fin du jeton.
+      if (u.status === 'PENDING_DELETION') {
+        if (flag(EXPIRED_AS_GUEST)) return true;
+        throw new Problem(401, 'TOKEN_EXPIRED', 'Session expirée');
+      }
       if (u.status !== 'ACTIVE' && req.method !== 'GET' && req.method !== 'HEAD') throw accountUnavailable();
       req.user = { id: payload.sub } satisfies AuthUser;
     }

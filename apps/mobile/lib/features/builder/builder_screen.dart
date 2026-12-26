@@ -112,7 +112,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         }
         _keep(imposed);
       } else {
-        final relayed = p.pieces.map((x) => x.garment).where((g) => g.id == widget.keepId && g.isPrincipal).firstOrNull;
+        final relayed = p.pieces.map((x) => x.garment).where((g) => g.id == widget.keepId && g.canBeKept).firstOrNull;
         if (relayed != null) _keep(relayed);
       }
       setState(() => _parent = p);
@@ -951,7 +951,7 @@ class _KeepStep extends StatelessWidget {
   final void Function(Garment) onKeep;
   @override
   Widget build(BuildContext context) {
-    final mains = parent.pieces.where((p) => p.garment.isPrincipal).toList();
+    final mains = parent.pieces.where((p) => p.garment.canBeKept).toList();
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
       Text('GARDE UNE PIÈCE', style: MuText.d1),
       const SizedBox(height: 6),

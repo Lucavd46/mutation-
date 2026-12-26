@@ -1,6 +1,6 @@
 # Sprint 4 · « La pièce a une vie » — noyau 1 à 3 validé par luca (D-049)
 
-**Idées 1 à 3 développées en 0.6.0** (D-050 à D-053, preuves dans `PROGRESS.md`). Les idées 4 à 8 restent des propositions. Difficulté : S, M ou L, relative entre les idées.
+**Idées 1 à 3 développées en 0.6.0** (D-050 à D-053, preuves dans `PROGRESS.md`). **Idées 4 à 7 développées en 0.7.0** (D-056 à D-059), sans la feuille de partage. L'idée 8 reste une proposition. Difficulté : S, M ou L, relative entre les idées.
 
 ## Le parti pris
 Partout ailleurs, on suit des personnes ou des images. Ici, on peut suivre **une pièce** : qui l'a introduite, qui l'a portée, où elle s'est arrêtée. L'app possède déjà cette donnée mais ne la montre que dans un sous-menu de l'arbre.

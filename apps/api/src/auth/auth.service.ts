@@ -6,6 +6,8 @@ import { PrismaService } from '../prisma.service';
 import { Problem } from '../common/problem';
 import { Present } from '../common/present';
 import { LOGIN_FAILURES, RateLimiter } from '../common/rate-limit';
+import { Mailer } from './mailer';
+import { mails } from './mails';
 
 const ACCESS_TTL_S = 15 * 60;
 const REFRESH_TTL_MS = 30 * 24 * 3600 * 1000;
@@ -20,7 +22,7 @@ export interface RegisterInput {
 @Injectable()
 export class AuthService {
   constructor(private readonly db: PrismaService, private readonly jwt: JwtService, private readonly present: Present,
-    private readonly limiter: RateLimiter) {}
+    private readonly limiter: RateLimiter, private readonly mailer: Mailer) {}
 
   /** Âge en années révolues à la date du jour (D-006 : minimum 15 ans). */
   /** Mineur tant que le mois des 18 ans n'est pas TERMINÉ : seule l'année et le mois sont connus (D-006, D-030). */
@@ -71,7 +73,7 @@ export class AuthService {
     return this.openSession(user.id, userAgent);
   }
 
-  async login(emailRaw: string, password: string, userAgent?: string, ip = '') {
+  async login(emailRaw: string, password: string, userAgent?: string, ip = '', restore = false) {
     const email = emailRaw.trim().toLowerCase();
     const who = `${ip}|${email}`;
     // Compté avant la vérification (des essais simultanés ne passent pas), remis à zéro en cas de succès.
@@ -82,7 +84,14 @@ export class AuthService {
     const ok = await argon2.verify(user?.passwordHash ?? (await DUMMY_HASH), password) && !!user?.passwordHash;
     if (!user || !ok) throw new Problem(401, 'INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect');
     this.limiter.reset(LOGIN_FAILURES, who);
-    if (user.status !== 'ACTIVE') throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
+    if (user.status === 'PENDING_DELETION') {
+      const at = user.deletionScheduledFor!;
+      // Délai passé : l'effacement est en cours, le compte n'existe déjà plus.
+      if (at <= new Date()) throw new Problem(401, 'INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect');
+      if (!restore) throw new Problem(403, 'ACCOUNT_PENDING_DELETION', 'Suppression du compte demandée', undefined, undefined, { scheduledFor: at.toISOString() });
+      const { count } = await this.db.user.updateMany({ where: { id: user.id, status: 'PENDING_DELETION', deletionScheduledFor: { gt: new Date() } }, data: { status: 'ACTIVE', deletionRequestedAt: null, deletionScheduledFor: null } });
+      if (count && user.email) void this.mailer.send(mails.accountRestored(user.email));
+    } else if (user.status !== 'ACTIVE') throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
     return this.openSession(user.id, userAgent);
   }
 

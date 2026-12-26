@@ -1,15 +1,14 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/models.dart';
-import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
-import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 import '../drop/drop_screen.dart';
-import '../piece/piece_screen.dart' show pieceTap;
-import '../social/outfit_actions.dart';
+import '../guess/guess_screen.dart' show GuessTeaser;
+import 'open_code.dart';
+import 'outfit_card.dart';
 
 /// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTER.
 /// Modes POUR TOI, ABONNEMENTS et participations du Daily Drop.
@@ -27,6 +26,12 @@ class _FeedState extends ConsumerState<FeedScreen> {
   String? _cursor;
   bool _loading = false, _done = false, _following = false;
   Object? _error;
+
+  /// Une carte de jeu, une fois par fil, si des lignées assez longues existent.
+  static const _quizAt = 8;
+  AncestorQuestion? _quiz;
+  bool _quizAsked = false;
+  bool get _hasQuiz => _quiz != null && !_following && _items.length > _quizAt;
 
   @override
   void initState() {
@@ -53,12 +58,15 @@ class _FeedState extends ConsumerState<FeedScreen> {
       if (gen != _generation || !mounted) return;
       setState(() {
         if (reset) _items.clear();
-        _items.addAll(list);
+        // Une tenue glissée dans une page précédente (« en attente de relais ») peut revenir à sa date.
+        final known = {for (final o in _items) o.id};
+        _items.addAll(list.where((o) => known.add(o.id)));
         _cursor = next;
         _done = next == null;
       });
       // Nouvelle liste : retour en tête (une publication y apparaît), pas à une autre tenue de même rang.
       if (reset && _pager.hasClients) _pager.jumpToPage(0);
+      if (!widget.dailyDrop && !_following && _items.length > _quizAt) unawaited(_askQuiz());
     } catch (e) {
       if (gen != _generation || !mounted) return;
       setState(() => _error = e);
@@ -66,6 +74,16 @@ class _FeedState extends ConsumerState<FeedScreen> {
     } finally {
       if (gen == _generation && mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _askQuiz() async {
+    if (_quizAsked) return;
+    _quizAsked = true;
+    try {
+      final q = await ref.read(apiProvider).ancestorQuestion();
+      // Déjà plus loin dans le fil : insérer une page avant décalerait celle qu'on regarde.
+      if (mounted && q != null && (!_pager.hasClients || (_pager.page ?? 0) < _quizAt - 1)) setState(() => _quiz = q);
+    } catch (_) {} // le fil se passe du jeu
   }
 
   /// Retour de l'écran de mutation : seule cette tenue est relue, la position dans le fil ne bouge pas.
@@ -114,6 +132,13 @@ class _FeedState extends ConsumerState<FeedScreen> {
                 ),
               ),
             const Expanded(child: DropEntryButton(key: Key('feed.drop'))),
+            DecoratedBox(
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: MuColors.line, width: 2))),
+              child: IconButton(
+                key: const Key('feed.code'), tooltip: 'Ouvrir une lignée avec son code MT-', constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: const Icon(Icons.search, size: 22, color: MuColors.tx2), onPressed: () => showOpenCode(context),
+              ),
+            ),
           ]),
         ),
       Expanded(child: _body()),
@@ -147,15 +172,19 @@ class _FeedState extends ConsumerState<FeedScreen> {
         scrollDirection: Axis.vertical,
         controller: _pager,
         // Dernière page tant que la suite n'est pas chargée : un échec y reste visible.
-        itemCount: _items.length + (_done ? 0 : 1),
+        itemCount: _items.length + (_hasQuiz ? 1 : 0) + (_done ? 0 : 1),
         onPageChanged: (i) { if (i >= _items.length - 3) _load(); },
-        itemBuilder: (_, i) => i == _items.length
-            ? _tail()
-            : OutfitCard(
-                key: ValueKey(_items[i].id), outfit: _items[i],
-                onChanged: () => _refreshOne(_items[i].id),
-                onBlocked: () { final author = _items[i].author?.id; _removeWhere((o) => o.author?.id == author); },
-              ),
+        itemBuilder: (_, page) {
+          if (_hasQuiz && page == _quizAt) return GuessTeaser(_quiz!, key: const Key('feed.quiz'));
+          final i = page - (_hasQuiz && page > _quizAt ? 1 : 0);
+          if (i >= _items.length) return _tail();
+          final o = _items[i];
+          return OutfitCard(
+            key: ValueKey(o.id), outfit: o,
+            onChanged: () => _refreshOne(o.id),
+            onBlocked: () => _removeWhere((x) => x.author?.id == o.author?.id),
+          );
+        },
       ),
     );
   }
@@ -173,124 +202,6 @@ class _FeedState extends ConsumerState<FeedScreen> {
                     MuButton('Réessayer', key: const Key('feed.retry'), expand: false, primary: false, onPressed: _load),
                   ]),
                 ),
-        ),
-      );
-}
-
-class OutfitCard extends ConsumerStatefulWidget {
-  const OutfitCard({super.key, required this.outfit, this.onChanged, this.onBlocked});
-  final Outfit outfit;
-  final VoidCallback? onChanged, onBlocked;
-  @override
-  ConsumerState<OutfitCard> createState() => _OutfitCardState();
-}
-
-class _OutfitCardState extends ConsumerState<OutfitCard> {
-  late bool _likedAtLoad = widget.outfit.liked; // le compteur serveur inclut déjà ce like
-
-  @override
-  void didUpdateWidget(OutfitCard old) {
-    super.didUpdateWidget(old);
-    // Tenue relue : son compteur part d'un nouvel état.
-    if (!identical(old.outfit, widget.outfit)) _likedAtLoad = widget.outfit.liked;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final o = widget.outfit;
-    final onChanged = widget.onChanged;
-    void rebuild() { if (mounted) setState(() {}); }
-    final railGap = MediaQuery.sizeOf(context).height < 700 ? 2.0 : 8.0; // petit écran : le cœur n'est plus coupé
-    final me = ref.watch(sessionProvider).value;
-    return Stack(fit: StackFit.expand, children: [
-      const FlatLayBackground(),
-      const FlatLayMarks(),
-      Padding(padding: const EdgeInsets.fromLTRB(8, 12, 72, 104), child: FlatLay(pieces: o.pieces, placements: o.placements, marks: false, background: false, onInheritedTap: pieceTap(context, o.inherited, o.id))),
-      const Align(alignment: Alignment.bottomCenter, child: IgnorePointer(child: SizedBox(height: 200, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0xEB080808), Color(0xB3080808), Color(0x00080808)], stops: [0, .55, 1])))))),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 12, 12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(genLabel(o.generation), style: MuText.d1.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx)),
-            // Fond plein : un haut clair passe derrière ces repères.
-            if (o.lineageCode != null) Container(color: MuColors.bg, padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(o.lineageCode!, style: MuText.mono.copyWith(color: MuColors.tx))),
-            if (o.isDemo) Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const ColoredBox(color: MuColors.bg, child: MuTag('Démo'))),
-          ]),
-          Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Expanded(child: LayoutBuilder(builder: (_, bounds) => ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: bounds.maxHeight * 0.42),
-              child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                InkWell(
-                  key: Key('feed.author.${o.id}'),
-                  onTap: o.author == null ? null : () => context.push('/user/${o.author!.id}'),
-                  child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.bottomLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2, maxLines: 1, overflow: TextOverflow.ellipsis))),
-                ),
-                if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
-                if (o.inheritedFrom != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Garde ${o.inherited?.garment.name.toLowerCase() ?? ''} de @${o.inheritedFrom!.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm.copyWith(color: MuColors.acc))),
-                if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
-              ])),
-            ))),
-            const SizedBox(width: 74),
-          ])),
-        ]),
-      ),
-      // Sur toute la hauteur, et non sous les repères : sur un petit écran, le cœur était coupé en deux.
-      Align(alignment: Alignment.bottomRight, child: Padding(
-        padding: const EdgeInsets.fromLTRB(0, 4, 12, 12),
-        child: SingleChildScrollView(reverse: true, child:
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                RailButton(key: Key('feed.like.${o.id}'), label: '${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', semantic: 'J\'aime, ${o.likes + (o.liked ? 1 : 0) - (_likedAtLoad ? 1 : 0)}', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, toggle: true, onTap: () => toggleLike(context, ref, o, rebuild)),
-                SizedBox(height: railGap),
-                RailButton(key: Key('feed.save.${o.id}'), label: o.saved ? 'GARDÉE' : 'GARDER', semantic: 'Garder dans mes favoris', icon: o.saved ? Icons.bookmark : Icons.bookmark_border, active: o.saved, toggle: true, onTap: () => toggleSave(context, ref, o, rebuild)),
-                SizedBox(height: railGap),
-                RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', semantic: 'ADN : voir la lignée', icon: Icons.account_tree_outlined, onTap: () => context.push('/lineage/${o.id}')),
-                SizedBox(height: railGap),
-                RailButton(key: Key('feed.more.${o.id}'), label: 'PLUS', semantic: 'Plus d\'actions : collection, réagir, signaler, bloquer', icon: Icons.more_horiz, onTap: () => showOutfitActions(context, ref, o, onBlocked: widget.onBlocked)),
-                const SizedBox(height: 12),
-                _MutateButton(
-                  key: Key('feed.mutate.${o.id}'),
-                  enabled: me == null || o.canMutate,
-                  done: o.myMutationId != null,
-                  onTap: () async {
-                    if (o.myMutationId != null) {
-                      context.push('/lineage/${o.myMutationId}');
-                      return;
-                    }
-                    if (me == null) {
-                      context.push(authRoute('/register', '/mutate/${o.id}')); // invité : inscription au moment de muter (D-022)
-                      return;
-                    }
-                    if (!o.canMutate) {
-                      showError(context, 'Cette tenue ne peut pas être mutée.');
-                      return;
-                    }
-                    await context.push('/mutate/${o.id}');
-                    if (mounted) onChanged?.call(); // retour au fil : compteurs et « MA MUT. » à jour
-                  },
-                ),
-              ]),
-        ),
-      )),
-    ]);
-  }
-}
-
-
-class _MutateButton extends StatelessWidget {
-  const _MutateButton({super.key, required this.enabled, required this.done, required this.onTap});
-  final bool enabled, done;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true, label: done ? 'Voir ma mutation' : 'Muter cette tenue', excludeSemantics: true, onTap: onTap,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            width: 64, height: 64,
-            color: enabled || done ? MuColors.acc : MuColors.s3,
-            alignment: Alignment.center,
-            child: FittedBox(fit: BoxFit.scaleDown, child: Text(done ? 'MA\nMUT.' : 'MUTER', textAlign: TextAlign.center, style: TextStyle(fontFamily: MuFonts.display, fontSize: 14, height: 1, letterSpacing: 0.8, color: enabled || done ? MuColors.onAcc : MuColors.tx3))),
-          ),
         ),
       );
 }

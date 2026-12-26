@@ -9,7 +9,7 @@ import 'package:mutation/core/session.dart';
 import 'package:mutation/core/theme.dart';
 import 'package:mutation/features/builder/builder_screen.dart';
 import 'package:mutation/features/drop/drop_screen.dart';
-import 'package:mutation/features/feed/feed_screen.dart';
+import 'package:mutation/features/feed/outfit_card.dart';
 import 'package:mutation/features/piece/piece_replay.dart';
 import 'package:mutation/features/piece/piece_screen.dart';
 import 'package:mutation/features/social/social_screens.dart';
@@ -376,6 +376,64 @@ void main() {
       await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
       semantics.dispose();
       await t.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
+  testWidgets('Fil : le balayage horizontal suit la pièce, les flèches aussi, et rien ne vise la mauvaise tenue', (t) async {
+    final api = _Api()..steps = [for (var i = 0; i < 7; i++) _step(i, status: i == 2 ? 'locked' : 'published')]..pageSize = 5;
+    await _pump(t, api, '/fil');
+    expect(_k('ribbon.next'), findsNothing, reason: 'rien n’est demandé avant 350 ms');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(api.calls, ['piece through=o4 cursor=null', 'piece through=null cursor=5']);
+    String gen() => t.widget<Text>(_k('feed.generation')).data!;
+    await t.fling(find.byType(OutfitCard), const Offset(300, 0), 1200);
+    await t.pumpAndSettle();
+    expect(gen(), 'G3');
+    expect(find.text('@s3'), findsOneWidget);
+    expect(_k('feed.like.o4'), findsNothing);
+    expect(_k('feed.mutate.o4'), findsNothing);
+    await _tap(t, 'ribbon.previous');
+    expect((gen(), find.text('Styliste masqué').evaluate().length), ('G2', 1));
+    expect(_k('feed.travel.open'), findsNothing);
+    await _tap(t, 'ribbon.previous');
+    await _tap(t, 'ribbon.previous');
+    expect(gen(), 'G0');
+    expect(find.text('A introduit jean baggy brut'), findsOneWidget);
+    await t.fling(find.byType(OutfitCard), const Offset(300, 0), 1200);
+    await t.pumpAndSettle();
+    expect(gen(), 'G0');
+    await _tap(t, 'feed.travel.back');
+    expect(gen(), 'G4');
+    expect(_k('feed.like.o4'), findsOneWidget);
+    for (var i = 0; i < 2; i++) { await t.fling(find.byType(OutfitCard), const Offset(-300, 0), 1200); await t.pumpAndSettle(); }
+    expect(gen(), 'G6');
+    await _tap(t, 'feed.travel.relay');
+    expect(find.text('ICI /mutate/o6?keep=jean'), findsOneWidget);
+  });
+
+  testWidgets('Fil : une tenue seulement traversée ne demande rien ; branche indisponible, carte intacte', (t) async {
+    final api = _Api();
+    await _pump(t, api, '/fil');
+    await _pump(t, api, '/drop');
+    await t.pump(const Duration(seconds: 1));
+    expect(api.calls.where((c) => c.startsWith('piece')), isEmpty);
+    await _pump(t, _Api()..error = ApiError(0, 'NETWORK', 'x'), '/fil');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(_k('ribbon.next'), findsNothing);
+    expect(_k('feed.mutate.o4'), findsOneWidget);
+  });
+
+  for (final (size, text) in [(const Size(320, 568), 1.0), (const Size(360, 640), 1.3), (const Size(412, 892), 2.0)]) {
+    testWidgets('Fil sur la pièce, ${size.width.toInt()}×${size.height.toInt()} police ×$text : sans débordement', (t) async {
+      await _pump(t, _Api()..steps = [for (var i = 0; i < 30; i++) _step(i)], '/fil', size: size, text: text);
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      for (var i = 0; i < 6; i++) { await t.tap(_k('ribbon.next')); await t.pumpAndSettle(); }
+      expect(t.takeException(), isNull);
+      expect(t.widget<Text>(_k('feed.generation')).data, 'G10');
     });
   }
 }

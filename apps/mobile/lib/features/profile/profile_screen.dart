@@ -84,7 +84,7 @@ class ProfileScreen extends ConsumerWidget {
                   icon: const Icon(Icons.settings_outlined, color: MuColors.tx),
                   onPressed: () => showModalBottomSheet<void>(
                     context: context, isScrollControlled: true, useSafeArea: true, backgroundColor: MuColors.s1, shape: const RoundedRectangleBorder(),
-                    builder: (_) => _Settings(onBlocked: () => context.push('/blocked'), onLogout: () => _logout(context, ref)),
+                    builder: (_) => _Settings(onBlocked: () => context.push('/blocked'), onDelete: () => context.push('/account/delete'), onLogout: () => _logout(context, ref)),
                   ),
                 ),
               ]),
@@ -146,8 +146,8 @@ final _pieceAlertsProvider = FutureProvider.autoDispose<bool>((ref) async {
 
 /// Réglages du compte : confidentialité, alertes, comptes bloqués, déconnexion.
 class _Settings extends ConsumerWidget {
-  const _Settings({required this.onBlocked, required this.onLogout});
-  final VoidCallback onBlocked, onLogout;
+  const _Settings({required this.onBlocked, required this.onLogout, required this.onDelete});
+  final VoidCallback onBlocked, onLogout, onDelete;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pr = ref.watch(myProfileProvider).value;
@@ -198,7 +198,13 @@ class _Settings extends ConsumerWidget {
             key: const Key('profile.logout'),
             style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
             onPressed: () { Navigator.pop(context); onLogout(); },
-            child: Text('DÉCONNEXION', style: MuText.mono.copyWith(color: MuColors.red)),
+            child: Text('DÉCONNEXION', style: MuText.mono.copyWith(color: MuColors.tx)),
+          ),
+          TextButton(
+            key: const Key('settings.delete'),
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
+            onPressed: () { Navigator.pop(context); onDelete(); },
+            child: Text('SUPPRIMER MON COMPTE →', style: MuText.mono.copyWith(color: MuColors.red)),
           ),
         ]),
       ),

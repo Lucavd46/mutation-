@@ -9,6 +9,7 @@ import { retryOnConflict, TX } from '../common/retry';
 import { garmentInclude, nodeInclude, outfitInclude } from './includes';
 import { Access, notFoundOutfit, Viewer } from '../social/access';
 import { eraseFiles, releaseImported } from '../social/imported';
+import { awaitingRelay, relaySlots } from './awaiting-relay';
 import { NotificationsService, pieceKey } from '../social/notifications';
 import { Prisma } from '../generated/prisma/client';
 import { DailyDrops } from './daily-drops';
@@ -236,25 +237,36 @@ export class OutfitsService {
   async remove(userId: string, idRaw: string) {
     if (!UUID_RE.test(idRaw)) throw notFoundOutfit();
     const id = idRaw.toLowerCase();
+    const o = await this.db.outfit.findUnique({ where: { id }, select: { authorId: true } });
+    if (o?.authorId !== userId) {
+      await this.access.visibleOutfit(id, userId); // 404 si la tenue est invisible pour l'appelant
+      throw new Problem(403, 'FORBIDDEN', 'Seul l\'auteur peut supprimer cette tenue');
+    }
+    const parentId = await this.erase(userId, id, 'AUTHOR_DELETED_OUTFIT');
+    if (parentId === undefined) throw notFoundOutfit(); // suppression simultanée
+    if (parentId) this.limiter.startCooldown(userId, parentId);
+  }
+
+  /** Effacement d'une tenue et de tous ses liens. Renvoie la tenue mutée (nulle pour une racine), ou undefined si elle a déjà disparu. */
+  async erase(userId: string, id: string, reason: 'AUTHOR_DELETED_OUTFIT' | 'ACCOUNT_DELETED'): Promise<string | null | undefined> {
     const seen = await this.db.outfit.findUnique({ where: { id }, select: {
       authorId: true, rootId: true, path: true, parent: { select: { id: true, authorId: true } },
       items: { select: { id: true, originItemId: true, inheritedFromItemId: true, origin: { select: { outfit: { select: { authorId: true } } } } } },
     } });
-    if (seen?.authorId !== userId) {
-      await this.access.visibleOutfit(id, userId); // 404 si la tenue est invisible pour l'appelant
-      throw new Problem(403, 'FORBIDDEN', 'Seul l\'auteur peut supprimer cette tenue');
-    }
+    if (seen?.authorId !== userId) return undefined;
     const kept = seen.items.find((i) => i.inheritedFromItemId);
     const carried = kept?.originItemId && kept.origin?.outfit.authorId ? { recipientId: kept.origin.outfit.authorId, originItemId: kept.originItemId } : null;
-    let parentId: string | null = null;
+    let parentId: string | null | undefined;
     const files = await retryOnConflict(() => this.db.$transaction(async (tx) => {
       if (seen.parent?.authorId) await this.notes.lockMutations(tx, seen.parent.authorId, seen.parent.id);
       if (carried) await this.notes.lockPiece(tx, carried.recipientId, carried.originItemId);
-      await this.progress.lockActive(tx, userId);
+      // Un compte en cours d'effacement n'est plus actif.
+      await (reason === 'ACCOUNT_DELETED' ? this.progress.lock(tx, userId) : this.progress.lockActive(tx, userId));
       await tx.$queryRaw`SELECT 1 AS ok FROM lineages WHERE root_outfit_id = ${seen.rootId}::uuid FOR UPDATE`;
       await tx.$queryRaw`SELECT 1 AS ok FROM outfits WHERE id = ANY(${seen.path}::uuid[]) ORDER BY id FOR UPDATE`;
       const o = await tx.outfit.findUnique({ where: { id }, select: { authorId: true, parentId: true } });
-      if (o?.authorId !== userId) throw notFoundOutfit(); // suppression simultanée
+      parentId = undefined;
+      if (o?.authorId !== userId) return [];
       parentId = o.parentId;
       // Les ancêtres fantômes devenus feuilles partent avec la tenue : leurs pièces sont verrouillées aussi.
       const items = await tx.outfitItem.findMany({
@@ -270,14 +282,14 @@ export class OutfitsService {
       if (carried) await this.notes.retractPiece(tx, carried.recipientId, carried.originItemId, id);
       // Pièces introduites par cette tenue : leur suite ne concerne plus son auteur.
       await tx.notification.deleteMany({ where: { recipientId: userId, groupKey: { in: seen.items.map((i) => pieceKey(i.id)) } } });
-      const renders = await tx.$queryRaw<{ key: string }[]>`SELECT key FROM outfit_delete(${id}::uuid, 'AUTHOR_DELETED_OUTFIT'::ghost_reason) AS key`;
+      const renders = await tx.$queryRaw<{ key: string }[]>`SELECT key FROM outfit_delete(${id}::uuid, ${reason}::ghost_reason) AS key`;
       // Sans effet si la lignée entière a disparu. Appels isolés : les triggers ont déjà ajusté les enfants directs.
       await tx.$executeRaw`SELECT lineage_refresh_descendants(${seen.rootId}::uuid)`;
       await tx.$executeRaw`SELECT lineage_refresh_stats(${seen.rootId}::uuid)`;
       return [...renders.map((r) => r.key), ...await releaseImported(tx, garmentIds)];
     }, TX));
     eraseFiles(files);
-    if (parentId) this.limiter.startCooldown(userId, parentId);
+    return parentId;
   }
 
   private async viewerFlags(viewerId: string | undefined, ids: string[]) {
@@ -391,9 +403,24 @@ export class OutfitsService {
     });
     // Tri stable : à égalité, conserver l'ordre published_at puis id, sans toucher au curseur.
     if (personalize) ranked.sort((a, b) => b.score - a.score);
+    const entries: { outfit: (typeof p.data)[number]; reason: string }[] = ranked.map(({ outfit, reason }) => ({ outfit, reason }));
+    let nextCursor = p.page.nextCursor;
+    if (mode === 'for_you') {
+      // Le rang de la page voyage dans le curseur : les cartes de relais tournent sans répéter les précédentes.
+      const pageNo = Number(/\|(\d{1,4})$/.exec(Buffer.from(cursor ?? '', 'base64url').toString())?.[1] ?? 0);
+      if (nextCursor) nextCursor = Buffer.from(`${Buffer.from(nextCursor, 'base64url')}|${Math.min(pageNo + 1, 9999)}`).toString('base64url');
+      const ids = await awaitingRelay(this.db, await this.access.viewer(viewerId), relaySlots(p.data.length), pageNo, {
+        ids: p.data.map((o) => o.id), authorIds: p.data.flatMap((o) => o.author?.id ?? []),
+      });
+      const found = new Map((await this.byIds(ids, viewerId)).map((o) => [o.id, o]));
+      ids.forEach((id, i) => {
+        const outfit = found.get(id);
+        if (outfit && outfit.viewer.cannotMutateReason !== 'cooldown') entries.splice(5 + i * 11, 0, { outfit, reason: 'awaiting_relay' });
+      });
+    }
     return {
-      data: ranked.map(({ outfit, reason }, position) => ({ outfit, reason, position })),
-      page: p.page,
+      data: entries.map((e, position) => ({ ...e, position })),
+      page: { ...p.page, nextCursor },
       feedRequestId: crypto.randomUUID(),
     };
   }

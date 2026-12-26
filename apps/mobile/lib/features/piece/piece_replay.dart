@@ -7,10 +7,10 @@ import '../../core/theme.dart';
 import '../social/collections_screen.dart' show RetryMessage;
 import 'piece_frame.dart';
 
-typedef _Request = ({String id, String? through, int? max});
+typedef PieceBranch = ({String id, String? through, int? max});
 
 /// Toute la branche, page par page ; arrêtée à `max` pour rejouer le résultat d'un Drop.
-final _replayProvider = FutureProvider.autoDispose.family<(PieceLife, List<LineageNode>), _Request>((ref, r) async {
+final pieceBranchProvider = FutureProvider.autoDispose.family<(PieceLife, List<LineageNode>), PieceBranch>((ref, r) async {
   ref.watch(accountIdProvider); // les porteurs visibles dépendent du lecteur
   final api = ref.read(apiProvider);
   final life = await api.piece(r.id, through: r.through, limit: 100);
@@ -36,9 +36,9 @@ class PieceReplayScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text('REPLAY', style: MuText.mono.copyWith(color: MuColors.cobaltText))),
       body: SafeArea(
-        child: switch (ref.watch(_replayProvider(request))) {
+        child: switch (ref.watch(pieceBranchProvider(request))) {
           AsyncData(value: (final life, final steps)) => _Replay(life: life, steps: steps),
-          AsyncError(:final error) => Center(child: RetryMessage(error, onRetry: () => ref.invalidate(_replayProvider(request)))),
+          AsyncError(:final error) => Center(child: RetryMessage(error, onRetry: () => ref.invalidate(pieceBranchProvider(request)))),
           _ => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
         },
       ),

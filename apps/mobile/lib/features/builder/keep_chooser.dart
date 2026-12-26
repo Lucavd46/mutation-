@@ -152,6 +152,20 @@ class GarmentThumb extends ConsumerWidget {
       );
 }
 
+/// Tenue supprimée, masquée ou bloquée entre l'affichage et le choix : même réponse dans tous les cas, sans dire laquelle.
+class GoneParent extends StatelessWidget {
+  const GoneParent({super.key});
+  @override
+  Widget build(BuildContext context) => Center(child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Cette tenue n\'est plus disponible.', style: MuText.body, textAlign: TextAlign.center),
+          const SizedBox(height: 16),
+          MuButton('Trouver une autre pièce', key: const Key('parent.relays'), onPressed: () => context.pushReplacement('/relays')),
+        ]),
+      ));
+}
+
 /// Tenue qui ne se mute pas (ou plus) : la version déjà publiée, ou une autre tenue du fil.
 class ClosedParent extends StatelessWidget {
   const ClosedParent(this.parent, {super.key});
@@ -169,7 +183,7 @@ class ClosedParent extends StatelessWidget {
         const SizedBox(height: 16),
         mine != null
             ? MuButton('Voir ma version', key: const Key('parent.mine'), onPressed: () => context.pushReplacement('/lineage/$mine'))
-            : MuButton('Choisir une autre tenue', key: const Key('parent.other'), onPressed: () => context.go('/')),
+            : MuButton('Trouver une autre pièce', key: const Key('parent.other'), onPressed: () => context.pushReplacement('/relays')),
       ]),
     ));
   }

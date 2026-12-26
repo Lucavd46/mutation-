@@ -281,6 +281,15 @@ class Api {
         return (list, r.data['page']['nextCursor'] as String?);
       });
 
+  Future<RelayPage> relays(Family family, {String? cursor}) => _wrap(() async {
+        final r = (await _dio.get('/relays', queryParameters: {'family': familyCode(family), 'limit': 12, 'cursor': ?cursor})).data as Map;
+        return (
+          cards: [for (final c in r['data'] as List) (outfit: Outfit.fromJson(c['outfit'] as Map<String, dynamic>), garmentId: c['garmentId'] as String)],
+          nextCursor: r['page']['nextCursor'] as String?,
+          alternatives: [for (final f in r['alternatives'] as List) familyOf(f as String)],
+        );
+      });
+
   Future<Outfit> outfit(String id) => _wrap(() async => Outfit.fromJson((await _dio.get('/outfits/$id')).data as Map<String, dynamic>));
 
   /// L'auteur retire sa tenue ; dans l'arbre, elle devient un nœud fantôme.

@@ -90,7 +90,7 @@ class _Api extends Api {
   int maxGeneration = 4;
   int? visibleEnd; // dernier porteur que ce lecteur peut ouvrir
   String? entry;
-  List<DropRelay> relays = [
+  List<DropRelay> dropRelayList = [
     (outfit: Outfit.fromJson(_outfit('o4', 4, 's4')), reason: 'longest'),
     (outfit: Outfit.fromJson(_outfit('w', 1, 'mina')), reason: 'waiting'),
     (outfit: Outfit.fromJson(_outfit('o3', 3, 's3')), reason: 'longest'),
@@ -107,7 +107,7 @@ class _Api extends Api {
   @override
   Future<Map<String, dynamic>> pastDrops({String? cursor, int? limit}) async => {'data': [?past], 'page': {'nextCursor': null}};
   @override
-  Future<List<DropRelay>> dropRelays(String dropId) async => relays;
+  Future<List<DropRelay>> dropRelays(String dropId) async => dropRelayList;
 
   @override
   Future<Outfit> outfit(String id) async => Outfit.fromJson(_outfit(id, 4, 's4'));
@@ -356,7 +356,7 @@ void main() {
     expect(_k('drop.relay'), findsNothing);
     expect(_k('drop.enter'), findsOneWidget);
     expect(_k('drop.recap'), findsNothing);
-    await _pump(t, _Api()..relays = [], '/drop');
+    await _pump(t, _Api()..dropRelayList = [], '/drop');
     await _tap(t, 'drop.relay');
     expect(_k('relays.empty'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('Partir de la racine').last);

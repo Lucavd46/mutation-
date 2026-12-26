@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:async' as async show AsyncError;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
@@ -118,12 +119,18 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     super.dispose();
   }
 
+  /// La vraie cause d'une lecture à plusieurs (B-087). `AsyncError` sans préfixe désigne ici celui de Riverpod, qui n'a rien à voir.
+  static Object _cause(Object e) {
+    if (e is! ParallelWaitError) return e;
+    final (a, b, c) = e.errors as (async.AsyncError?, async.AsyncError?, async.AsyncError?);
+    return (a ?? b ?? c)!.error;
+  }
+
   Future<void> _loadParent() async {
     setState(() => _loadError = null);
     try {
       final api = ref.read(apiProvider);
-      final (p, drop, draft) = await (api.outfit(widget.parentId!), _dropOnParent(), _requestedDraft()).wait
-          .onError<ParallelWaitError<dynamic, (AsyncError?, AsyncError?, AsyncError?)>>((e, _) => throw (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)!.error);
+      final (p, drop, draft) = await (api.outfit(widget.parentId!), _dropOnParent(), _requestedDraft()).wait;
       if (!mounted) return;
       if (drop != null) _adopt(drop);
       if (_dropId != null) {
@@ -148,7 +155,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         await _recoverUnsent();
       }
     } catch (e) {
-      if (mounted) setState(() => _loadError = e);
+      if (mounted) setState(() => _loadError = _cause(e));
       return;
     }
     if (!widget.ideas || !mounted || _kept == null || _closed || _canvas.items.length > 1) return;
@@ -773,7 +780,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     ref.listen(sessionProvider.select((s) => s.value?.user.id), (_, next) => _accountChanged(next));
     final rc = RuleCheck(_selected, parent: _parent, kept: _kept);
     final body = _isMutation && _parent == null
-        ? _loadError != null ? _LoadError(_loadError!, retryKey: 'builder.retryParent', onRetry: _loadParent) : const Center(child: CircularProgressIndicator(color: MuColors.acc))
+        ? _loadError is ApiError && (_loadError! as ApiError).status == 404 ? const GoneParent()
+        : _loadError != null ? _LoadError(_loadError!, retryKey: 'builder.retryParent', onRetry: _loadParent) : const Center(child: CircularProgressIndicator(color: MuColors.acc))
         : _closed
         ? ClosedParent(_parent!)
         : _isMutation && _kept == null
@@ -796,7 +804,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final sel = _canvas.selected;
     final normalH = (screenH * 0.40).clamp(150.0, 400.0);
     // Agrandi : toute la place au-dessus des outils et de la barre du bas.
-    final regionH = sel != null && _expanded ? math.max(normalH, room.maxHeight - _toolsH - 76 - (_variants == null ? 0 : 48)) : normalH;
+    final regionH = sel != null && _expanded ? math.max(normalH, room.maxHeight - _toolsH - 76) : normalH;
     final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
     final available = source.asData?.value;
     final studio = Column(children: [
@@ -847,7 +855,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
           ),
         ]),
       ),
-      if (_variants != null) _variantBar(),
+      if (_variants != null && sel == null) _variantBar(), // une pièce sélectionnée : la place va à ses commandes
       if (sel != null) _pieceToolbar(sel),
       Container(
         color: MuColors.s1,
@@ -950,7 +958,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       Expanded(
         child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
           controller: _page,
-          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel == null ? 0 : _toolsH) + (_variants == null ? 0 : 48) + 300), child: studio),
+          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel != null ? _toolsH : _variants != null ? 48 : 0) + 300), child: studio),
         )),
       ),
       bar,

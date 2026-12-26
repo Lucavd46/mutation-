@@ -209,6 +209,12 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
           padding: const EdgeInsets.only(top: 4),
           child: Text(_relayPiece == null ? 'Personne ne l\'a encore mutée.' : 'Cette pièce a tenu ${_relayPiece!.survivalStreak + 1} générations.', key: const Key('feed.awaiting'), style: MuText.sm),
         ),
+        if (_awaiting) InkWell(
+          key: const Key('feed.awaiting.more'),
+          onTap: () => context.push('/relays'),
+          child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1,
+            child: Text('Trouver une autre pièce à reprendre →', style: MuText.sm.copyWith(color: MuColors.acc)))),
+        ),
         if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
       ]);
 

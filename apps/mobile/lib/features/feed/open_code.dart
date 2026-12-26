@@ -6,10 +6,10 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 
-/// Le code lu sur une affiche ou un poster ouvre l'arbre correspondant (D-058).
+/// Chercher : une pièce à reprendre (D-069), ou l'arbre d'un code lu sur une affiche (D-058).
 Future<void> showOpenCode(BuildContext context) async {
-  final outfit = await showDialog<String>(context: context, builder: (_) => const _OpenCode());
-  if (outfit != null && context.mounted) await context.push('/lineage/$outfit');
+  final route = await showDialog<String>(context: context, builder: (_) => const _OpenCode());
+  if (route != null && context.mounted) await context.push(route);
 }
 
 class _OpenCode extends ConsumerStatefulWidget {
@@ -36,7 +36,7 @@ class _OpenCodeState extends ConsumerState<_OpenCode> {
     setState(() { _busy = true; _problem = null; });
     try {
       final outfit = await ref.read(apiProvider).openCode('MT-$typed');
-      if (mounted) Navigator.pop(context, outfit);
+      if (mounted) Navigator.pop(context, '/lineage/$outfit');
     } catch (e) {
       if (mounted) setState(() { _problem = '$e'; _busy = false; });
     }
@@ -45,12 +45,16 @@ class _OpenCodeState extends ConsumerState<_OpenCode> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         scrollable: true,
-        title: const Text('OUVRIR UNE LIGNÉE', style: MuText.d3),
+        title: const Text('CHERCHER', style: MuText.d3),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          MuButton('Trouver une pièce à reprendre', key: const Key('feed.relays'), primary: false, onPressed: () => Navigator.pop(context, '/relays')),
+          const SizedBox(height: 20),
+          const Text('OUVRIR UNE LIGNÉE', style: MuText.h2),
+          const SizedBox(height: 4),
           const Text('Tape le code lu sur une affiche, un poster ou une tenue.', style: MuText.body),
           const SizedBox(height: 16),
           TextField(
-            key: const Key('code.field'), controller: _code, autofocus: true, autocorrect: false, enableSuggestions: false,
+            key: const Key('code.field'), controller: _code, autocorrect: false, enableSuggestions: false,
             textCapitalization: TextCapitalization.characters, textInputAction: TextInputAction.go,
             inputFormatters: [LengthLimitingTextInputFormatter(11)],
             style: MuText.h1.copyWith(fontFamily: MuFonts.mono, letterSpacing: 2),

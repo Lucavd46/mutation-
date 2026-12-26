@@ -47,7 +47,17 @@ class FirstTryApi extends Api {
   @override
   Future<(List<Outfit>, String?)> feed({String? cursor, bool following = false, bool dailyDrop = false}) async => ([Outfit.fromJson(_json('o1'))], null);
   @override
-  Future<Outfit> outfit(String id) async => Outfit.fromJson(_json(id));
+  Future<Outfit> outfit(String id) async { reads++; if (gone) throw ApiError(404, 'OUTFIT_NOT_FOUND', 'Tenue introuvable'); return Outfit.fromJson(_json(id)); }
+  int reads = 0;
+  bool gone = false, exploreFails = false;
+  final explored = <String>[];
+  @override
+  Future<RelayPage> relays(Family family, {String? cursor}) async {
+    if (exploreFails) throw ApiError(0, 'NETWORK', 'Serveur injoignable.');
+    explored.add('${family.name} ${cursor ?? ''}');
+    final g = parent.map((p) => p['garment'] as Map).where((g) => familyOf(g['family'] as String) == family).firstOrNull;
+    return (cards: [if (g != null) (outfit: Outfit.fromJson(_json('o1')), garmentId: g['id'] as String)], nextCursor: null, alternatives: [if (g == null) Family.bottom]);
+  }
   @override
   Future<Map<String, dynamic>> currentDrop() async => imposed == null ? throw ApiError(404, 'x', 'x')
       : {'id': 'drop', 'status': 'live', 'rootOutfit': _json('o1'), 'imposedGarment': _g(imposed!, 'FOOTWEAR')};

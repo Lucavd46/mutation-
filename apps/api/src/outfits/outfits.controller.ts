@@ -67,6 +67,11 @@ export class OutfitsController {
     return this.outfits.feed(cursor, limit, u?.id, mode);
   }
 
+  @Public() @Get('relays') @Header('cache-control', 'no-store')
+  relays(@Query('family') family?: string, @Query('cursor') cursor?: string, @Query('limit') limit?: string, @CurrentUser() u?: AuthUser) {
+    return this.outfits.relays(family, cursor, limit, u?.id);
+  }
+
   @Get('me/outfits')
   mine(@CurrentUser() u: AuthUser, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
     return this.outfits.byAuthor(u.id, cursor, limit, u.id);

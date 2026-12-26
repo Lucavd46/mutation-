@@ -9,6 +9,8 @@ Family familyOf(String s) => switch (s) {
       _ => Family.accessory,
     };
 
+String familyCode(Family f) => switch (f) { Family.top => 'TOP', Family.outerwear => 'OUTERWEAR', Family.bottom => 'BOTTOM', Family.footwear => 'FOOTWEAR', Family.accessory => 'ACCESSORY' };
+
 String familyLabel(Family f) => switch (f) {
       Family.top => 'HAUTS',
       Family.outerwear => 'COUCHES',
@@ -240,6 +242,9 @@ typedef PieceHeir = ({String outfitId, UserSummary? author, int generation, int 
 /// « Devine l'ancêtre » : une tenue lointaine et quatre racines, dont la sienne.
 typedef AncestorQuestion = ({LineageNode outfit, List<LineageNode> options, bool isDemo});
 typedef AncestorAnswer = ({bool correct, String rootId, String? code});
+/// Exploration des pièces à reprendre (D-069) ; `alternatives` : familles qui ont une offre quand la page est vide.
+typedef RelayCard = ({Outfit outfit, String garmentId});
+typedef RelayPage = ({List<RelayCard> cards, String? nextCursor, List<Family> alternatives});
 typedef DropRelay = ({Outfit outfit, String reason});
 
 UserSummary? _author(Object? j) => j == null ? null : UserSummary.fromJson(j as Map<String, dynamic>);

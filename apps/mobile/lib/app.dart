@@ -15,6 +15,7 @@ import 'features/builder/builder_screen.dart';
 import 'features/builder/first_try_screen.dart';
 import 'features/drop/drop_screen.dart';
 import 'features/feed/feed_screen.dart';
+import 'features/feed/relays_screen.dart';
 import 'features/guess/guess_screen.dart';
 import 'features/lineage/lineage_screen.dart';
 import 'features/piece/piece_poster.dart';
@@ -91,6 +92,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ideas: s.uri.queryParameters['ideas'] == '1',
       )),
       GoRoute(path: '/try/:id', builder: (_, s) => FirstTryScreen(outfitId: s.pathParameters['id']!)),
+      GoRoute(path: '/relays', builder: (_, _) => const RelaysScreen()),
       GoRoute(path: '/piece/:id', builder: (_, s) => PieceScreen(pieceId: s.pathParameters['id']!, through: s.uri.queryParameters['through'])),
       GoRoute(path: '/piece/:id/replay', builder: (_, s) => PieceReplayScreen(
         pieceId: s.pathParameters['id']!,

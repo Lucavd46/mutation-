@@ -1,4 +1,14 @@
 # CHANGELOG
+## [0.9.0-beta.1] — en cours · première vague jouable (D-064 à D-069)
+
+### Ajouté
+- **Premier essai guidé** depuis le fil, sans compte pour composer.
+- **Studio d'un seul doigt**, **trois looks proposés**, **deux variantes privées** avec comparaison.
+- **Trouver une pièce à reprendre** : haut, couche, bas ou chaussures. Route `GET /relays`, contrat 0.7.1.
+### Corrigé
+- Bilan du Drop identique pour tous, ADN public à partir de trois créations (B-080, B-081).
+- Message technique à la place de la vraie erreur dans le studio (B-087), pièce du Drop qui remplaçait le choix (B-088).
+
 ## [0.8.0-beta.1] — 2026-12-26 · audit et stabilisation avant la bêta privée (D-062, D-063)
 
 ### Ajouté

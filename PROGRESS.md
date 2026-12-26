@@ -1,5 +1,18 @@
 # PROGRESS — 26/12/2026
 
+## Première vague jouable · en cours, version 0.9.0-beta.1
+
+| Lot | Preuve |
+|---|---|
+| 01 Visibilité | `visibility.e2e.spec.ts` |
+| 02 Premier essai guidé | `first_try_test.dart`, parcours réel sous Linux `first_wave_test.dart` |
+| 03 Un seul doigt | `one_finger_test.dart` |
+| 04 Trois looks | `looks_test.dart` |
+| 05 Deux variantes | `variants_test.dart`, `variants.e2e.spec.ts` |
+| 06 Pièce à reprendre | `relays.e2e.spec.ts`, `relays_test.dart`, `docs/SIMULATION_RELAIS.md` (simulation) |
+
+Un parcours sous Linux n'est pas une preuve Android.
+
 ## Audit et stabilisation avant la bêta privée · version 0.8.0-beta.1
 
 | Demande | Preuve |

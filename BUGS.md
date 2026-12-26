@@ -58,7 +58,7 @@
 | B-054 | apps/mobile | Petit écran : formulaire envoyé vide depuis le bas, l'e-mail hors écran n'était pas signalé | tests 24/12 | corrigé (inscription et import) |
 | B-055 | apps/mobile | « Tenue supprimée. » jamais affiché depuis l'arbre ; cœur du fil coupé en 360×640 | tests 24/12 | corrigé |
 | B-056 | apps/mobile | Paysage : catalogue du studio hors de l'écran | tests 24/12 | contourné : application en portrait (D-048) |
-| B-057 | apps/mobile | 360×640, pièce sélectionnée : un tiers du canvas visible. Message du bas pouvant couvrir IMPORTER UNE PIÈCE pendant 4 s | tests 24/12 | ouvert. Capture Android en vrai 360×616 le 26/12 : le canvas du studio reste très petit |
+| B-057 | apps/mobile | 360×640, pièce sélectionnée : un tiers du canvas visible. Message du bas pouvant couvrir IMPORTER UNE PIÈCE pendant 4 s | tests 24/12 | amélioré le 26/12 (D-066) : commandes compactes, grille repoussée. À revoir sur Android. Avant : Capture Android en vrai 360×616 le 26/12 : le canvas du studio reste très petit |
 | B-059 | apps/mobile | Drop : le fil gardait le Drop en mémoire, la page s'ouvrait avec d'anciens chiffres | tests 25/12 | corrigé : relu à l'ouverture |
 | B-060 | apps/api | Calcul de la chaîne du Drop à 519 ms (p95) avec 1 000 participations, mauvais plan PostgreSQL | mesure 25/12 | corrigé avant livraison : 30 ms |
 | B-061 | apps/api | Le récapitulatif d'un Drop recule si l'auteur d'une participation la supprime après coup | conception 25/12 | accepté (D-053) |
@@ -88,3 +88,5 @@
 | B-084 | Tests | Essai à deux joueurs : le joueur 2 cherche une autre pièce que celle du joueur 1. Le catalogue est trié par usages et le joueur 1 avait déjà publié | CI 26/12 | corrigé : les deux appareils choisissent leurs pièces dans un ordre fixe. L'application n'était pas en cause |
 | B-086 | Tests | Parcours de la bêta sur Android : geste avant la fin du chargement du fil, session gardée d'un essai à l'autre | CI 26/12 | corrigé : attente du fil, stockage vidé au début de chaque essai |
 | B-085 | apps/mobile | Studio : changer d'onglet garde le défilement du précédent, la nouvelle liste s'ouvre au milieu | essai à deux joueurs 26/12 | corrigé, avec test de non-régression |
+| B-087 | apps/mobile | Studio : une tenue injoignable affichait « ParallelWaitError : … ». `AsyncError` désignait celui de Riverpod, pas celui de Dart | lot 06, 26/12 | corrigé : la vraie cause s'affiche, et une tenue disparue a son écran. `relays_test.dart` |
+| B-088 | apps/mobile | Première tenue du fil = racine du Drop : la pièce choisie par le débutant était remplacée en silence par la pièce imposée | essai réel du lot 02, 26/12 | corrigé (D-065), avec test |

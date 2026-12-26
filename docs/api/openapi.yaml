@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.7.0
+  version: 0.7.1
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -1738,6 +1738,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
+  /relays:
+    get:
+      tags: [feed]
+      operationId: exploreRelays
+      summary: Trouver une pièce à reprendre
+      description: |
+        Exploration volontaire (D-069) : tenues publiques ouvertes, sans mutation, publiées depuis 90 jours au plus, avec une pièce de `family` que l'appelant peut garder.
+        Mêmes exclusions que `awaiting_relay` (D-057) ; les racines de Drop en sont absentes. Une tenue par auteur d'abord, trois au plus ; ordre stable par jour et par lecteur.
+        `alternatives` n'est rempli que lorsque la première page est vide.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - name: family
+          in: query
+          required: true
+          schema: { type: string, enum: [TOP, OUTERWEAR, BOTTOM, FOOTWEAR] }
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 30, default: 12 }
+      responses:
+        '200':
+          description: Page de pièces à reprendre.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelayPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Default' }
   /feed/impressions:
     post:
       tags: [feed]
@@ -3251,6 +3281,23 @@ components:
           description: Explication courte de la présence (transparence de reco).
           enum: [following, popular_mutations, fresh, new_creator, daily_drop, universe_match, discovery, awaiting_relay]
         position: { type: integer, minimum: 0 }
+    RelayPage:
+      type: object
+      required: [data, page, alternatives]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [outfit, garmentId]
+            properties:
+              outfit: { $ref: '#/components/schemas/Outfit' }
+              garmentId: { $ref: '#/components/schemas/Uuid' }
+        page: { $ref: '#/components/schemas/PageInfo' }
+        alternatives:
+          type: array
+          description: Familles qui ont au moins une pièce à reprendre, quand la page est vide.
+          items: { type: string, enum: [TOP, OUTERWEAR, BOTTOM, FOOTWEAR] }
     FeedPage:
       type: object
       required: [data, page, feedRequestId]

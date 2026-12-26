@@ -138,7 +138,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
             DecoratedBox(
               decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: MuColors.line, width: 2))),
               child: IconButton(
-                key: const Key('feed.code'), tooltip: 'Ouvrir une lignée avec son code MT-', constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                key: const Key('feed.code'), tooltip: 'Chercher une pièce à reprendre, ou ouvrir une lignée avec son code MT-', constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(Icons.search, size: 22, color: MuColors.tx2), onPressed: () => showOpenCode(context),
               ),
             ),

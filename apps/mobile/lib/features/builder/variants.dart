@@ -64,7 +64,7 @@ Future<int?> compareVariants(BuildContext context, List<Variant> both, int activ
                 for (final (i, v) in both.indexed) ...[
                   if (i == 1) const SizedBox(width: 12),
                   Expanded(child: Column(key: Key('compare.${variantNames[i].toLowerCase()}'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('VARIANTE ${variantNames[i]}${i == active ? ' · À L\'ÉCRAN' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.mono.copyWith(color: MuColors.tx)),
+                    Text('VARIANTE ${variantNames[i]}${i == active ? ' ●' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.mono.copyWith(color: MuColors.tx)),
                     const SizedBox(height: 6),
                     AspectRatio(aspectRatio: 9 / 16, child: FlatLay(
                       pieces: [for (final g in v.canvas.garments) Piece(garment: g, isInherited: g.id == v.kept?.id)], placements: v.canvas.items, compact: true, marks: false)),

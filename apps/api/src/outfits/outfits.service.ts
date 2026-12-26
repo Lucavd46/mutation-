@@ -10,6 +10,7 @@ import { garmentInclude, nodeInclude, outfitInclude } from './includes';
 import { Access, notFoundOutfit, Viewer } from '../social/access';
 import { eraseFiles, releaseImported } from '../social/imported';
 import { awaitingRelay, relaySlots } from './awaiting-relay';
+import { findRelays, relayQuery } from './relays';
 import { NotificationsService, pieceKey } from '../social/notifications';
 import { Prisma } from '../generated/prisma/client';
 import { DailyDrops } from './daily-drops';
@@ -429,6 +430,18 @@ export class OutfitsService {
       page: { ...p.page, nextCursor },
       feedRequestId: crypto.randomUUID(),
     };
+  }
+
+  /** « Trouver une pièce à reprendre » : exploration voulue, à part du fil. */
+  async relays(family?: string, cursor?: string, limit?: string, viewerId?: string) {
+    const q = relayQuery(family, cursor, limit), v = await this.access.viewer(viewerId);
+    const { rows, nextCursor, alternatives } = await findRelays(this.db, v, q);
+    const found = new Map((await this.byIds(rows.map((r) => r.id), viewerId)).map((o) => [o.id, o]));
+    const data = rows.flatMap((r) => {
+      const outfit = found.get(r.id);
+      return outfit && outfit.viewer.cannotMutateReason !== 'cooldown' ? [{ outfit, garmentId: r.garment_id }] : [];
+    });
+    return { data, page: { nextCursor, hasMore: nextCursor !== null }, alternatives };
   }
 
   children(id: string, cursor?: string, limit?: string, viewerId?: string) {

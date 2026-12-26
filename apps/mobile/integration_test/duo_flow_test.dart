@@ -28,7 +28,9 @@ void main() {
   late Options auth;
 
   Future<void> body(WidgetTester t) async {
-    Future<void> capture(String name) async {
+    var screens = 0;
+    Future<void> capture(String label) async {
+      final name = '${'${++screens}'.padLeft(2, '0')}-$label';
       for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 200)); }
       for (var i = 0; i < 100 && PaintingBinding.instance.imageCache.pendingImageCount > 0; i++) { await t.pump(const Duration(milliseconds: 100)); }
       await shot(t, 'joueur$_me-$name');
@@ -109,44 +111,44 @@ void main() {
       await tapKey(t, 'nav.1');
       await pumpUntil(t, key('builder.grid'));
       for (final g in [piece('TOP', 0), pants, piece('FOOTWEAR', 0)]) { await pickGarment(t, g); }
-      await capture('01-studio-g0');
+      await capture('studio-g0');
       await tapKey(t, 'builder.publish');
       await pumpUntil(t, key('lineage.code'));
-      await capture('02-g0-publiee');
+      await capture('g0-publiee');
       g0 = await published(1, 0);
       await goBack(t);
       debugPrint('JOUEUR 1 : G0 publiée, attente de joueur 2');
       g1 = await published(2, 1);
       await openAlert();
       await pumpUntil(t, key('node.${g1['id']}'));
-      await capture('03-arbre-g1');
+      await capture('arbre-g1');
       await goBack(t);
       await findInFeed(g1['id'] as String);
-      await capture('04-fil-g1');
+      await capture('fil-g1');
       await mutate(g1['id'] as String, relayTop, [piece('BOTTOM', 4), piece('FOOTWEAR', 5)]);
       g2 = await published(1, 2);
       await pumpUntil(t, key('node.${g2['id']}'));
-      await capture('05-arbre-g2');
+      await capture('arbre-g2');
       debugPrint('JOUEUR 1 : G2 publiée avec le haut de joueur 2');
     } else {
       debugPrint('JOUEUR 2 : attente de G0');
       g0 = await published(1, 0);
       await findInFeed(g0['id'] as String);
-      await capture('01-fil-g0');
+      await capture('fil-g0');
       await tapKey(t, 'feed.author.${g0['id']}');
       await tapKey(t, 'user.follow');
       await pumpUntil(t, find.text('ABONNÉ·E'));
-      await capture('02-profil-joueur1');
+      await capture('profil-joueur1');
       await goBack(t);
       await mutate(g0['id'] as String, pants, [relayTop, piece('FOOTWEAR', 3)]);
       g1 = await published(2, 1);
-      await capture('03-arbre-g1');
+      await capture('arbre-g1');
       await goBack(t);
       debugPrint('JOUEUR 2 : G1 publiée, attente de joueur 1');
       g2 = await published(1, 2);
       await openAlert();
       for (final o in [g0, g1, g2]) { await pumpUntil(t, key('node.${o['id']}')); }
-      await capture('04-arbre-g0-g1-g2');
+      await capture('arbre-g0-g1-g2');
       await goBack(t);
     }
 
@@ -168,7 +170,7 @@ void main() {
     ProviderScope.containerOf(t.element(find.byType(MutationApp))).read(routerProvider).push('/piece/${kept['id'] ?? kept['pieceId']}');
     await pumpUntil(t, key('piece.name'));
     await pumpUntil(t, find.text('2 GÉNÉRATIONS · 2 STYLISTES'));
-    await capture('06-vie-de-ma-piece');
+    await capture('vie-de-ma-piece');
     debugPrint('JOUEUR $_me : échange vérifié');
   }
 
@@ -184,7 +186,7 @@ void main() {
       await t.pumpWidget(const SizedBox());
     } catch (e) {
       debugPrint('ÉCHEC : $e');
-      await shot(t, 'joueur$_me-echec');
+      await shot(t, 'joueur$_me-99-echec');
       rethrow;
     } finally {
       FlutterError.onError = previous;

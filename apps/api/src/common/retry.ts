@@ -1,3 +1,5 @@
+import type { Prisma } from '../generated/prisma/client';
+
 /** Interblocage (40P01), conflit d'écriture (40001 / P2034) : la transaction a été annulée, on la rejoue. */
 const isConflict = (e: unknown) =>
   /\b(40P01|40001|P2034)\b|deadlock/i.test(String((e as Error)?.message) + String((e as any)?.code ?? '') + JSON.stringify((e as any)?.meta ?? {}));
@@ -14,3 +16,7 @@ export async function retryOnConflict<T>(run: () => Promise<T>, attempts = 4): P
 
 /** Attente d'une connexion puis durée maximale : une tenue populaire met les publications en file. */
 export const TX = { maxWait: 10_000, timeout: 15_000 } as const;
+
+/** File d'attente par compte, jusqu'à la fin de la transaction. */
+export const lockProfile = (tx: Prisma.TransactionClient, userId: string) =>
+  tx.$queryRaw`SELECT 1 AS ok FROM profiles WHERE user_id = ${userId}::uuid FOR NO KEY UPDATE`;

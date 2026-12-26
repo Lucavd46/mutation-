@@ -659,6 +659,7 @@ model Garment {
   @@index([status, usesCount(sort: Desc)])
   @@index([createdAt(sort: Desc)])
   @@index([colors], type: Gin, map: "garments_colors_gin") // recherche multi-couleurs
+  @@index([imageUploadId])
   @@map("garments")
 }
 

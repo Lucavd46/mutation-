@@ -973,6 +973,7 @@ paths:
       responses:
         '204': { description: Bloqué. }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
         default: { $ref: '#/components/responses/Default' }
     delete:
       tags: [safety]

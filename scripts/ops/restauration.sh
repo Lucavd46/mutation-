@@ -49,36 +49,53 @@ if [ "$ACTION" = --essai ]; then
 fi
 
 # --- Remplacement ---------------------------------------------------------------------------------------------------
-ANCIENNE=${BASE}_avant_$QUAND
+ANCIENNE=${BASE}_avant_$QUAND; ETAPE="Rien n'a été remplacé."
+retour() { dit "Retour en arrière, API arrêtée : renommer « $BASE », puis « $ANCIENNE » en « $BASE », et remettre le contenu de $UP/.avant-$QUAND dans $UP."; }
+arret() { # toute sortie avant la fin, quelle qu'en soit la cause
+  local c=$?; [ $c = 0 ] && return
+  { dit "INTERROMPU. $ETAPE"; dit "Rien n'a été effacé. La base « $NEUVE » et le dossier $UP/.neuf-$QUAND, s'ils existent encore, sont des copies de travail."
+    [ "$MODE" != docker ] || dit "L'API est restée arrêtée. Si rien n'a été remplacé, la relancer : $DC start api"; } >&2
+}
+trap arret EXIT
 if [ "$MODE" = docker ]; then dit "Arrêt de l'API"; $DC stop api; fi
 N=$(connexions)
-[ "$N" = 0 ] || erreur "$N connexion(s) ouvertes sur « $BASE » : arrêter l'API d'abord. Rien n'a été remplacé."
+[ "$N" = 0 ] || erreur "$N connexion(s) ouvertes sur « $BASE » : arrêter l'API d'abord."
 
 EXISTE=$(sql postgres "SELECT 1 FROM pg_database WHERE datname = '$BASE'"); REVENUS=
 if [ -n "$EXISTE" ] && [ -n "$(sql "$BASE" "SELECT to_regclass('public.users')")" ]; then
   # Droit à l'effacement : un compte supprimé APRÈS la sauvegarde ne doit pas revivre en silence.
   ACTIFS="SELECT id FROM users WHERE status <> 'PENDING_DELETION' AND NOT is_demo"
-  REVENUS=$(comm -13 <(sql "$BASE" "$ACTIFS" | sort) <(sql "$NEUVE" "$ACTIFS" | sort))
+  REVENUS=$(comm -13 <(sql "$BASE" "$ACTIFS" | sort) <(sql "$NEUVE" "$ACTIFS" | sort) | sed 's/^/compte /')
+  # Même chose pour ce qui a été retiré depuis : tenue effacée ou masquée, photo modérée ou retirée, compte suspendu.
+  VISIBLES="SELECT 'tenue ' || id FROM outfits WHERE status = 'PUBLISHED' AND deleted_at IS NULL AND NOT is_demo
+            UNION ALL SELECT 'piece ' || id FROM garments WHERE status IN ('ACTIVE', 'HIDDEN') AND image_upload_id IS NOT NULL
+            UNION ALL SELECT 'suspendu ' || id FROM users WHERE status <> 'SUSPENDED' AND NOT is_demo"
+  REVENUS=$(printf '%s\n' "$REVENUS" "$(comm -13 <(sql "$BASE" "$VISIBLES" | sort) <(sql "$NEUVE" "$VISIBLES" | sort))" | sed '/^$/d')
 fi
+# Une session fermée ou un mot de passe changé depuis la sauvegarde : tout le monde se reconnecte.
+sql "$NEUVE" "UPDATE sessions SET revoked_at = now() WHERE revoked_at IS NULL" > /dev/null
 
-dit "Photos"
-lit uploads.tar | data sh -c 'set -e; mkdir -p "$1/.avant-$2"; cd "$1"
-  for f in *; do [ -e "$f" ] || continue; mv -- "$f" ".avant-$2/"; done
-  tar -xf - --no-same-owner' _ "$UP" "$QUAND"
+dit "Photos, d'abord dans un dossier à part"
+lit uploads.tar | data sh -c 'set -e; mkdir -p "$1/.neuf-$2"; tar -C "$1/.neuf-$2" -xf - --no-same-owner' _ "$UP" "$QUAND"
 if [ -n "$SEC" ] && a jwt; then
   # Un secret déjà en place est gardé : le changer invaliderait seulement les jetons d'accès (15 min) et les codes en cours.
   lit jwt | data sh -c 'mkdir -p "$1"; if [ -s "$1/jwt" ]; then cat > /dev/null; echo "    secret en place conservé"; else umask 077; cat > "$1/jwt"; echo "    secret restauré"; fi' _ "$SEC"
 fi
 
-dit "Échange des bases"
+dit "Échange des bases, puis des photos"
+ETAPE="L'échange avait commencé. Si « $ANCIENNE » existe et que « $BASE » n'existe plus, renommer « $ANCIENNE » en « $BASE »."
 [ -z "$EXISTE" ] || sql postgres "ALTER DATABASE \"$BASE\" RENAME TO \"$ANCIENNE\"" > /dev/null
 sql postgres "ALTER DATABASE \"$NEUVE\" RENAME TO \"$BASE\"" > /dev/null
+ETAPE="La base est remplacée, pas toutes les photos : finir de déplacer $UP/.neuf-$QUAND dans $UP, ou revenir en arrière. $(retour)"
+data sh -c 'set -e; mkdir -p "$1/.avant-$2"; cd "$1"
+  for f in *; do [ -e "$f" ] || continue; mv -- "$f" ".avant-$2/"; done
+  for f in ".neuf-$2"/*; do [ -e "$f" ] || continue; mv -- "$f" ./; done; rmdir ".neuf-$2"' _ "$UP" "$QUAND" < /dev/null
 
 if [ -n "$REVENUS" ]; then
-  LISTE=comptes-a-reeffacer-$QUAND.txt; echo "$REVENUS" > "$LISTE"
-  dit "RGPD : $(wc -l < "$LISTE") compte(s) supprimé(s) depuis la sauvegarde sont revenus actifs. Liste : $LISTE"
-  dit "L'API reste arrêtée. Refaire ces suppressions avant de rouvrir, puis la démarrer."
+  LISTE=a-retirer-de-nouveau-$QUAND.txt; echo "$REVENUS" > "$LISTE"
+  dit "ATTENTION : $(wc -l < "$LISTE") élément(s) supprimés, masqués ou suspendus depuis la sauvegarde sont redevenus visibles. Liste : $LISTE"
+  dit "L'API reste arrêtée. Les retirer de nouveau (docs/MODERATION.md) avant de rouvrir, puis la démarrer."
 elif [ "$MODE" = docker ]; then $DC start api; fi
 dit "TERMINÉ."
-[ -z "$EXISTE" ] || dit "Retour en arrière : API arrêtée, renommer « $BASE », puis « $ANCIENNE » en « $BASE », et remettre le contenu de $UP/.avant-$QUAND dans $UP.
-Quand tout est vérifié, supprimer « $ANCIENNE » et .avant-$QUAND : ils contiennent des données personnelles."
+[ -z "$EXISTE" ] || retour
+[ -z "$EXISTE" ] || dit "Quand tout est vérifié, supprimer « $ANCIENNE » et .avant-$QUAND : ils contiennent des données personnelles."

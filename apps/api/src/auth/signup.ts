@@ -15,7 +15,9 @@ const MIN = 60_000;
 /** Temps laissé pour confirmer (avec des codes renvoyés). Ensuite tout est effacé. */
 const SIGNUP_MS = 24 * 60 * MIN;
 const SENDS: Rule = { name: 'signup-code', max: 5, windowMs: 15 * MIN, by: 'ip' };
+/** Par adresse IP et e-mail : un groupe sur le même Wi-Fi s'inscrit sans se gêner. Au-delà, un plafond par IP. */
 const CONFIRMS: Rule = { name: 'signup-confirm', max: 10, windowMs: 15 * MIN, by: 'ip' };
+const CONFIRMS_IP: Rule = { name: 'signup-confirm-ip', max: 100, windowMs: 15 * MIN, by: 'ip' };
 /** Durée minimale d'un refus : une adresse sans inscription en attente ne répond pas plus vite que les autres. */
 const REFUSAL_MS = 150;
 
@@ -89,8 +91,7 @@ export class SignupService {
    */
   async confirm(emailRaw: string, code: string, password: string, handle: string | undefined, ip: string, userAgent?: string) {
     const email = emailRaw.trim().toLowerCase();
-    this.limiter.check(CONFIRMS, ip);
-    this.limiter.count(CONFIRMS, ip);
+    for (const [rule, who] of [[CONFIRMS, `${ip} ${email}`], [CONFIRMS_IP, ip]] as const) { this.limiter.check(rule, who); this.limiter.count(rule, who); }
     const floor = new Promise((r) => setTimeout(r, REFUSAL_MS));
     const now = new Date(); const given = codeHash('signup', email, code);
     // Essai décompté avant la comparaison : des essais simultanés ne dépassent pas la limite.

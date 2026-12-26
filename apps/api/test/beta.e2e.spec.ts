@@ -74,6 +74,8 @@ it('S-05 : le compte officiel du Drop ne peut pas être bloqué', async () => {
   expect(drop.status).toBe(200);
   const official = await db.user.findFirstOrThrow({ where: { role: 'OFFICIAL' }, select: { id: true } });
   expect(await call('PUT', `/users/${official.id}/block`, u.token)).toMatchObject({ status: 422, body: { code: 'BLOCK_OFFICIAL' } });
+  // Un blocage enregistré avant la correction ne masque plus le Drop non plus.
+  await db.block.create({ data: { blockerId: u.id, blockedId: official.id } });
   expect((await call('GET', '/daily-drops/current', u.token)).status).toBe(200);
 });
 

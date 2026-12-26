@@ -29,7 +29,7 @@ db pg_dump -Fc --no-owner --no-privileges -d "$BASE" < /dev/null | scelle > "$TM
 if [ -z "$EXT" ]; then db pg_restore --list < "$TMP/base.dump" > /dev/null; fi
 
 dit "2/3 Photos importées et secret"
-data sh -c 'mkdir -p "$1" && tar -C "$1" --exclude="./.avant-*" -cf - .' _ "$UP" < /dev/null | scelle > "$TMP/uploads.tar$EXT"
+data sh -c 'mkdir -p "$1" && tar -C "$1" --exclude="./.avant-*" --exclude="./.neuf-*" -cf - .' _ "$UP" < /dev/null | scelle > "$TMP/uploads.tar$EXT"
 if [ -n "$SEC" ] && [ "$(data sh -c '[ -s "$1/jwt" ] && echo oui || echo non' _ "$SEC" < /dev/null | tr -d '\r')" = oui ]; then
   data cat "$SEC/jwt" < /dev/null | scelle > "$TMP/jwt$EXT"
 else dit "    pas de fichier de secret : s'il est dans .env, le garder dans un gestionnaire de mots de passe"; fi

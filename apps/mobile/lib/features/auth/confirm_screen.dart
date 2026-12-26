@@ -45,6 +45,8 @@ class _ConfirmState extends ConsumerState<ConfirmEmailScreen> {
   final _errorBox = GlobalKey();
   Timer? _tick;
   bool _busy = false, _askHandle = false;
+  /// Réseau coupé pendant une confirmation : le compte existe peut-être déjà, le même code serait alors refusé.
+  bool _maybeDone = false;
   String? _problem;
 
   PendingSignup get _s => widget.signup;
@@ -115,7 +117,17 @@ class _ConfirmState extends ConsumerState<ConfirmEmailScreen> {
     if (_askHandle && handleProblem(handle) != null) return _fail('Pseudo : ${handleProblem(handle)}');
     final router = GoRouter.of(context), api = ref.read(apiProvider), session = ref.read(sessionProvider.notifier), next = widget.next;
     _run(() async {
-      await session.confirmSignup(_s.email, _code.text.trim(), _s.password, handle: _askHandle ? handle : null);
+      try {
+        await session.confirmSignup(_s.email, _code.text.trim(), _s.password, handle: _askHandle ? handle : null);
+      } on ApiError catch (e) {
+        if (e.code == 'NETWORK') _maybeDone = true;
+        if (e.code != 'SIGNUP_CODE_INVALID' || !_maybeDone) rethrow;
+        try {
+          await session.login(_s.email, _s.password);
+        } catch (_) {
+          throw e; // pas de compte : c'est bien le code qui est faux
+        }
+      }
       TextInput.finishAutofillContext();
       await openAfterAuth(router, api, next);
     });

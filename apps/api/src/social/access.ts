@@ -18,7 +18,8 @@ export class Access {
   async blockedIds(viewerId?: string): Promise<string[]> {
     if (!viewerId) return [];
     const rows = await this.db.block.findMany({
-      where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }] },
+      // Un compte officiel bloqué avant la 0.8.0 ne doit plus masquer le Drop (B-074).
+      where: { OR: [{ blockerId: viewerId }, { blockedId: viewerId }], blocked: { role: { not: 'OFFICIAL' } } },
       select: { blockerId: true, blockedId: true },
     });
     return [...new Set(rows.map((r) => (r.blockerId === viewerId ? r.blockedId : r.blockerId)))];

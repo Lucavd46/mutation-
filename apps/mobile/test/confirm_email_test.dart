@@ -17,6 +17,14 @@ class _Api extends Api {
   _Api() : super(baseUrl: 'http://127.0.0.1:9', store: TokenStore());
   String? account;
   final calls = <String>[], takenHandles = <String>{};
+  bool lost = false, created = false; // réponse perdue alors que le compte est créé
+  @override
+  Future<Me> login(String email, String password, {bool cancelDeletion = false}) async {
+    calls.add('login $email');
+    if (!created) throw ApiError(401, 'INVALID_CREDENTIALS', 'x');
+    account = 'neo'; accessToken = 'a'; refreshToken = 'r';
+    return _me();
+  }
   String? refuse; // code d'erreur imposé à la confirmation
   Me _me() => Me.fromJson({'user': _user(account!)});
   @override
@@ -34,7 +42,8 @@ class _Api extends Api {
   Future<Me> confirmSignup(String email, String code, String password, {String? handle}) async {
     calls.add('confirm $email $code $password${handle == null ? '' : ' $handle'}');
     if (refuse != null) throw ApiError(refuse == 'RATE_LIMITED' ? 429 : 409, refuse!, ApiError.humanize(refuse!, 'Trop de demandes. Réessaie dans un moment.'));
-    if (code != 'AB12-CD34') throw ApiError(422, 'SIGNUP_CODE_INVALID', 'Code faux ou expiré.');
+    if (lost) { lost = false; created = true; throw ApiError(0, 'NETWORK', 'Serveur injoignable.'); }
+    if (created || code != 'AB12-CD34') throw ApiError(422, 'SIGNUP_CODE_INVALID', 'Code faux ou expiré.');
     if (takenHandles.contains(handle ?? 'neo')) throw ApiError(409, 'HANDLE_TAKEN', 'Ce pseudo est déjà pris.');
     account = handle ?? 'neo'; accessToken = 'a'; refreshToken = 'r';
     return _me();
@@ -141,6 +150,19 @@ void main() {
     await _alone(t, _aged(const Duration(minutes: 16)));
     await _code(t, 'ZZZZ-ZZZZ');
     expect(_error(t), 'Ce code a expiré. Demandes-en un nouveau.');
+    await _end(t);
+  });
+
+  testWidgets('Réponse perdue après une confirmation réussie : le second essai ouvre le compte créé', (t) async {
+    final api = await _toCode(t);
+    await _code(t, 'ZZZZ-ZZZZ');
+    expect(api.calls.where((c) => c.startsWith('login')), isEmpty, reason: 'un simple code faux n\'essaie pas de connexion');
+    api.lost = true;
+    await _code(t, 'AB12-CD34');
+    expect(_error(t), contains('Serveur injoignable'));
+    await _tap(t, 'confirm.submit');
+    expect(api.calls.last, 'login neo@test.invalid');
+    expect(_k('keep.o1-g0'), findsOneWidget);
     await _end(t);
   });
 

@@ -124,6 +124,12 @@ jobs:
           curl -sf "http://127.0.0.1:3000/v1/catalog/garments?limit=1" > /dev/null
       - name: Mot de passe oublié de bout en bout (message lu dans Mailpit)
         run: scripts/ci/mail_compose.sh
+      - name: Inscription confirmée par e-mail (EMAIL_CONFIRMATION=on, puis retour au réglage par défaut)
+        run: |
+          pret() { for i in $(seq 1 60); do curl -sf http://127.0.0.1:3000/v1/health && return; sleep 2; done; return 1; }
+          EMAIL_CONFIRMATION=on docker compose up -d && sleep 3 && pret
+          scripts/ci/signup_compose.sh
+          docker compose up -d && sleep 3 && pret
       - name: Redémarrage (données et secret conservés)
         run: |
           before=$(docker compose exec -T api sha256sum /data/secrets/jwt)

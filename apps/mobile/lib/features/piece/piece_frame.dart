@@ -26,19 +26,24 @@ class PieceFrame extends ConsumerWidget {
     final rest = hidden != null
         ? const <Garment>[]
         : [for (final p in node.pieces) if (p.originId != pieceId && p.garment.id != garment.id) p.garment];
+    // Comme sur un corps : ce qui se porte en haut au-dessus de la pièce, bas et chaussures en dessous.
+    final rows = [
+      [for (final g in rest) if (g.family != Family.bottom && g.family != Family.footwear) g],
+      [for (final f in const [Family.bottom, Family.footwear]) for (final g in rest) if (g.family == f) g],
+    ];
     return Stack(alignment: Alignment.center, children: [
       if (background) ...const [Positioned.fill(child: FlatLayBackground()), Positioned.fill(child: FlatLayMarks())],
       Positioned.fill(
         child: AnimatedSwitcher(
           duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 320),
           child: Column(key: ValueKey(node.id), children: [
-            for (final row in [0, 1]) ...[
+            for (final (row, garments) in rows.indexed) ...[
               if (row == 1) const Spacer(flex: 5),
               Expanded(
                 flex: 3,
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-                  for (final (i, g) in rest.indexed)
-                    if (i % 2 == row) Flexible(child: Padding(padding: const EdgeInsets.all(8), child: AspectRatio(aspectRatio: 1, child: render(g)))),
+                  for (final g in garments)
+                    Flexible(child: Padding(padding: const EdgeInsets.all(8), child: AspectRatio(aspectRatio: 1, child: render(g)))),
                 ]),
               ),
             ],

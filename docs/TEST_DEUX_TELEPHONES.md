@@ -85,5 +85,23 @@ Mettre à jour le serveur (`docker compose up --build`, la base se met à jour s
 2. Toucher la pièce HÉRITÉE, puis **AFFICHE** : l'image montre les porteurs et le code MT-. Vérifier qu'aucun pseudo n'apparaît. L'enregistrer.
 3. Loupe en haut du fil : taper ce code. L'arbre s'ouvre. Un code inventé dit seulement qu'aucune lignée ne correspond.
 4. **Devine l'ancêtre** : carte du fil. Jouer trois questions, toutes « Données de démonstration » pour l'instant.
-5. Se déconnecter, **Mot de passe oublié ?**, saisir son e-mail. Sur le PC, lire le code avec `docker compose logs api`, puis choisir un nouveau mot de passe. L'autre téléphone, s'il a le même compte, est déconnecté.
+5. Se déconnecter, **Mot de passe oublié ?**, saisir son e-mail. Sur le PC, ouvrir http://localhost:8025 (Mailpit) et y lire le message, puis choisir un nouveau mot de passe. L'autre téléphone, s'il a le même compte, est déconnecté.
 6. Avec un compte de test : Profil → Réglages → **Supprimer mon compte**. Depuis l'autre téléphone, le profil et les tenues ont disparu. Se reconnecter propose de rétablir le compte.
+
+## 9. Vérifier la version 0.7.1
+
+Mettre à jour le serveur (`docker compose up --build`) et les deux téléphones. Les e-mails arrivent dans http://localhost:8025, sur le PC seulement : aucun vrai message ne part.
+
+1. **Mot de passe oublié ?** : le code reçu marche une fois, pendant 15 minutes. Demander un second code rend le premier inutilisable.
+2. Demander un code pour une adresse sans compte : même écran, et rien dans Mailpit.
+3. Supprimer un compte de test, puis le rétablir : un message à chaque étape.
+4. Téléphone A publie une tenue. Téléphone B la mute en gardant le bas. A ouvre l'alerte, retrouve la tenue de B dans le fil et la mute en gardant le haut de B. B reçoit l'alerte : l'arbre montre G0, G1 et G2.
+
+## 10. Passer à Brevo, quand le domaine sera prêt
+
+1. Dans Brevo, authentifier le domaine (enregistrements DNS) et créer une **clé SMTP** dans SMTP & API.
+2. Copier `.env.example` en `.env`, remplir `SMTP_URL` et `MAIL_FROM`. Dans l'identifiant, écrire `%40` à la place de `@`.
+3. `docker compose up -d`, puis `docker compose logs api` : « Envoi des e-mails prêt (smtp-relay.brevo.com:465) ». Sinon, la raison est écrite, sans la clé.
+4. Demander un code pour sa propre adresse et vérifier qu'il n'arrive pas dans les indésirables. L'offre gratuite de Brevo est limitée à 300 e-mails par jour.
+
+Ne jamais envoyer `.env` ni la clé dans une conversation ou sur GitHub.

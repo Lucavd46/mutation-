@@ -1,4 +1,17 @@
-# PROGRESS — 25/12/2026
+# PROGRESS — 26/12/2026
+
+## E-mails et deux joueurs · version 0.7.1
+
+| Demande | Preuve |
+|---|---|
+| Mailpit dans Docker Compose | pile démarrée, message reçu et code utilisé : `scripts/ci/mail_compose.sh`, aussi en CI |
+| Mot de passe oublié en entier | `discovery_flow_test.dart` : demande, message lu dans Mailpit, code faux, code remplacé, bon code, ancien mot de passe refusé |
+| Expiration et usage unique | `account.e2e.spec.ts` : 15 minutes, une seconde après l'échéance, second usage, usages simultanés, code d'un autre compte |
+| Aucun compte révélé | idem : réponses identiques, écarts de temps médians contrôlés sur la demande, le code et la connexion. **Pas l'inscription** (B-065) |
+| Suppression et restauration | API et parcours réel, avec les trois e-mails |
+| Pièces échangées entre deux joueurs | `duo_flow_test.dart` : une application par joueur, même serveur. Résultat sur deux émulateurs dans la PR |
+
+Tests : 96 API, 160 Flutter. Non vérifié : vrai téléphone, envoi par Brevo (clé et domaine attendus).
 
 ## Avant la bêta et idées 4 à 7 · version 0.7.0
 

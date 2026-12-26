@@ -252,7 +252,9 @@ class _TreeViewState extends ConsumerState<_TreeView> {
                 _centered = true;
                 final sel = lay.pos[widget.selected] ?? Offset.zero;
                 final dx = (c.maxWidth / 2 - (sel.dx + pad + _nodeW / 2));
-                final dy = (c.maxHeight / 3 - (sel.dy + pad + _nodeH / 2));
+                // Sans laisser de vide en bas pendant que le parent est coupé en haut.
+                final spare = c.maxHeight - (lay.height + pad * 2);
+                final dy = (c.maxHeight / 3 - (sel.dy + pad + _nodeH / 2)).clamp(math.min(0.0, spare), math.max(0.0, spare));
                 _tc.value = Matrix4.identity()..translateByDouble(dx, dy, 0, 1);
               }
               return InteractiveViewer(

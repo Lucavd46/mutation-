@@ -1,4 +1,16 @@
 # CHANGELOG
+## [0.7.1] — 2026-12-26 · e-mails et vérification à deux joueurs (D-060)
+
+### Ajouté
+- **Mailpit** dans `docker compose` : tous les e-mails arrivent sur http://localhost:8025, aucun vrai envoi. Modèle de configuration Brevo dans `.env.example`, sans secret.
+- **E-mails aux couleurs de MUTATION**, avec version texte. Deux nouveaux messages : compte rétabli, compte effacé.
+- Essai à deux joueurs : deux émulateurs Android sur le même serveur, deux pièces transmises dans les deux sens.
+### Changé
+- Mot de passe oublié : même travail et même temps de réponse pour un compte inconnu ; dix codes par jour et par adresse au plus.
+- Envoi : chiffrement imposé vers un serveur distant, configuration contrôlée au démarrage, deux nouvelles tentatives après une coupure.
+### Corrigé
+- Arbre : l'ouverture sur la dernière génération coupait son parent en haut alors qu'il restait de la place en bas.
+
 ## [0.7.0] — 2026-12-25 · avant la bêta, puis idées 4 à 7 (D-054 à D-059)
 
 ### Ajouté

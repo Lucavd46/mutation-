@@ -11,6 +11,7 @@
 | 05 Deux variantes | `variants_test.dart`, `variants.e2e.spec.ts` |
 | 06 Pièce à reprendre | `relays.e2e.spec.ts`, `relays_test.dart`, `docs/SIMULATION_RELAIS.md` (simulation) |
 | 07 Depuis ta dernière visite | `changes.e2e.spec.ts`, `changes_test.dart` |
+| 08 Rapport privé | `report.e2e.spec.ts`, chiffres attendus à la main dans `docs/MESURES.md` |
 
 Un parcours sous Linux n'est pas une preuve Android.
 

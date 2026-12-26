@@ -117,17 +117,49 @@ void main() {
     await typeKey(t, 'forgot.email', 'c5_$run@test.invalid');
     await tapKey(t, 'forgot.send');
     await pumpUntil(t, key('forgot.sent'));
-    await typeKey(t, 'forgot.code', 'ZZZZ-ZZZZ');
-    await typeKey(t, 'forgot.password', 'un-nouveau-mot-de-passe');
-    await tapKey(t, 'forgot.reset');
+    final email = 'c5_$run@test.invalid';
+    const chosen = 'un-nouveau-mot-de-passe';
+    Future<void> tryCode(String code) async {
+      await typeKey(t, 'forgot.code', code);
+      await typeKey(t, 'forgot.password', chosen);
+      await tapKey(t, 'forgot.reset');
+    }
+    await capture('12-code-envoye');
+    final first = codeIn(await mailTo(email, 'Ton code MUTATION'));
+    await tryCode(first.startsWith('0') ? 'ZZZZ-ZZZZ' : '0000-0000');
     await pumpUntil(t, key('forgot.error'));
-    await capture('12-mot-de-passe-code');
+    await capture('12b-code-faux');
+    // Un nouveau code remplace le premier, qui ne sert plus.
+    await tapKey(t, 'forgot.resend');
+    String second = first;
+    for (var i = 0; i < 40 && second == first; i++) {
+      await t.pump(const Duration(milliseconds: 500));
+      second = codeIn(await mailTo(email, 'Ton code MUTATION'));
+    }
+    expect(second, isNot(first));
+    await tryCode(first);
+    await pumpUntil(t, key('forgot.error'));
+    // Saisi en minuscules et sans tiret, le bon code passe, et la connexion suit.
+    await tryCode(second.toLowerCase().replaceAll('-', ''));
+    await pumpUntil(t, key('feed.mode.1'));
+    await capture('12c-mot-de-passe-change');
+    await mailTo(email, 'Ton mot de passe MUTATION a changé');
+    Future<int?> enter(String password) async => (await dio.post('/auth/login', data: {'email': email, 'password': password})).statusCode;
+    expect([await enter(_password), await enter(chosen)], [401, 200]);
+    expect((await dio.post('/auth/password/reset', data: {'email': email, 'code': second, 'newPassword': 'encore-un-autre'})).statusCode, 422, reason: 'usage unique');
+    await logout(t);
+    // Un e-mail sans compte : même écran, mais aucun message.
+    await tapKey(t, 'welcome.login');
+    await tapKey(t, 'login.forgot');
+    await typeKey(t, 'forgot.email', 'absent_$run@test.invalid');
+    await tapKey(t, 'forgot.send');
+    await pumpUntil(t, key('forgot.sent'));
     await goBack(t);
 
     // ============ Suppression, puis rétablissement ============
     Future<void> login() async {
-      await typeKey(t, 'login.email', 'c5_$run@test.invalid');
-      await typeKey(t, 'login.password', _password);
+      await typeKey(t, 'login.email', email);
+      await typeKey(t, 'login.password', chosen);
       await tapKey(t, 'login.submit');
     }
     await login();
@@ -136,10 +168,11 @@ void main() {
     await tapKey(t, 'profile.settings');
     await tapKey(t, 'settings.delete');
     await capture('13-suppression');
-    await typeKey(t, 'delete.password', _password);
+    await typeKey(t, 'delete.password', chosen);
     await tapKey(t, 'delete.confirm');
     await pumpUntil(t, key('welcome.deleted'));
     await capture('14-suppression-demandee');
+    expect(await mailTo(email, 'Suppression de ton compte MUTATION'), contains('Rétablir mon compte'));
     Future<Map> tree() async => (await dio.get('/outfits/${chain.last['id']}', options: Options(headers: {'authorization': 'Bearer $owner'}))).data as Map;
     expect((await tree())['code'], 'OUTFIT_NOT_FOUND', reason: 'invisible dès la demande');
     await tapKey(t, 'welcome.login');
@@ -149,6 +182,7 @@ void main() {
     await tapKey(t, 'restore.yes');
     await pumpUntil(t, key('feed.mode.1'));
     expect((await tree())['id'], chain.last['id']);
+    await mailTo(email, 'Ton compte MUTATION est rétabli');
   }
 
   testWidgets('fil de la pièce, relais, jeu, code, affiche, compte', timeout: Timeout.none, (t) async {

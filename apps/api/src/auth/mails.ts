@@ -5,7 +5,7 @@ import type { Mail } from './mailer';
  * Ni image, ni police, ni lien distants : rien à bloquer, rien qui signale l'ouverture, et aucun lien à imiter pour un escroc.
  */
 const C = { bg: '#080808', s1: '#121212', line: '#2C2C2A', tx: '#F5F5F0', tx2: '#A3A39C', acc: '#C3FF00', cobalt: '#4C6BFF', red: '#FF3D2E' };
-const DISPLAY = "Anton,Impact,Haettenschweiler,'Arial Narrow',sans-serif";
+const DISPLAY = "Anton,Impact,Haettenschweiler,sans-serif-condensed,'Roboto Condensed','Arial Narrow','Helvetica Neue',Arial,sans-serif";
 const UI = "'Inter Tight',Inter,'Helvetica Neue',Helvetica,Arial,sans-serif";
 const MONO = "'IBM Plex Mono',Menlo,Consolas,'Courier New',monospace";
 
@@ -23,7 +23,8 @@ interface Content {
   accent?: string;
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Échappement, et espaces insécables devant « : ; ? ! » et dans les guillemets. */
+const esc = (s: string) => s.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const p = (text: string, color = C.tx, size = 16) => `<p style="margin:0 0 14px;font-family:${UI};font-size:${size}px;line-height:1.5;color:${color};">${esc(text)}</p>`;
 
 /** La ligne de vie d'une pièce, G0 à G3 : le signe de MUTATION, sans image. */
@@ -37,16 +38,16 @@ function html(c: Content) {
   const accent = c.accent ?? C.acc;
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(c.subject)}</title>
-<style>:root{color-scheme:dark;supported-color-schemes:dark}h1{font-synthesis:none}@media(max-width:480px){.pad{padding-left:22px!important;padding-right:22px!important}.title{font-size:42px!important}.code{font-size:28px!important;letter-spacing:2px!important}}</style></head>
+<style>:root{color-scheme:dark;supported-color-schemes:dark}@media(max-width:480px){.pad{padding-left:22px!important;padding-right:22px!important}.title{font-size:42px!important}.code{font-size:28px!important;letter-spacing:2px!important}}</style></head>
 <body style="margin:0;padding:0;background:${C.bg};">
 <div style="display:none;max-height:0;overflow:hidden;color:${C.bg};">${esc(c.preview)}${'&#847;&zwnj;&nbsp;'.repeat(40)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.bg}"><tr><td align="center" style="padding:24px 12px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.s1}" style="max-width:560px;border:1px solid ${C.line};">
 <tr><td height="6" bgcolor="${accent}" style="font-size:0;line-height:6px;">&nbsp;</td></tr>
 <tr><td class="pad" style="padding:26px 36px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-<td style="font-family:${DISPLAY};font-size:22px;letter-spacing:1px;color:${C.tx};">MUTATION</td>
+<td style="font-family:${DISPLAY};font-size:24px;font-weight:900;font-synthesis:none;color:${C.tx};">MUTATION</td>
 <td align="right" style="font-family:${MONO};font-size:11px;letter-spacing:1px;color:${C.tx2};">${esc(c.kicker)}</td></tr></table></td></tr>
-<tr><td class="pad" style="padding:34px 36px 0;"><h1 class="title" style="margin:0 0 20px;font-family:${DISPLAY};font-size:52px;font-weight:400;line-height:1.08;text-transform:uppercase;color:${C.tx};">${c.title.map(esc).join('<br>')}</h1>
+<tr><td class="pad" style="padding:34px 36px 0;"><h1 class="title" style="margin:0 0 20px;font-family:${DISPLAY};font-size:52px;font-weight:900;font-synthesis:none;letter-spacing:-0.5px;line-height:1.06;text-transform:uppercase;color:${C.tx};">${c.title.map(esc).join('<br>')}</h1>
 ${c.lines.map((l) => p(l)).join('\n')}</td></tr>
 ${c.code ? `<tr><td class="pad" style="padding:10px 36px 14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="code" align="center" bgcolor="${C.bg}" style="border:2px solid ${accent};padding:20px 6px;font-family:${MONO};font-size:36px;font-weight:700;letter-spacing:5px;white-space:nowrap;color:${accent};">${esc(c.code)}</td></tr></table></td></tr>` : ''}
 ${c.facts ? `<tr><td class="pad" style="padding:6px 36px 10px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${c.facts.map(([k, v]) => `<tr><td width="112" valign="top" style="border-top:1px solid ${C.line};padding:12px 12px 12px 0;font-family:${MONO};font-size:11px;line-height:1.6;letter-spacing:1px;color:${C.tx2};">${esc(k)}</td><td valign="top" style="border-top:1px solid ${C.line};padding:11px 0;font-family:${UI};font-size:15px;line-height:1.45;color:${C.tx};">${esc(v)}</td></tr>`).join('')}</table></td></tr>` : ''}

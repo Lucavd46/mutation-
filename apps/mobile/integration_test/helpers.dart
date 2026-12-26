@@ -2,9 +2,11 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mutation/core/config.dart';
 
 /// Sous Linux seulement (sur Android, l'écran réel compte) : impose un téléphone, avec ses barres système,
 /// pour retrouver les mêmes éléments hors écran que sur l'émulateur. SCREEN_FORMAT=petit → 360 × 640 dp.
@@ -87,6 +89,20 @@ Future<void> pickGarment(WidgetTester t, Map g) async {
   await t.pump(const Duration(milliseconds: 300));
 }
 
+
+/// Dernier message reçu par [email] avec cet objet, lu dans Mailpit comme on ouvrirait sa boîte (à côté de l'API, port 8025).
+Future<String> mailTo(String email, String subject) async {
+  final box = Dio(BaseOptions(baseUrl: '${Uri.parse(kDefaultApiBaseUrl).replace(port: 8025)}/api/v1'));
+  for (var i = 0; i < 60; i++) {
+    final found = (await box.get('/search', queryParameters: {'query': 'to:$email subject:"$subject"'})).data['messages'] as List;
+    if (found.isNotEmpty) return (await box.get('/message/${found.first['ID']}')).data['Text'] as String;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  }
+  throw TestFailure('Message « $subject » jamais arrivé dans Mailpit pour $email');
+}
+
+/// Le code à 8 caractères d'un message « Ton code MUTATION ».
+String codeIn(String text) => RegExp(r'^[0-9A-Z]{4}-[0-9A-Z]{4}\r?$', multiLine: true).firstMatch(text)!.group(0)!.trim();
 
 /// Déconnexion depuis l'onglet PROFIL : réglages, puis confirmation.
 Future<void> logout(WidgetTester t) async {

@@ -86,4 +86,5 @@
 | B-082 | apps/mobile | Déconnexion possible si la réponse du renouvellement de session se perd (déduit du code, non reproduit) ; la correction toucherait D-030 | audit 26/12 | ouvert, décision de luca |
 | B-083 | CI | Essai à deux joueurs réussi sur les deux appareils, mais pilote bloqué 20 minutes puis échec | CI 26/12 | corrigé : le verdict de l'appareil suffit, avec un avertissement |
 | B-084 | Tests | Essai à deux joueurs : le joueur 2 cherche une autre pièce que celle du joueur 1. Le catalogue est trié par usages et le joueur 1 avait déjà publié | CI 26/12 | corrigé : les deux appareils choisissent leurs pièces dans un ordre fixe. L'application n'était pas en cause |
+| B-086 | Tests | Parcours de la bêta sur Android : geste avant la fin du chargement du fil, session gardée d'un essai à l'autre | CI 26/12 | corrigé : attente du fil, stockage vidé au début de chaque essai |
 | B-085 | apps/mobile | Studio : changer d'onglet garde le défilement du précédent, la nouvelle liste s'ouvre au milieu | essai à deux joueurs 26/12 | corrigé, avec test de non-régression |

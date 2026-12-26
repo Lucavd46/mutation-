@@ -6,12 +6,14 @@
 //  2. une pièce suit le doigt sur le canvas, à la largeur de l'appareil puis en 360 dp de large.
 //  3. écrans principaux avec le texte agrandi à 1,3 : aucun débordement.
 // Lancer : flutter test integration_test/beta_flow_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,7 +77,12 @@ void main() {
     await typeKey(t, 'login.email', '$handle@test.invalid');
     await typeKey(t, 'login.password', _password);
     await tapKey(t, 'login.submit');
-    await pumpUntil(t, key('feed.mode.1'));
+    await pumpUntil(t, key('feed.pager')); // les onglets s'affichent avant les tenues
+  }
+
+  /// Aucune session ni réglage gardé : sur Android, le stockage sécurisé survit d'un essai à l'autre (sous Linux, non).
+  Future<void> freshInstall() async {
+    if (Platform.isAndroid) await const FlutterSecureStorage().deleteAll();
   }
 
   void go(WidgetTester t, String route) => ProviderScope.containerOf(t.element(find.byType(MutationApp))).read(routerProvider).push(route);
@@ -106,6 +113,7 @@ void main() {
   testWidgets('dressing, recherche, réponse perdue, Drop joué et relayé, jeu, reconnexion', timeout: Timeout.none, (t) async {
     phoneOnLinux(t);
     expect((await get('/health'))['db'], 'ok');
+    await freshInstall();
     final relay = await Relay.start(kDefaultApiBaseUrl);
     addTearDown(relay.stop);
     final store = TokenStore();
@@ -329,6 +337,7 @@ void main() {
         t.view.padding = t.view.viewPadding = FakeViewPadding(top: padding.top * dpr / before, bottom: padding.bottom * dpr / before);
         addTearDown(t.view.reset);
       }
+      await freshInstall();
       final name = width == null ? '11-glisser' : '12-glisser-360';
       final handle = 'ugo${width == null ? '' : '360'}_$run';
       await signUp(handle);
@@ -376,6 +385,7 @@ void main() {
 
   testWidgets('écrans principaux, texte agrandi à 1,3 : aucun débordement', timeout: Timeout.none, (t) async {
     phoneOnLinux(t);
+    await freshInstall();
     t.platformDispatcher.textScaleFactorTestValue = 1.3;
     addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
     final lea = 'lea_$run';

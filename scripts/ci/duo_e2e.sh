@@ -23,7 +23,19 @@ echo "::endgroup::"
 adb -s emulator-5554 logcat -v time > /tmp/logcat.txt 2>/dev/null &
 adb -s emulator-5556 logcat -v time > /tmp/logcat2.txt 2>/dev/null &
 
-joueur() { timeout 1200 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/duo_flow_test.dart --use-application-binary="$DUO_APK/joueur$1.apk" -d "$2" > "/tmp/joueur$1.log" 2>&1; }
+# Le pilote peut rester bloqué après un essai réussi sur l'appareil (CI du 26/12, joueur 1 : 20 minutes d'attente). Le verdict est
+# celui de l'appareil : 60 s après son « All tests passed! », on arrête le pilote. Tout autre cas reste un échec.
+joueur() {
+  local log=/tmp/joueur$1.log fini=0
+  timeout 1200 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/duo_flow_test.dart --use-application-binary="$DUO_APK/joueur$1.apk" -d "$2" > "$log" 2>&1 &
+  local pilote=$!
+  while kill -0 $pilote 2>/dev/null; do
+    if grep -qE 'I/flutter .*All tests passed!' "$log"; then fini=$((fini + 1)); fi
+    if [ $fini -ge 12 ]; then echo "::warning::Joueur $1 : essai réussi sur l'appareil, pilote bloqué puis arrêté"; kill $pilote; wait $pilote || true; return 0; fi
+    sleep 5
+  done
+  wait $pilote
+}
 joueur 1 emulator-5554 & un=$!
 joueur 2 emulator-5556 & deux=$!
 echec=0; wait $un || echec=1; wait $deux || echec=1

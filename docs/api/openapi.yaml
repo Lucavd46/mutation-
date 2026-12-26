@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.5.0
+  version: 0.6.0
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -17,7 +17,7 @@ info:
     - **Erreurs** : RFC 9457 `application/problem+json`, schéma unique `Problem`, champ `code` stable (SCREAMING_SNAKE_CASE)
       que le client utilise pour la traduction ; `type` = `/problems/{code-en-kebab}` (référence relative).
     - **Session** : un jeton présent mais expiré ou invalide donne `401 TOKEN_EXPIRED`, même sur une route publique. Exceptions :
-      `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/*` et `/health`, qui l'ignorent. Un compte suspendu garde la lecture jusqu'à
+      `/auth/register` et `/auth/register/*`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/password/*` et `/health`, qui l'ignorent. Un compte suspendu garde la lecture jusqu'à
       l'expiration du jeton ; toute écriture répond `403 ACCOUNT_SUSPENDED`.
     - **Idempotence** : `Idempotency-Key` permet de renvoyer sans risque une publication ou une mutation (voir le paramètre).
     - **Rate limiting** : en-têtes `RateLimit-Policy` / `RateLimit` (draft IETF) et `Retry-After` sur 429.
@@ -107,6 +107,11 @@ paths:
       description: |
         Refus si âge < 15 ans (`AGE_BELOW_MINIMUM`, D-006). La date de naissance n'est jamais renvoyée ;
         le serveur ne conserve que l'année et le mois de naissance (recalcul quotidien de `isMinor`).
+
+        La réponse dit comment le serveur est réglé (`EMAIL_CONFIRMATION`, D-061) :
+        - **201** : compte créé tout de suite. `409 EMAIL_TAKEN` si l'adresse a déjà un compte.
+        - **202** : aucun compte n'est créé avant `/auth/register/confirm`. La réponse est la même que l'adresse soit libre, en attente
+          ou déjà prise ; dans ce dernier cas, son propriétaire reçoit un message sans code. `409 HANDLE_TAKEN` reste possible.
       security: []
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -121,9 +126,83 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AuthSession' }
+        '202':
+          description: Code envoyé par e-mail, à donner à `/auth/register/confirm`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfirmationRequired' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Default' }
+  /auth/register/confirm:
+    post:
+      tags: [auth]
+      operationId: confirmRegistration
+      summary: Créer le compte avec le code reçu par e-mail
+      description: |
+        Suite d'une réponse 202 de `/auth/register` (D-061). Crée le compte, adresse confirmée, et ouvre la session. Le code a
+        8 caractères, dure 15 minutes, permet 5 essais et ne sert qu'une fois ; majuscules, tirets et espaces sont ignorés.
+        - `422 SIGNUP_CODE_INVALID` : même réponse que rien n'attende cette adresse, ou que le code soit faux, expiré ou épuisé.
+        Les réponses suivantes ne sont données qu'avec le bon code :
+        - `409 HANDLE_TAKEN` : le pseudo a été pris entre-temps. Refaire l'appel avec le même code et un autre `handle`.
+        - `409 SIGNUP_REPLACED` : `password` n'est pas celui de l'inscription en attente ; quelqu'un d'autre s'est inscrit avec cette
+          adresse. Refaire `/auth/register`.
+        - `409 EMAIL_TAKEN` : un compte a été créé entre-temps avec cette adresse.
+        `404 NOT_FOUND` si la confirmation n'est pas active sur ce serveur.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, password]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                code: { type: string, minLength: 8, maxLength: 20 }
+                password: { type: string, maxLength: 128, description: Celui donné à l'inscription. }
+                handle: { $ref: '#/components/schemas/Handle' }
+      responses:
+        '201':
+          description: Compte créé, session ouverte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthSession' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        default: { $ref: '#/components/responses/Default' }
+  /auth/register/resend:
+    post:
+      tags: [auth]
+      operationId: resendRegistrationCode
+      summary: Demander un nouveau code d'inscription
+      description: |
+        Remplace le code précédent. Même réponse que l'adresse soit inconnue, en attente ou déjà prise. Au plus 5 messages par
+        quart d'heure et 10 par jour pour une adresse, inscription et mot de passe oublié confondus pour la limite du jour (D-060).
+        `404 NOT_FOUND` si la confirmation n'est pas active sur ce serveur.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        '202':
+          description: Demande prise en compte.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfirmationRequired' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
   /auth/login:
@@ -268,26 +347,6 @@ paths:
         '422': { $ref: '#/components/responses/UnprocessableEntity' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         default: { $ref: '#/components/responses/Default' }
-  /auth/email/verify:
-    post:
-      tags: [auth]
-      operationId: verifyEmail
-      summary: Confirmer l'adresse e-mail
-      security: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [token]
-              properties:
-                token: { type: string, minLength: 16, maxLength: 256 }
-      responses:
-        '204': { description: Adresse confirmée. }
-        '410': { $ref: '#/components/responses/Gone' }
-        default: { $ref: '#/components/responses/Default' }
-
   # ------------------------------------------------------------------ ME
   /me:
     get:
@@ -2096,7 +2155,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Conflit d'état (`HANDLE_TAKEN`, `EMAIL_TAKEN`, `MUTATION_ALREADY_EXISTS`, `IDEMPOTENCY_KEY_REUSED`).
+      description: Conflit d'état (`HANDLE_TAKEN`, `EMAIL_TAKEN`, `SIGNUP_REPLACED`, `MUTATION_ALREADY_EXISTS`, `IDEMPOTENCY_KEY_REUSED`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2281,6 +2340,11 @@ components:
           maxItems: 3
           uniqueItems: true
           items: { $ref: '#/components/schemas/Slug' }
+    ConfirmationRequired:
+      type: object
+      required: [confirmationRequired]
+      properties:
+        confirmationRequired: { type: boolean, const: true }
     LoginRequest:
       type: object
       required: [email, password]

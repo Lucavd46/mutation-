@@ -17,6 +17,8 @@ services:
       # Par défaut, tout arrive dans Mailpit : http://localhost:8025, aucun vrai envoi. Pour Brevo : voir .env.example.
       SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
       MAIL_FROM: "${MAIL_FROM:-MUTATION <no-reply@mutation.invalid>}"
+      # on : un compte n'est créé qu'avec le code reçu par e-mail (D-061).
+      EMAIL_CONFIRMATION: ${EMAIL_CONFIRMATION:-off}
     ports: ["0.0.0.0:3000:3000"]
     volumes: [uploads:/data/uploads, secrets:/data/secrets]
   # Boîte de réception de test. Ses messages contiennent des codes de connexion : visible depuis ce PC seulement, pas sur le Wi-Fi.

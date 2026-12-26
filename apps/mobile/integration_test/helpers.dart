@@ -20,6 +20,12 @@ void phoneOnLinux(WidgetTester t) {
   addTearDown(t.view.reset);
 }
 
+/// Clavier à l'écran, sous Linux seulement : sur Android, le vrai s'ouvre tout seul et réduit la place de moitié.
+void keyboard(WidgetTester t, bool open) {
+  if (!Platform.isLinux) return;
+  t.view.viewInsets = open ? FakeViewPadding(bottom: 300 * t.view.devicePixelRatio) : FakeViewPadding.zero;
+}
+
 Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 30)}) async {
   final end = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(end)) {

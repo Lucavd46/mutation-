@@ -113,6 +113,7 @@ void main() {
     // ============ Mot de passe oublié ============
     await tapKey(t, 'nav.2');
     await tapKey(t, 'register.login', scroll: true);
+    keyboard(t, true);
     await tapKey(t, 'login.forgot');
     await typeKey(t, 'forgot.email', 'c5_$run@test.invalid');
     await tapKey(t, 'forgot.send');
@@ -137,11 +138,13 @@ void main() {
       second = codeIn(await mailTo(email, 'Ton code MUTATION'));
     }
     expect(second, isNot(first));
+    for (var i = 0; i < 30 && find.byType(SnackBar).evaluate().isNotEmpty; i++) { await t.pump(const Duration(milliseconds: 300)); }
     await tryCode(first);
     await pumpUntil(t, key('forgot.error'));
     // Saisi en minuscules et sans tiret, le bon code passe, et la connexion suit.
     await tryCode(second.toLowerCase().replaceAll('-', ''));
     await pumpUntil(t, key('feed.mode.1'));
+    keyboard(t, false);
     await capture('12c-mot-de-passe-change');
     await mailTo(email, 'Ton mot de passe MUTATION a changé');
     Future<int?> enter(String password) async => (await dio.post('/auth/login', data: {'email': email, 'password': password})).statusCode;
@@ -195,7 +198,7 @@ void main() {
       await t.pumpWidget(const SizedBox());
     } catch (e) {
       debugPrint('ÉCHEC : $e');
-      await shot(t, 's5-echec');
+      await shot(t, 's5-99-echec');
       rethrow;
     } finally {
       FlutterError.onError = previous;

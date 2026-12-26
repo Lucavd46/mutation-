@@ -10,6 +10,7 @@
 - Envoi : chiffrement imposé vers un serveur distant, configuration contrôlée au démarrage, deux nouvelles tentatives après une coupure.
 ### Corrigé
 - Arbre : l'ouverture sur la dernière génération coupait son parent en haut alors qu'il restait de la place en bas.
+- Mot de passe oublié : clavier ouvert, « Renvoyer un code » restait invisible pour TalkBack tant qu'on n'avait pas fait défiler.
 
 ## [0.7.0] — 2026-12-25 · avant la bêta, puis idées 4 à 7 (D-054 à D-059)
 

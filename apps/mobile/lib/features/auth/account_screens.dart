@@ -78,7 +78,8 @@ class _ForgotState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(),
         body: SafeArea(
-          child: AutofillGroup(child: ListView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
+          // Pas de ListView : clavier ouvert, les boutons sous le bord ne seraient pas construits (TalkBack, tests).
+          child: AutofillGroup(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const AuthHeader('MOT DE PASSE OUBLIÉ', 'NOUVEAU\nDÉPART'),
             const SizedBox(height: 16),
             if (!_sent) ...[
@@ -106,7 +107,7 @@ class _ForgotState extends ConsumerState<ForgotPasswordScreen> {
               const SizedBox(height: 12),
               MuButton('Changer d\'adresse', key: const Key('forgot.back'), primary: false, onPressed: _busy ? null : () => setState(() { _sent = false; _problem = null; })),
             ],
-          ])),
+          ]))),
         ),
       );
 }

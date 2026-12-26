@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Injectable, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { CritiqueTag, ReportReason, ReportTargetType } from '../generated/prisma/client';
+import { CritiqueTag, Prisma, ReportReason, ReportTargetType } from '../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
 import { fromDbError, Problem } from '../common/problem';
@@ -7,7 +7,7 @@ import { decodeCursor, encodeCursor, HANDLE_RE, queryInt, UUID_RE, V } from '../
 import { AuthUser, CurrentUser, Public } from '../auth/auth.guard';
 import { OutfitsService } from '../outfits/outfits.service';
 import { Access, notFoundOutfit, notFoundUser } from './access';
-import { retryOnConflict, TX } from '../common/retry';
+import { lockProfile, retryOnConflict, TX } from '../common/retry';
 import { NotificationsService } from './notifications';
 
 const CRITIQUE_TAGS = Object.values(CritiqueTag) as string[];
@@ -21,6 +21,11 @@ export class SocialService {
     private readonly db: PrismaService, private readonly present: Present, private readonly access: Access,
     private readonly notes: NotificationsService, private readonly outfits: OutfitsService,
   ) {}
+
+  /** Vérifier puis écrire, une demande à la fois par compte : deux demandes simultanées ne passent pas ensemble la vérification. */
+  private oneAtATime<T>(userId: string, run: (tx: Prisma.TransactionClient) => Promise<T>) {
+    return this.db.$transaction(async (tx) => { await lockProfile(tx, userId); return run(tx); }, TX);
+  }
 
   // ---------------------------------------------------------------- likes / saves
   async like(userId: string, outfitId: string, on: boolean) {
@@ -82,7 +87,7 @@ export class SocialService {
     if (targetId === userId) throw new Problem(422, 'FOLLOW_SELF', 'Tu ne peux pas t\'abonner à toi-même');
     const t = await this.access.activeUser(targetId, userId);
     const status = t.profile.isPrivate ? 'PENDING' : 'ACCEPTED';
-    const r = await this.db.follow.createMany({ data: [{ followerId: userId, followeeId: targetId, status }], skipDuplicates: true });
+    const r = await retryOnConflict(() => this.db.follow.createMany({ data: [{ followerId: userId, followeeId: targetId, status }], skipDuplicates: true }));
     if (r.count) {
       // Clé par personne : suivre et ne plus suivre en boucle ne crée pas plusieurs alertes.
       await this.notes.notify({ recipientId: targetId, actorId: userId, type: status === 'PENDING' ? 'FOLLOW_REQUEST' : 'NEW_FOLLOWER', groupKey: `${status === 'PENDING' ? 'request' : 'follow'}:${userId}` });
@@ -94,7 +99,7 @@ export class SocialService {
 
   async unfollow(userId: string, targetId: string) {
     if (!UUID_RE.test(targetId)) throw notFoundUser();
-    await this.db.follow.deleteMany({ where: { followerId: userId, followeeId: targetId } });
+    await retryOnConflict(() => this.db.follow.deleteMany({ where: { followerId: userId, followeeId: targetId } }));
   }
 
   async followRequests(userId: string) {
@@ -109,7 +114,7 @@ export class SocialService {
     if (!UUID_RE.test(followerId)) throw notFoundUser();
     // La condition PENDING est dans l'écriture : de deux réponses simultanées, une seule agit.
     const where = { followerId, followeeId: userId, status: 'PENDING' as const };
-    const { count } = accept ? await this.db.follow.updateMany({ where, data: { status: 'ACCEPTED' } }) : await this.db.follow.deleteMany({ where });
+    const { count } = await retryOnConflict(() => (accept ? this.db.follow.updateMany({ where, data: { status: 'ACCEPTED' } }) : this.db.follow.deleteMany({ where })));
     if (!count) throw new Problem(404, 'FOLLOW_REQUEST_NOT_FOUND', 'Demande introuvable');
     if (accept) await this.notes.notify({ recipientId: followerId, actorId: userId, type: 'NEW_FOLLOWER', data: { accepted: true } });
   }
@@ -149,7 +154,7 @@ export class SocialService {
     if (!on) { await this.db.block.deleteMany({ where: { blockerId: userId, blockedId: targetId } }); return; }
     if (!(await this.db.user.count({ where: { id: targetId } }))) throw notFoundUser();
     // Le trigger blocks_after_insert supprime les abonnements dans les deux sens.
-    await this.db.block.createMany({ data: [{ blockerId: userId, blockedId: targetId }], skipDuplicates: true });
+    await retryOnConflict(() => this.db.block.createMany({ data: [{ blockerId: userId, blockedId: targetId }], skipDuplicates: true }));
   }
 
   async blocks(userId: string) {
@@ -174,10 +179,12 @@ export class SocialService {
       : await this.db.collection.findUnique({ where: { id: targetId }, select: { id: true, title: true, ownerId: true } });
     if (!snapshot) throw new Problem(404, 'REPORT_TARGET_NOT_FOUND', 'Contenu introuvable');
     // Un seul signalement ouvert par cible et par personne (pas de doublon).
-    const dup = await this.db.report.findFirst({ where: { reporterId: userId, targetType: type, targetId, status: 'OPEN' }, select: { id: true } });
-    if (dup) return { reportId: dup.id, duplicate: true };
-    const r = await this.db.report.create({ data: { reporterId: userId, targetType: type, targetId: targetId!, reason: reason as ReportReason, details: details ?? null, snapshot: snapshot as object } });
-    return { reportId: r.id, duplicate: false };
+    return this.oneAtATime(userId, async (tx) => {
+      const dup = await tx.report.findFirst({ where: { reporterId: userId, targetType: type, targetId, status: 'OPEN' }, select: { id: true } });
+      if (dup) return { reportId: dup.id, duplicate: true };
+      const r = await tx.report.create({ data: { reporterId: userId, targetType: type, targetId: targetId!, reason: reason as ReportReason, details: details ?? null, snapshot: snapshot as object } });
+      return { reportId: r.id, duplicate: false };
+    });
   }
 
   // ---------------------------------------------------------------- profiles
@@ -256,12 +263,21 @@ export class SocialService {
     return { title, description, visibility: vis === undefined ? undefined : (vis.toUpperCase() as 'PRIVATE' | 'PUBLIC') };
   }
 
+  /** SQL direct : `equals` insensible à la casse passe par ILIKE, où « % » et « _ » d'un nom deviennent des jokers. */
+  private async freeTitle(tx: Prisma.TransactionClient, userId: string, title: string, exceptId: string | null = null) {
+    const [taken] = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM collections WHERE owner_id = ${userId}::uuid AND lower(title) = lower(${title}) AND id IS DISTINCT FROM ${exceptId}::uuid LIMIT 1`;
+    if (taken) throw new Problem(409, 'COLLECTION_TITLE_TAKEN', 'Tu as déjà une collection avec ce nom');
+  }
+
   async createCollection(userId: string, body: any) {
     const c = this.parseCollection(body, false);
-    if ((await this.db.collection.count({ where: { ownerId: userId } })) >= MAX_COLLECTIONS) throw new Problem(422, 'COLLECTION_LIMIT', `${MAX_COLLECTIONS} collections au maximum`);
-    if (await this.db.collection.findFirst({ where: { ownerId: userId, title: { equals: c.title!, mode: 'insensitive' } } })) throw new Problem(409, 'COLLECTION_TITLE_TAKEN', 'Tu as déjà une collection avec ce nom');
-    // Privée par défaut.
-    return this.presentCollection(await this.db.collection.create({ data: { ownerId: userId, title: c.title!, description: c.description ?? null, visibility: c.visibility ?? 'PRIVATE' } }));
+    return this.oneAtATime(userId, async (tx) => {
+      if ((await tx.collection.count({ where: { ownerId: userId } })) >= MAX_COLLECTIONS) throw new Problem(422, 'COLLECTION_LIMIT', `${MAX_COLLECTIONS} collections au maximum`);
+      await this.freeTitle(tx, userId, c.title!);
+      // Privée par défaut.
+      return this.presentCollection(await tx.collection.create({ data: { ownerId: userId, title: c.title!, description: c.description ?? null, visibility: c.visibility ?? 'PRIVATE' } }));
+    });
   }
 
   private async ownCollection(userId: string, id: string) {
@@ -274,8 +290,10 @@ export class SocialService {
   async updateCollection(userId: string, id: string, body: any) {
     await this.ownCollection(userId, id);
     const c = this.parseCollection(body, true);
-    if (c.title && await this.db.collection.findFirst({ where: { ownerId: userId, id: { not: id }, title: { equals: c.title, mode: 'insensitive' } } })) throw new Problem(409, 'COLLECTION_TITLE_TAKEN', 'Tu as déjà une collection avec ce nom');
-    return this.presentCollection(await this.db.collection.update({ where: { id }, data: { ...(c.title ? { title: c.title } : {}), ...(c.description !== undefined ? { description: c.description } : {}), ...(c.visibility ? { visibility: c.visibility } : {}) } }));
+    return this.oneAtATime(userId, async (tx) => {
+      if (c.title) await this.freeTitle(tx, userId, c.title, id);
+      return this.presentCollection(await tx.collection.update({ where: { id }, data: { ...(c.title ? { title: c.title } : {}), ...(c.description !== undefined ? { description: c.description } : {}), ...(c.visibility ? { visibility: c.visibility } : {}) } }));
+    });
   }
 
   async deleteCollection(userId: string, id: string) {

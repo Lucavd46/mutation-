@@ -158,14 +158,18 @@ export class WardrobeService {
     if (!up || up.ownerId !== userId) throw notFoundUpload();
     if (up.status !== 'READY') throw new Problem(409, 'UPLOAD_NOT_READY', 'Photo pas encore reçue');
     if (!cat) throw new Problem(400, 'VALIDATION_FAILED', 'Requête invalide', undefined, [{ field: 'category', code: 'UNKNOWN' }]);
-    if (await this.db.garment.findFirst({ where: { imageUploadId: up.id }, select: { id: true } })) throw new Problem(409, 'UPLOAD_ALREADY_USED', 'Photo déjà utilisée');
-    const g = await this.db.garment.create({
-      data: {
-        source: 'USER_UPLOAD', ownerId: userId, categoryId: cat.id, name: name!, colorPrimary: colors[0] ?? 'unknown', colors,
-        imageUploadId: up.id, licenseSource: 'USER_GRANT', licenseRef: `cgu:${new Date().toISOString().slice(0, 10)}`,
-        wardrobe: { create: { userId, owned: true } },
-      },
-    });
+    const g = await this.db.$transaction(async (tx) => {
+      // Une photo, une pièce : deux envois simultanés de la même photo passent l'un après l'autre.
+      await tx.$queryRaw`SELECT 1 AS ok FROM uploads WHERE id = ${up.id}::uuid FOR NO KEY UPDATE`;
+      if (await tx.garment.findFirst({ where: { imageUploadId: up.id }, select: { id: true } })) throw new Problem(409, 'UPLOAD_ALREADY_USED', 'Photo déjà utilisée');
+      return tx.garment.create({
+        data: {
+          source: 'USER_UPLOAD', ownerId: userId, categoryId: cat.id, name: name!, colorPrimary: colors[0] ?? 'unknown', colors,
+          imageUploadId: up.id, licenseSource: 'USER_GRANT', licenseRef: `cgu:${new Date().toISOString().slice(0, 10)}`,
+          wardrobe: { create: { userId, owned: true } },
+        },
+      });
+    }, TX);
     return this.one(userId, g.id);
   }
 

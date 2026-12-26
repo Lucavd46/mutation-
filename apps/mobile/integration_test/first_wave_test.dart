@@ -35,13 +35,26 @@ void main() {
     if (Platform.isAndroid) await const FlutterSecureStorage().deleteAll();
   }
 
-  testWidgets('Invité → premier essai guidé → G1, sans glisser', (t) async {
+  void journey(String name, Future<void> Function(WidgetTester t) body) => testWidgets(name, (t) async {
+        try {
+          await body(t);
+        } catch (e) {
+          debugPrint('ÉCHEC : $e');
+          await shot(t, 'v1-99-echec');
+          rethrow;
+        }
+      });
+
+  journey('Invité → premier essai guidé → G1, sans glisser', (t) async {
     phoneOnLinux(t);
     await freshInstall();
     await t.pumpWidget(const ProviderScope(child: MutationApp()));
     await tapKey(t, 'welcome.explore');
     await pumpUntil(t, key('feed.guide'));
     await capture(t, '01-fil-aide');
+    // La première tenue peut être celle du Drop, qui impose sa pièce : on passe à la suivante.
+    await t.fling(key('feed.pager'), const Offset(0, -400), 1500);
+    await settle(t);
     final clock = Stopwatch()..start();
     await tapKey(t, 'feed.guide');
     await pumpUntil(t, starts('keep.'));
@@ -76,6 +89,26 @@ void main() {
       }
       expect(starts('canvas.').evaluate().length, greaterThan(n), reason: 'après $before');
     }
+    // Trois looks : essayer, puis tout reprendre d'une seule annulation.
+    final before = {for (final e in starts('canvas.').evaluate()) (e.widget.key! as ValueKey<String>).value};
+    await tapKey(t, 'builder.looks');
+    await pumpUntil(t, key('look.0'));
+    await capture(t, '09-trois-looks');
+    await tapKey(t, 'look.0.try');
+    await pumpUntil(t, key('builder.complete'));
+    await capture(t, '10-look-pose');
+    await t.ensureVisible(key('builder.undo'));
+    await tapKey(t, 'builder.undo');
+    expect({for (final e in starts('canvas.').evaluate()) (e.widget.key! as ValueKey<String>).value}, before);
+    // Deux variantes privées.
+    await tapKey(t, 'builder.variant');
+    await tapKey(t, 'builder.looks');
+    await tapKey(t, 'look.1.try');
+    await tapKey(t, 'variant.compare');
+    await pumpUntil(t, key('compare.a'));
+    await capture(t, '11-variantes');
+    await tapKey(t, 'compare.keep.0');
+    expect({for (final e in starts('canvas.').evaluate()) (e.widget.key! as ValueKey<String>).value}, before);
     final mine = [for (final e in starts('canvas.').evaluate()) (e.widget.key! as ValueKey<String>).value.substring(7)].firstWhere((id) => id != kept);
     await t.ensureVisible(key('builder.undo'));
     await t.pump(const Duration(milliseconds: 300));
@@ -90,6 +123,9 @@ void main() {
     await pumpUntil(t, key('compare.after'));
     await capture(t, '07-avant-apres');
     await tapKey(t, 'compare.publish');
+    await pumpUntil(t, key('variant.other.yes'));
+    await capture(t, '12-autre-variante');
+    await tapKey(t, 'variant.other.yes');
     await pumpUntil(t, key('lineage.code'));
     await capture(t, '08-arbre-g1');
     final token = (await dio.post('/auth/login', data: {'email': '$handle@test.invalid', 'password': 'mot-de-passe-e2e'})).data['tokens']['accessToken'];
@@ -99,6 +135,8 @@ void main() {
     expect(mineOutfits.first['inherited']['garment']['id'], kept);
     expect(key('node.${mineOutfits.first['id']}'), findsOneWidget);
     expect(key('node.${mineOutfits.first['parentId']}'), findsOneWidget);
+    final drafts = (await dio.get('/me/drafts', options: auth)).data['data'] as List;
+    expect([for (final d in drafts) d['parentOutfitId']], [null], reason: 'l\'autre variante est une création à part');
     await t.pumpWidget(const SizedBox());
   });
 }

@@ -19,8 +19,19 @@ class FirstTryScreen extends ConsumerStatefulWidget {
 }
 
 class _FirstTryState extends ConsumerState<FirstTryScreen> {
-  late Future<Outfit> _outfit = ref.read(apiProvider).outfit(widget.outfitId);
-  Garment? _kept;
+  late Future<Outfit> _outfit = _load();
+  Garment? _kept, _imposed;
+
+  /// La racine du Drop en cours impose sa pièce : dit ici, pas découvert après la connexion.
+  Future<Outfit> _load() async {
+    final api = ref.read(apiProvider);
+    final drop = api.currentDrop().timeout(const Duration(seconds: 5)).then<Map<String, dynamic>?>((d) => d, onError: (_) => null);
+    final o = await api.outfit(widget.outfitId), d = await drop;
+    if (d != null && d['status'] == 'live' && d['rootOutfit']['id'] == o.id) {
+      _imposed = o.pieces.map((p) => p.garment).where((g) => g.id == d['imposedGarment']['id']).firstOrNull;
+    }
+    return o;
+  }
 
   void _go({bool ideas = false}) {
     final route = Uri(path: '/mutate/${widget.outfitId}', queryParameters: {'keep': _kept!.id, 'guided': '1', if (ideas) 'ideas': '1'}).toString();
@@ -47,14 +58,14 @@ class _FirstTryState extends ConsumerState<FirstTryScreen> {
                 return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('${s.error}', style: MuText.sm, textAlign: TextAlign.center),
                   const SizedBox(height: 12),
-                  MuButton('Réessayer', key: const Key('try.retry'), primary: false, expand: false, onPressed: () => setState(() => _outfit = ref.read(apiProvider).outfit(widget.outfitId))),
+                  MuButton('Réessayer', key: const Key('try.retry'), primary: false, expand: false, onPressed: () => setState(() => _outfit = _load())),
                 ])));
               }
               if (!s.hasData) return const Center(child: CircularProgressIndicator(color: MuColors.acc));
               final o = s.data!;
               if (o.myMutationId != null || !o.isOpen) return ClosedParent(o);
               final kept = _kept;
-              return kept == null ? KeepChooser(parent: o, onKeep: (g) => setState(() => _kept = g)) : _chosen(o, kept);
+              return kept == null ? KeepChooser(parent: o, imposed: _imposed, onKeep: (g) => setState(() => _kept = g)) : _chosen(o, kept);
             },
           )),
         ),
@@ -65,14 +76,14 @@ class _FirstTryState extends ConsumerState<FirstTryScreen> {
     return Column(children: [
       Expanded(child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: Center(child: KeepCanvas(parent: o, kept: kept, onKeep: (g) => setState(() => _kept = g))),
+        child: Center(child: KeepCanvas(parent: o, kept: kept, imposed: _imposed, onKeep: (g) => setState(() => _kept = g))),
       )),
       Container(
         decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Semantics(liveRegion: true, child: Text.rich(TextSpan(children: [
-            TextSpan(text: '${kept.name} reste. ', style: const TextStyle(color: MuColors.acc)),
+            TextSpan(text: _imposed == null ? '${kept.name} reste. ' : 'Drop du jour : tout le monde garde ${kept.name}. ', style: const TextStyle(color: MuColors.acc)),
             TextSpan(text: 'À trouver : ${need.join(' et ')}.'),
           ]), key: const Key('try.needed'), style: MuText.body)),
           const SizedBox(height: 10),

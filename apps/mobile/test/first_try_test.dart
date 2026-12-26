@@ -18,7 +18,7 @@ class FirstTryApi extends Api {
   int mutations = 0;
   String visibility = 'public';
   bool jeanWithdrawn = false, closed = false, looks = false;
-  String? mine;
+  String? mine, imposed;
   ApiError? refuse;
   final sent = <(String, String, String?)>[];
   List<Placement> lastItems = const [];
@@ -49,13 +49,14 @@ class FirstTryApi extends Api {
   @override
   Future<Outfit> outfit(String id) async => Outfit.fromJson(_json(id));
   @override
-  Future<Map<String, dynamic>> currentDrop() async => throw ApiError(404, 'x', 'x');
+  Future<Map<String, dynamic>> currentDrop() async => imposed == null ? throw ApiError(404, 'x', 'x')
+      : {'id': 'drop', 'status': 'live', 'rootOutfit': _json('o1'), 'imposedGarment': _g(imposed!, 'FOOTWEAR')};
   @override
   Future<List<Garment>> catalog() async => looks ? [
     for (final c in ['noir', 'blanc', 'bleu', 'gris']) for (final (f, n) in [('TOP', 'haut'), ('BOTTOM', 'bas'), ('FOOTWEAR', 'pied')])
       Garment.fromJson({..._g('$n-$c', f), 'colors': [c], 'universes': [c == 'noir' || c == 'bleu' ? 'opium' : 'skate']}),
     Garment.fromJson(_g('tee', 'TOP')),
-  ] : [for (final (id, f) in [('hood', 'TOP'), ('cargo', 'BOTTOM'), ('boots', 'FOOTWEAR'), ('tee', 'TOP')]) Garment.fromJson(_g(id, f))];
+  ] : [for (final (id, f) in [('hood', 'TOP'), ('cargo', 'BOTTOM'), ('boots', 'FOOTWEAR'), ('tee', 'TOP'), ('sweat', 'TOP')]) Garment.fromJson(_g(id, f))];
   @override
   Future<List<Draft>> drafts() async => [];
   @override
@@ -168,6 +169,16 @@ void main() {
     await tap(t, 'feed.guide');
     expect(k('keep.jean'), findsNothing);
     expect(find.textContaining('Photo protégée'), findsOneWidget);
+    await end(t);
+  });
+
+  testWidgets('Tenue du Drop : la pièce imposée est la seule possible, dite avant la connexion', (t) async {
+    await boot(t, setup: (a) => a.imposed = 'runner');
+    await tap(t, 'feed.guide');
+    expect(k('keep.jean'), findsNothing);
+    expect(find.textContaining('Le Drop du jour impose'), findsWidgets);
+    await tap(t, 'keep.runner');
+    expect(find.textContaining('tout le monde garde runner', findRichText: true), findsOneWidget);
     await end(t);
   });
 

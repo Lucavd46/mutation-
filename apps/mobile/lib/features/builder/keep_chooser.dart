@@ -31,8 +31,10 @@ String neededLabel(Family f) => switch (f) { Family.bottom => 'un bas', Family.f
 /// La tenue d'origine dans sa vraie disposition. Sans [kept] : chaque pièce qui se transmet se touche, le reste
 /// est estompé. Avec [kept] : elle reste à sa place, seule en pleine lumière, et les places à remplir sont nommées.
 class KeepCanvas extends ConsumerWidget {
-  const KeepCanvas({super.key, required this.parent, required this.onKeep, this.kept});
+  const KeepCanvas({super.key, required this.parent, required this.onKeep, this.kept, this.imposed});
   final Outfit parent;
+  /// Pièce du Daily Drop, seule possible quand la tenue est sa racine.
+  final Garment? imposed;
   final Garment? kept;
   final ValueChanged<Garment> onKeep;
 
@@ -40,7 +42,7 @@ class KeepCanvas extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(accountIdProvider);
     final all = [for (final p in parent.pieces) p.garment];
-    final open = [for (final g in all) if (parent.whyNotKept(g, me: me) == null) g];
+    final open = [for (final g in all) if (parent.whyNotKept(g, me: me) == null && (imposed == null || g.id == imposed!.id)) g];
     final placed = [...parent.placements ?? autoLayout(all)]..sort((a, b) => a.z.compareTo(b.z));
     return AspectRatio(
       aspectRatio: 9 / 16,
@@ -83,20 +85,22 @@ class KeepCanvas extends ConsumerWidget {
 /// Étape « GARDER » : la tenue telle qu'elle est posée, puis la liste de ses pièces, avec la raison de celles
 /// qui ne se transmettent pas.
 class KeepChooser extends ConsumerWidget {
-  const KeepChooser({super.key, required this.parent, required this.onKeep});
+  const KeepChooser({super.key, required this.parent, required this.onKeep, this.imposed});
   final Outfit parent;
+  final Garment? imposed;
   final ValueChanged<Garment> onKeep;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(accountIdProvider);
-    final why = {for (final p in parent.pieces) p: parent.whyNotKept(p.garment, me: me)};
+    final why = {for (final p in parent.pieces) p: parent.whyNotKept(p.garment, me: me)
+          ?? (imposed == null || p.garment.id == imposed!.id ? null : 'Le Drop du jour impose une autre pièce.')};
     return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('GARDE UNE PIÈCE', style: MuText.d1),
       const SizedBox(height: 6),
       Text('Tenue de @${parent.author?.handle ?? 'anonyme'} (${genLabel(parent.generation)}, ${parent.lineageCode}). La pièce que tu gardes survit. Tu changes le reste.', style: MuText.sm),
       const SizedBox(height: 16),
-      Center(child: SizedBox(height: (MediaQuery.sizeOf(context).height * 0.42).clamp(220, 380), child: KeepCanvas(parent: parent, onKeep: onKeep))),
+      Center(child: SizedBox(height: (MediaQuery.sizeOf(context).height * 0.42).clamp(220, 380), child: KeepCanvas(parent: parent, onKeep: onKeep, imposed: imposed))),
       const SizedBox(height: 16),
       for (final MapEntry(key: p, value: reason) in [...why.entries.where((e) => e.value == null), ...why.entries.where((e) => e.value != null)])
         Padding(

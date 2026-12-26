@@ -82,6 +82,73 @@ class UnsentDrafts {
   }
 }
 
+/// Ce que le studio garde sur le téléphone pour un compte et une tenue d'origine : la clé de la publication
+/// en cours, et les deux variantes privées quand il y en a.
+class StudioSpace {
+  StudioSpace({this.attempt, this.variants, this.active = 0});
+  final String? attempt;
+  final List<Map<String, dynamic>>? variants;
+  final int active;
+  bool get isEmpty => attempt == null && variants == null;
+}
+
+/// Écriture en deux emplacements, numérotée et contrôlée : une coupure en pleine écriture, ou un stockage plein,
+/// laisse la version précédente intacte. Un format plus récent est ignoré sans être effacé.
+class StudioStore {
+  StudioStore(this._store, this.owner, String? parentId) : _key = 'studio.$owner.${parentId ?? 'new'}';
+  final TokenStore _store;
+  final String owner, _key;
+  static const version = 2;
+  Future<void> _last = Future.value();
+
+  static int _sum(String s) => s.codeUnits.fold(7, (h, c) => (h * 31 + c) & 0x7fffffff);
+
+  Future<(int, StudioSpace)?> _slot(int i) async {
+    try {
+      final j = jsonDecode(await _store.read('$_key.$i') ?? '') as Map<String, dynamic>;
+      final data = j['data'] as String;
+      if (j['v'] != version || j['sum'] != _sum(data)) return null;
+      final d = jsonDecode(data) as Map<String, dynamic>;
+      final both = d['variants'] as List?;
+      if (both != null && both.length != 2) return null;
+      return (j['seq'] as int, StudioSpace(attempt: d['attempt'] as String?, active: d['active'] == 1 ? 1 : 0,
+          variants: both == null ? null : [for (final v in both) (v as Map).cast<String, dynamic>()]));
+    } catch (_) {
+      return null; // absent, coupé ou illisible
+    }
+  }
+
+  Future<List<(int, StudioSpace)?>> _slots() async => [await _slot(0), await _slot(1)];
+
+  Future<StudioSpace?> read() async {
+    await _last;
+    final [a, b] = await _slots();
+    return (a == null || (b != null && b.$1 > a.$1) ? b : a)?.$2;
+  }
+
+  /// Vrai si le téléphone a bien tout écrit.
+  Future<bool> write(StudioSpace s) => _next(() async {
+        final [a, b] = await _slots();
+        final to = a == null || (b != null && b.$1 > a.$1) ? 0 : 1; // jamais sur la plus récente
+        final seq = [a?.$1 ?? 0, b?.$1 ?? 0].reduce((x, y) => x > y ? x : y) + 1;
+        final data = jsonEncode({'attempt': s.attempt, 'variants': s.variants, 'active': s.active});
+        return _store.write('$_key.$to', jsonEncode({'v': version, 'seq': seq, 'sum': _sum(data), 'data': data}));
+      });
+
+  /// La plus ancienne d'abord : arrêté entre les deux, il ne reste jamais une version périmée seule.
+  Future<bool> clear() => _next(() async {
+        final [a, b] = await _slots();
+        final old = a == null || (b != null && b.$1 > a.$1) ? 0 : 1;
+        return await _store.write('$_key.$old', null) & await _store.write('$_key.${1 - old}', null);
+      });
+
+  Future<bool> _next(Future<bool> Function() op) {
+    final done = _last.then((_) => op());
+    _last = done.then((_) {}, onError: (_) {});
+    return done;
+  }
+}
+
 /// Statut court affiché au-dessus du canvas. Le travail reste toujours à l'écran.
 String draftErrorLabel(Object e) => switch (e) {
       ApiError(code: 'DRAFT_LIMIT') => '50 BROUILLONS MAX',

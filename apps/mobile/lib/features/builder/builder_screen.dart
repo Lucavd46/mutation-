@@ -25,6 +25,7 @@ import 'keep_chooser.dart';
 import 'looks.dart';
 import 'looks_sheet.dart';
 import 'rules.dart';
+import 'variants.dart';
 
 /// Fit Builder : sélection de pièces + canvas 9:16 éditable (déplacement, taille, rotation, calques,
 /// verrouillage, annuler/rétablir, modèles), brouillons serveur et export PNG. Avec [parentId] : écran
@@ -77,6 +78,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   bool _gRecorded = false, _gStarted = false;
 
   late final TokenStore _store;
+
+  // Deux variantes privées d'un même brouillon (D-068) : celle à l'écran est `_variants[_active]`.
+  List<Variant>? _variants;
+  int _active = 0;
+  StudioStore? _space;
+  bool _diskFull = false;
   final _boundary = GlobalKey();
 
   bool get _isMutation => widget.parentId != null;
@@ -101,6 +108,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   @override
   void dispose() {
     _disposed = true;
+    if (_dirty && _variants != null) unawaited(_keepSpace());
     if (_dirty) _keepUnsent(); // effacée si l'envoi ci-dessous aboutit
     if (!_failed) _flushDraft(); // un envoi qui vient d'échouer n'est pas répété
     _cancelTimers();
@@ -295,6 +303,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   Future<void> _recoverUnsent() async {
     final me = _userId();
     if (me == null) return;
+    if (await _recoverSpace()) return;
     final unsent = UnsentDrafts(_store, me, widget.parentId);
     final kept = await unsent.read();
     if (kept == null || !mounted || _canvas.items.any((p) => p.garment.id != _kept?.id)) return;
@@ -303,6 +312,133 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _saver.saved = false;
     _scheduleSave();
     _snack('Tenue non enregistrée retrouvée.');
+  }
+
+  // ---------- Variantes ----------
+
+  StudioStore? _spaceOf(String? me) => me == null ? null : _space?.owner == me ? _space : _space = StudioStore(_store, me, widget.parentId);
+
+  /// Variantes et clé de publication laissées sur ce téléphone par ce compte, pour cette tenue. Vrai si deux variantes reviennent.
+  Future<bool> _recoverSpace() async {
+    final space = await _spaceOf(_userId())?.read();
+    if (space == null || !mounted) return false;
+    // Une publication envoyée sans réponse garde sa clé : la renvoyer ne publie jamais deux fois.
+    _attempt = space.attempt ?? _attempt;
+    final saved = space.variants;
+    if (saved == null) return false;
+    final both = [for (final v in saved) Variant.of(v, _kept)];
+    if (_dropId != null && both.any((v) => v.kept?.id != _imposedId)) return false;
+    setState(() {
+      _variants = both;
+      _active = space.active;
+      _showVariant();
+    });
+    _scheduleSave();
+    _snack('Tes deux variantes sont là.');
+    return true;
+  }
+
+  void _showVariant() {
+    final v = _variants![_active];
+    _canvas = v.canvas;
+    _kept = v.kept ?? _kept;
+    _lastCaption = v.caption;
+    _caption.text = v.caption;
+  }
+
+  Future<void> _keepSpace() async {
+    final both = _variants;
+    if (both == null && _attempt == null) return;
+    if (both != null) {
+      both[_active]
+        ..caption = _caption.text.trim()
+        ..kept = _kept;
+    }
+    final ok = await _spaceOf(_owner ?? _userId())?.write(StudioSpace(attempt: _attempt, active: _active, variants: both == null ? null : [for (final v in both) v.payload])) ?? true;
+    if (!_disposed && _diskFull == ok) setState(() => _diskFull = !ok);
+  }
+
+  void _tryVariant() {
+    final a = Variant(_canvas, _caption.text.trim(), _kept);
+    setState(() {
+      _variants = [a, a.copy()];
+      _active = 1;
+      _showVariant();
+    });
+    unawaited(_keepSpace());
+    _snack('Variante B prête. A ne bouge pas. Une seule sera publiée.');
+  }
+
+  void _switchTo(int i) {
+    if (_variants == null || i == _active || _busy) return;
+    _variants![_active]
+      ..caption = _caption.text.trim()
+      ..kept = _kept;
+    setState(() {
+      _active = i;
+      _expanded = false;
+      _showVariant();
+      _canvas.selectedId = null;
+    });
+    unawaited(_keepSpace());
+    _scheduleSave(); // le brouillon du compte suit la variante à l'écran
+  }
+
+  Future<void> _compareVariants() async {
+    _variants![_active]
+      ..caption = _caption.text.trim()
+      ..kept = _kept;
+    final i = await compareVariants(context, _variants!, _active);
+    if (i != null && mounted) _switchTo(i);
+  }
+
+  Future<void> _dropVariant() async {
+    final other = variantNames[1 - _active];
+    if (!await _confirm('SUPPRIMER LA VARIANTE $other ?', 'La variante ${variantNames[_active]} reste à l\'écran.', 'Garder les deux', 'Supprimer $other', keys: 'variant.drop') || !mounted) return;
+    setState(() => _variants = null);
+    _attempt == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
+  }
+
+  /// L'une est publiée : l'autre ne peut plus l'être sur cette tenue. Elle peut devenir une création à part.
+  Future<void> _offerOther() async {
+    final both = _variants;
+    if (both == null) return;
+    final i = 1 - _active, name = variantNames[i], other = both[i];
+    final keep = await _confirm('ET LA VARIANTE $name ?', _isMutation
+            ? 'Elle ne peut plus être publiée ici : une seule mutation par tenue. Tu peux la garder comme nouvelle création, sans pièce héritée ni lien avec cette lignée.'
+            : 'Tu peux la garder dans tes brouillons.',
+        'Supprimer $name', 'Garder en création', keys: 'variant.other');
+    _variants = null;
+    if (!keep) return;
+    try {
+      await _container.read(apiProvider).saveDraft(payload: other.asRoot);
+    } catch (e) {
+      // Pas de réseau : gardée sur le téléphone, CRÉER la retrouvera.
+      await UnsentDrafts(_store, _owner ?? _userId()!, null).keep(null, other.asRoot);
+    }
+  }
+
+  Widget _variantBar() {
+    Widget choice(int i) => Expanded(child: Semantics(
+          button: true, selected: _active == i, label: 'Variante ${variantNames[i]}', excludeSemantics: true, onTap: () => _switchTo(i),
+          child: InkWell(
+            key: Key('variant.$i'), onTap: () => _switchTo(i),
+            child: Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _active == i ? MuColors.acc : Colors.transparent, width: 3))),
+              child: Text(_active == i ? '● ${variantNames[i]}' : variantNames[i], style: MuText.h2.copyWith(color: _active == i ? MuColors.tx : MuColors.tx3)),
+            ),
+          ),
+        ));
+    return Container(
+      key: const Key('builder.variants'), height: 48, color: MuColors.s1,
+      child: Row(children: [
+        choice(0), choice(1),
+        InkWell(key: const Key('variant.compare'), onTap: _compareVariants, child: Container(
+          alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 14), child: Text('COMPARER', style: MuText.mono.copyWith(color: MuColors.acc)))),
+        _ToolBtn(Icons.close, 'Supprimer l\'autre variante', key: const Key('variant.drop'), onPressed: _busy ? null : _dropVariant),
+      ]),
+    );
   }
 
   String _lastCaption = '';
@@ -331,6 +467,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   Future<void> _flushDraft() {
     _cancelTimers();
     if (!_dirty || _publishing || _canvas.items.isEmpty || (_isMutation && _kept == null)) return _saver.done;
+    if (_variants != null) unawaited(_keepSpace());
     _dirty = false;
     final done = _saver.save(_payload());
     if (!_disposed) setState(() {});
@@ -423,6 +560,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     if (next == null || _owner == null || next == _owner) return;
     setState(() {
       _owner = null;
+      _variants = null;
+      _space = null;
       _reset(_newSaver());
       _canvas = CanvasModel();
       if (_dropId == null) _kept = null;
@@ -483,6 +622,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       final api = ref.read(apiProvider);
       final items = _canvas.items;
       final key = _attempt ??= newUuid();
+      await _keepSpace(); // la clé d'abord : application fermée après l'envoi, le prochain essai retrouve la tenue
       final (o, gain) = await withXpGain(api, () => _isMutation
           ? api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
               dailyDropId: _dropId, caption: _caption.text.trim(), idempotencyKey: key)
@@ -492,8 +632,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       final draftId = _saver.id;
       _dirty = false;
       unawaited(_unsent?.clear());
+      unawaited(_space?.clear());
       if (draftId != null) unawaited(api.deleteDraft(draftId).catchError((_) {}));
       await ref.read(sessionProvider.notifier).refreshMe();
+      if (!mounted) return;
+      await _offerOther();
       if (!mounted) return;
       _snack([
         _isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Ta tenue est en ligne. Tu recevras une alerte quand quelqu\'un la mute',
@@ -530,9 +673,14 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     setState(() => _busy = false);
     _scheduleSave(); // la sauvegarde a été suspendue pendant l'essai
     final code = e is ApiError ? e.code : null;
-    if (code == 'MUTATION_ALREADY_EXISTS' && _isMutation) {
-      // Publiée depuis un autre appareil : le brouillon reste, la version en ligne est à une touche.
-      final open = await _confirm('DÉJÀ MUTÉE', 'Tu as publié une mutation de cette tenue depuis un autre écran. Une seule est possible par tenue. Celle-ci reste en brouillon, visible par toi seul.',
+    if (_isMutation && (code == 'MUTATION_ALREADY_EXISTS' || code == 'IDEMPOTENCY_KEY_REUSED')) {
+      // Publiée depuis un autre appareil, ou par un envoi précédent dont la réponse s'est perdue :
+      // le brouillon reste, la version en ligne est à une touche.
+      _attempt = null;
+      _variants == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
+      final open = await _confirm('DÉJÀ MUTÉE', code == 'IDEMPOTENCY_KEY_REUSED'
+              ? 'Ton envoi précédent était bien passé : ta mutation de cette tenue est en ligne. Une seule est possible par tenue. Celle-ci reste privée.'
+              : 'Tu as publié une mutation de cette tenue depuis un autre écran. Une seule est possible par tenue. Celle-ci reste en brouillon, visible par toi seul.',
           'Rester ici', 'Voir ma version', keys: 'mutation.exists');
       if (!open || !mounted) return;
       try {
@@ -566,6 +714,14 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       } catch (_) {} // le refus d'origine s'affiche
       if (!mounted) return;
     }
+    if (e is ApiError && e.garments.isNotEmpty) {
+      final gone = [for (final g in _selected) if (e.garments.contains(g.id)) g];
+      if (gone.isNotEmpty) {
+        if (gone.first.id != _kept?.id) _select(gone.first.id);
+        _error('${gone.map((g) => g.name).join(', ')} n\'existe plus${gone.first.isPrivate ? ' dans ton dressing' : ' au catalogue'}. Retire la pièce ou remplace-la.');
+        return;
+      }
+    }
     if (code == 'DAILY_DROP_CLOSED' && _dropId != null) {
       final free = await _confirm('LE DROP EST TERMINÉ', 'Ta tenue n\'entre plus dans le défi. Tu peux la publier comme une mutation normale.',
           'Garder en brouillon', 'Publier hors défi', keys: 'drop.closed');
@@ -575,6 +731,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
     if (code == 'IDEMPOTENCY_KEY_REUSED') {
       _attempt = null; // une nouvelle publication redevient possible, en connaissance de cause
+      _variants == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
       _error('Cette tenue a déjà été publiée avant ta dernière retouche. Retrouve-la dans ton profil.');
       return;
     }
@@ -639,7 +796,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final sel = _canvas.selected;
     final normalH = (screenH * 0.40).clamp(150.0, 400.0);
     // Agrandi : toute la place au-dessus des outils et de la barre du bas.
-    final regionH = sel != null && _expanded ? math.max(normalH, room.maxHeight - _toolsH - 76) : normalH;
+    final regionH = sel != null && _expanded ? math.max(normalH, room.maxHeight - _toolsH - 76 - (_variants == null ? 0 : 48)) : normalH;
     final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
     final available = source.asData?.value;
     final studio = Column(children: [
@@ -659,10 +816,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    _saver.saving ? 'BROUILLON…' : _saver.error != null ? draftErrorLabel(_saver.error!) : _saver.saved ? 'BROUILLON ENREGISTRÉ' : templateLabel(_canvas.template),
+                    _diskFull ? 'STOCKAGE PLEIN · VARIANTES À L\'ÉCRAN SEULEMENT' : _saver.saving ? 'BROUILLON…' : _saver.error != null ? draftErrorLabel(_saver.error!) : _saver.saved ? 'BROUILLON ENREGISTRÉ' : templateLabel(_canvas.template),
                     key: const Key('builder.draftStatus'),
                     maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: MuText.monoSm.copyWith(color: _saver.error != null && !_saver.saving ? MuColors.red : MuColors.tx3, fontSize: 10),
+                    style: MuText.monoSm.copyWith(color: _diskFull || (_saver.error != null && !_saver.saving) ? MuColors.red : MuColors.tx3, fontSize: 10),
                   ),
                 ),
               ]),
@@ -690,11 +847,20 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
           ),
         ]),
       ),
+      if (_variants != null) _variantBar(),
       if (sel != null) _pieceToolbar(sel),
       Container(
         color: MuColors.s1,
         child: Row(children: [
           Expanded(child: _RulesBar(rc: rc)),
+          if (_variants == null) Semantics(button: true, label: 'Essayer une variante', excludeSemantics: true, onTap: _selected.isEmpty || _busy ? null : _tryVariant, child: InkWell(
+            key: const Key('builder.variant'),
+            onTap: _selected.isEmpty || _busy ? null : _tryVariant,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48), alignment: Alignment.center,
+              child: Text('A/B', style: MuText.mono.copyWith(color: _selected.isEmpty ? MuColors.tx3 : MuColors.acc)),
+            ),
+          )),
           Semantics(button: true, label: 'Proposer trois looks', excludeSemantics: true, onTap: catalog.hasValue ? () => _openLooks(catalog.value!) : null, child: InkWell(
             key: const Key('builder.looks'),
             onTap: catalog.hasValue ? () => _openLooks(catalog.value!) : null,
@@ -774,7 +940,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
                     key: const Key('builder.missing'), primary: false, onPressed: () => setState(() { _tab = missing; _wardrobeTab = false; }))
                 : widget.guided && rc.ok && !_busy
                 ? MuButton('Avant / après', key: const Key('builder.preview'), onPressed: _preview)
-                : MuButton(_isMutation ? 'Muter' : 'Publier', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
+                : MuButton('${_isMutation ? 'Muter' : 'Publier'}${_variants == null ? '' : ' ${variantNames[_active]}'}', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
           ),
         ]),
       );
@@ -784,7 +950,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       Expanded(
         child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
           controller: _page,
-          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel == null ? 0 : _toolsH) + 300), child: studio),
+          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel == null ? 0 : _toolsH) + (_variants == null ? 0 : 48) + 300), child: studio),
         )),
       ),
       bar,

@@ -5,7 +5,7 @@
 ## En attente de luca
 
 - Brevo (D-060) : authentifier le domaine, choisir l'adresse d'expédition, puis remplir `SMTP_URL` et `MAIL_FROM` dans `.env` à partir de `.env.example`.
-- Confirmer l'e-mail à l'inscription (B-065) et feuille de route 0.8.0 : propositions, rien de développé.
+- Feuille de route 0.8.0 : proposition à valider. Seule la confirmation de l'e-mail à l'inscription est déjà validée (D-061), après la mise en service de Brevo. Rien n'est développé.
 - Délai de 30 jours et nœuds fantômes après suppression d'un compte (D-054), avec l'avis d'un avocat.
 - Essai sur un vrai téléphone : `docs/TEST_DEUX_TELEPHONES.md` §7 à §9.
 

@@ -39,7 +39,9 @@ String notificationText(AppNotification n) {
 
 /// Notifications internes persistantes : non lues en évidence, lien vers la lignée ou le profil.
 class NotificationsScreen extends ConsumerStatefulWidget {
-  const NotificationsScreen({super.key});
+  const NotificationsScreen({super.key, this.onFeed});
+  /// Ouvre l'onglet FIL, proposé quand il n'y a aucune alerte.
+  final VoidCallback? onFeed;
   @override
   ConsumerState<NotificationsScreen> createState() => _NotificationsState();
 }
@@ -155,7 +157,13 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
           child: items == null
               ? ListView(children: [Padding(padding: const EdgeInsets.all(32), child: _error == null ? const Center(child: CircularProgressIndicator(color: MuColors.acc)) : RetryMessage(_error!, onRetry: _load))])
               : items.isEmpty
-                  ? ListView(children: const [Padding(padding: EdgeInsets.all(32), child: Text('Rien pour l\'instant. Publie une tenue : chaque mutation, abonnement et réaction arrivera ici.', style: MuText.sm, textAlign: TextAlign.center))])
+                  ? ListView(padding: const EdgeInsets.all(32), children: [
+                      const Text('Rien pour l\'instant. Publie une tenue : chaque mutation, abonnement et réaction arrivera ici.', style: MuText.sm, textAlign: TextAlign.center),
+                      if (widget.onFeed != null) ...[
+                        const SizedBox(height: 20),
+                        MuButton('Voir les tenues à muter', key: const Key('notif.feed'), primary: false, onPressed: widget.onFeed),
+                      ],
+                    ])
                   : ListView.separated(
                       itemCount: items.length + (_cursor == null ? 0 : 1),
                       separatorBuilder: (_, _) => const Divider(height: 1),

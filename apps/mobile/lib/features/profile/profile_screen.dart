@@ -17,7 +17,9 @@ final followRequestsProvider = FutureProvider.autoDispose<List<UserSummary>>((re
     ref.watch(accountIdProvider) == null ? const [] : ref.read(apiProvider).followRequests());
 
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.onCreate});
+  /// Ouvre l'onglet CRÉER, proposé quand le profil est vide.
+  final VoidCallback? onCreate;
 
   Future<void> _answer(BuildContext context, WidgetRef ref, UserSummary u, bool accept) async {
     try {
@@ -129,7 +131,8 @@ class ProfileScreen extends ConsumerWidget {
         const SliverToBoxAdapter(child: Divider(height: 24)),
         OutfitGrid(
           pages: outfits, keyPrefix: 'profile.outfit',
-          empty: 'Pas encore de tenue. Publie ta première racine ou mute une tenue du fil.',
+          empty: 'Pas encore de tenue. Compose ta première tenue ou mute celle de quelqu\'un.',
+          action: onCreate == null ? null : ('Créer ma tenue', onCreate!),
           onMore: () => ref.read(myOutfitsProvider.notifier).more(),
           onRetry: () => ref.invalidate(myOutfitsProvider),
         ),

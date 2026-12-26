@@ -158,7 +158,7 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const FeedScreen(), const BuilderScreen(), const ProfileScreen(), const NotificationsScreen()];
+    final pages = [const FeedScreen(), const BuilderScreen(), ProfileScreen(onCreate: () => setState(() => _tab = 1)), NotificationsScreen(onFeed: () => setState(() => _tab = 0))];
     final unread = ref.watch(unreadProvider);
     // Retour Android : on revient d'abord au fil, puis on quitte l'application.
     return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (didPop, _) { if (!didPop) setState(() => _tab = 0); }, child: Scaffold(

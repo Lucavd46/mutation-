@@ -448,7 +448,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       await ref.read(sessionProvider.notifier).refreshMe();
       if (!mounted) return;
       _snack([
-        _isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Tenue publiée · lignée ${o.lineageCode}',
+        _isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Ta tenue est en ligne. Tu recevras une alerte quand quelqu\'un la mute',
         ?gain?.label,
       ].join(' · '));
       if (_isMutation) {

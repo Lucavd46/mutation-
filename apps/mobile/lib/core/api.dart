@@ -34,7 +34,7 @@ class ApiError implements Exception {
         'TOKEN_EXPIRED' => 'Session expirée. Reconnecte-toi.',
         'COLLECTION_TITLE_TAKEN' => 'Tu as déjà une collection avec ce nom.',
         'VALIDATION_FAILED' => 'Certains champs sont invalides.',
-        'NETWORK' => 'Serveur injoignable. Vérifie l\'adresse du serveur.',
+        'NETWORK' => 'Serveur injoignable. Vérifie ta connexion, puis réessaie.',
         _ => fallback,
       };
 }

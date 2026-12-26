@@ -6,6 +6,7 @@ import 'package:mutation/app.dart';
 import 'package:mutation/core/api.dart';
 import 'package:mutation/core/models.dart';
 import 'package:mutation/core/session.dart';
+import 'package:mutation/features/profile/profile_screen.dart' show ProfileScreen;
 import 'builder_screen_test.dart' show loadFonts;
 
 Map<String, dynamic> _user(String h) => {'id': 'u-$h', 'handle': h, 'displayName': h, 'level': 1, 'rank': 'rookie'};
@@ -15,7 +16,7 @@ class _Api extends Api {
   _Api() : super(baseUrl: 'http://127.0.0.1:9', store: TokenStore());
   String? account; // compte connecté côté serveur
   bool offline = false, failWrites = false, failNextPage = false;
-  bool manyPages = false;
+  bool manyPages = false, noAlerts = false;
   final calls = <String>[];
   final likes = <String, int>{}, liked = <String>{};
   final outfits = <String, String>{'o1': 'enzo', 'o2': 'enzo', 'o3': 'yuki', 'o4': 'neo'}; // id → auteur
@@ -108,6 +109,7 @@ class _Api extends Api {
   Future<(List<AppNotification>, String?)> notifications({String? cursor}) async {
     calls.add('notifications${cursor ?? ''}');
     _auth();
+    if (noAlerts) return (<AppNotification>[], null);
     AppNotification n(int i) => AppNotification.fromJson({'id': '$account$i', 'type': 'new_follower', 'actors': [_user('fan$i.$account')], 'createdAt': '2026-12-20T10:00:00Z', 'read': false});
     return cursor == null ? ([for (var i = 0; i < 30; i++) n(i)], 'n2') : ([for (var i = 29; i < 35; i++) n(i)], null);
   }
@@ -174,6 +176,19 @@ ProviderContainer _container(WidgetTester t) => ProviderScope.containerOf(t.elem
 
 void main() {
   setUpAll(loadFonts);
+
+  testWidgets('Premier jour : profil et alertes vides mènent quelque part', (t) async {
+    final api = _Api()..login_('nouveau')..noAlerts = true;
+    await _boot(t, api);
+    await _tap(t, 'nav.2');
+    await t.scrollUntilVisible(_k('profile.outfit.empty'), 200, scrollable: find.descendant(of: find.byType(ProfileScreen), matching: find.byType(Scrollable)).first);
+    await _tap(t, 'profile.outfit.empty');
+    expect(t.widget<IndexedStack>(find.byType(IndexedStack).first).index, 1, reason: 'CRÉER ouvert');
+    await _tap(t, 'nav.3');
+    await _tap(t, 'notif.feed');
+    expect(t.widget<IndexedStack>(find.byType(IndexedStack).first).index, 0, reason: 'FIL ouvert');
+    await _end(t);
+  });
 
   testWidgets('Invité → MUTER → inscription → mutation de la même tenue, puis fil relu pour ce compte', (t) async {
     final api = await _boot(t, _Api());

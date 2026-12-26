@@ -72,6 +72,14 @@ class CatalogTests(unittest.TestCase):
             for slug in outfit["items"]:
                 self.assertIn(slug, self.by_slug)
 
+    def test_transparent_margin(self):
+        """L'application coupe 3 % du bord des contours teintés (B-064) : aucun vêtement ne doit y arriver."""
+        for p in self.pieces:
+            with Image.open(GARMENTS / p["file"]) as image:
+                left, top, right, bottom = image.convert("RGBA").getchannel("A").getbbox()
+                margin = min(left / image.width, top / image.height, 1 - right / image.width, 1 - bottom / image.height)
+            self.assertGreaterEqual(margin, 0.04, p["file"])
+
     def test_file_names_are_versioned(self):
         """Le seed retrouve une pièce existante grâce à <slug>.webp puis <slug>_vN.webp."""
         for p in self.pieces:

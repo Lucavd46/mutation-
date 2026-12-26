@@ -3,7 +3,7 @@ import { createTransport, type Transporter } from 'nodemailer';
 
 export interface Mail { to: string; subject: string; text: string; html: string }
 
-const isDev = () => ['development', 'test', undefined].includes(process.env.NODE_ENV);
+export const isDev = () => ['development', 'test', undefined].includes(process.env.NODE_ENV);
 /** Machine elle-même ou service voisin de Docker Compose (nom sans point) : seul cas où le chiffrement est facultatif. */
 const isLocal = (host: string) => !host.includes('.') || /^127\./.test(host);
 const RETRY_MS = [2_000, 10_000];
@@ -16,6 +16,13 @@ export function smtpOptions(raw: string): { url: string; host: string } {
   // Sans cela, un intermédiaire réseau pourrait faire passer la clé et les codes en clair (port 587).
   if (u.protocol === 'smtp:' && !isLocal(u.hostname)) u.searchParams.set('requireTLS', 'true');
   return { url: u.toString(), host: `${u.hostname}:${u.port || (u.protocol === 'smtps:' ? 465 : 587)}` };
+}
+
+/** Réglage complet, ou la raison de le refuser. Renvoie le serveur. */
+export function checkMailConfig(): string {
+  const { host } = smtpOptions(process.env.SMTP_URL!);
+  if (!isLocal(host.split(':')[0]) && !process.env.MAIL_FROM) throw new Error('MAIL_FROM manquant : le fournisseur refusera les messages');
+  return host;
 }
 
 /**
@@ -33,8 +40,7 @@ export class Mailer implements OnApplicationBootstrap {
     if (process.env.NODE_ENV === 'test' || !process.env.SMTP_URL) return;
     void (async () => {
       try {
-        const { host } = smtpOptions(process.env.SMTP_URL!);
-        if (!isLocal(host.split(':')[0]) && !process.env.MAIL_FROM) throw new Error('MAIL_FROM manquant : le fournisseur refusera les messages');
+        const host = checkMailConfig();
         await this.client().verify();
         this.log.log(`Envoi des e-mails prêt (${host})`);
       } catch (e) { this.log.error(`E-mails indisponibles : ${(e as Error).message}`); }

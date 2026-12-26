@@ -41,8 +41,9 @@ Compteurs **en mémoire** (`src/common/rate-limit.ts`) : une seule instance d'AP
 | Action | Limite |
 |---|---|
 | Inscription | 30 par heure et par adresse IP |
+| Code d'inscription (`EMAIL_CONFIRMATION=on`) | envoi : 5 par quart d'heure et par e-mail, renvoi : 20 par quart d'heure et par IP ; saisie : 10 par quart d'heure et par IP, 5 essais par code |
 | Connexion | 30 par minute et par IP ; 10 échecs par quart d'heure pour un même couple IP + e-mail |
-| Code « mot de passe oublié » | demande : 5 par quart d'heure et 10 par jour, par e-mail ; saisie : 10 par quart d'heure et par IP, 5 essais par code |
+| Code « mot de passe oublié » | demande : 5 par quart d'heure et 10 par jour (codes d'inscription compris), par e-mail ; saisie : 10 par quart d'heure et par IP, 5 essais par code |
 | Suppression du compte | 5 par quart d'heure et par compte |
 | Code de lignée | 30 par minute et par IP |
 | Devine l'ancêtre (question, puis réponse) | 60 par minute et par IP, chacun |
@@ -54,6 +55,7 @@ Compteurs **en mémoire** (`src/common/rate-limit.ts`) : une seule instance d'AP
 - `RATE_LIMIT_FACTOR` multiplie les limites (défaut `1`, `10` = dix fois plus, `0` = désactivées, pour les tests et la CI).
 - `TRUST_PROXY` : adresse(s) IP ou CIDR du proxy, séparées par des virgules (`loopback` accepté). Vide par défaut : `X-Forwarded-For` est ignoré. **À renseigner derrière un proxy**, sinon tous les clients partagent la même adresse et la même limite.
 - `SMTP_URL`, `MAIL_FROM` : envoi des e-mails (D-060). Avec `docker compose`, Mailpit par défaut (http://localhost:8025) ; pour Brevo, voir `.env.example` à la racine. Lancée seule sans `SMTP_URL`, l'API écrit le message dans le journal en développement ; ailleurs, il n'est ni envoyé ni écrit, et une erreur est notée. Messages : `src/auth/mails.ts`.
+- `EMAIL_CONFIRMATION` : `off` par défaut, `on` pour qu'un compte ne soit créé qu'avec un code reçu par e-mail (D-061). Hors développement, `on` sans `SMTP_URL` valide empêche l'API de démarrer.
 - `UPLOAD_DIR` : dossier des photos importées.
 
 ## Règles d'écriture

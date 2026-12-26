@@ -20,6 +20,8 @@ services:
       MAIL_FROM: "${MAIL_FROM:-MUTATION <no-reply@mutation.invalid>}"
       # Vide en Wi-Fi. Derrière un proxy HTTPS, sans lui tous les testeurs partageraient les mêmes limites de débit.
       TRUST_PROXY: ${TRUST_PROXY:-}
+      # on : un compte n'est créé qu'avec le code reçu par e-mail (D-061).
+      EMAIL_CONFIRMATION: ${EMAIL_CONFIRMATION:-off}
     ports: ["0.0.0.0:3000:3000"]
     volumes: [uploads:/data/uploads, secrets:/data/secrets]
   # Boîte de réception de test. Ses messages contiennent des codes de connexion : visible depuis ce PC seulement, pas sur le Wi-Fi.

@@ -4,12 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { createRequire } from 'node:module';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { createServer, type AddressInfo, type Server } from 'node:net';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import type { PrismaService as Db } from '../dist/prisma.service';
 import type { AccountPurge as Purge } from '../dist/auth/account';
+import { smtpServer } from './smtp';
 
 const uploads = mkdtempSync(join(tmpdir(), 'mutation-uploads-'));
 process.env.UPLOAD_DIR = uploads;
@@ -20,47 +21,11 @@ let app: NestFastifyApplication;
 let db: Db;
 let purge: Purge;
 let G: any[] = [];
-let smtp: Server;
-const mails: { to: string; subject: string; text: string; html: string; raw: string }[] = [];
+const { server: smtp, mails } = smtpServer();
 const run = Date.now().toString(36);
 let n = 0;
 type User = { id: string; token: string; refresh: string; handle: string; email: string };
 
-/** Ce qu'une messagerie affiche : objet et parties décodés. */
-function parse(to: string, raw: string) {
-  const bytes = (s: string) => s.replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-  const utf8 = (s: string) => Buffer.from(s, 'latin1').toString('utf8');
-  const part = (type: string) => {
-    const m = new RegExp(`Content-Type: text/${type}[^]*?Content-Transfer-Encoding: (\\S+)\\n\\n([^]*?)\\n----`).exec(raw);
-    if (!m) return '';
-    return m[1] === 'base64' ? Buffer.from(m[2], 'base64').toString('utf8') : m[1] === 'quoted-printable' ? utf8(bytes(m[2].replace(/=\n/g, ''))) : m[2];
-  };
-  const subject = /^Subject: ([^]*?)\n(?! )/m.exec(raw)![1].replace(/\n /g, '')
-    .replace(/=\?UTF-8\?B\?(.*?)\?=/gi, (_, x) => Buffer.from(x, 'base64').toString('utf8'))
-    .replace(/=\?UTF-8\?Q\?(.*?)\?=/gi, (_, x) => utf8(bytes(x.replace(/_/g, ' '))));
-  return { to, subject, text: part('plain'), html: part('html'), raw };
-}
-/** Serveur SMTP minimal : assez pour que le vrai client y dépose ses messages. */
-function smtpServer() {
-  return createServer((s) => {
-    let to = '', data: string | null = null, buf = '';
-    s.write('220 test\r\n');
-    s.on('error', () => undefined);
-    s.on('data', (chunk) => {
-      buf += chunk;
-      for (let i = buf.indexOf('\r\n'); i >= 0; i = buf.indexOf('\r\n')) {
-        const line = buf.slice(0, i); buf = buf.slice(i + 2);
-        if (data !== null) {
-          if (line === '.') { mails.push(parse(to, data)); data = null; s.write('250 ok\r\n'); } else data += `${line}\n`;
-        } else if (/^EHLO|^HELO/i.test(line)) s.write('250 test\r\n');
-        else if (/^RCPT TO:<(.+)>/i.test(line)) { to = /<(.+?)>/.exec(line)![1]; s.write('250 ok\r\n'); }
-        else if (/^DATA/i.test(line)) { data = ''; s.write('354 go\r\n'); }
-        else if (/^QUIT/i.test(line)) { s.write('221 bye\r\n'); s.end(); }
-        else s.write('250 ok\r\n');
-      }
-    });
-  });
-}
 async function call(method: string, url: string, token?: string, body?: unknown, headers: Record<string, string> = {}) {
   const res = await app.inject({ method: method as any, url: `/v1${url}`, payload: body as any, headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers } });
   let parsed: any = null;
@@ -106,7 +71,6 @@ async function askCode(u: User) {
 const reset = (email: string, code: string, newPassword = 'nouveau-mot-de-passe') => call('POST', '/auth/password/reset', undefined, { email, code, newPassword });
 
 beforeAll(async () => {
-  smtp = smtpServer();
   await new Promise<void>((r) => smtp.listen(0, '127.0.0.1', r));
   process.env.SMTP_URL = `smtp://127.0.0.1:${(smtp.address() as AddressInfo).port}/?ignoreTLS=true`;
   // Chargés comme le fait l'application : mêmes classes, donc mêmes jetons d'injection.
@@ -123,7 +87,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await app?.close();
-  smtp?.close();
+  smtp.close();
   delete process.env.SMTP_URL;
   rmSync(uploads, { recursive: true, force: true });
 });

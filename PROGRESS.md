@@ -10,7 +10,7 @@
 | Studio au doigt | `builder_gesture_test.dart` sur quatre tailles d'écran ; `beta_flow_test.dart` |
 | Sauvegarde et restauration | essayées sur PostgreSQL, panne au milieu comprise ; mode Docker simulé seulement |
 
-Tests : 134 API, 193 Flutter. Résultats Android dans la PR. Non vérifié : vrai téléphone, envoi par Brevo, HTTPS, vrais utilisateurs.
+Tests : 134 API, 194 Flutter. Résultats Android dans la PR. Non vérifié : vrai téléphone, envoi par Brevo, HTTPS, vrais utilisateurs.
 
 ## E-mails et deux joueurs · version 0.7.1
 

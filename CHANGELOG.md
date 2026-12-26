@@ -11,6 +11,7 @@
 - API : réponses JSON compressées, `sharp` 0.35.6, arrêt propre.
 ### Corrigé
 - Rectangles autour des vêtements sur Android (B-064), ordre des pièces sur la page Pièce (B-068).
+- Studio : changer d'onglet ouvre la liste au début (B-085).
 - Sécurité et social : B-047, B-070 à B-076. Détail : `BUGS.md`.
 
 ## [0.7.1] — 2026-12-26 · e-mails et vérification à deux joueurs (D-060)

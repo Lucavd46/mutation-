@@ -36,7 +36,9 @@ void main() {
       await shot(t, 'joueur$_me-$name');
       debugPrint('ÉCRAN joueur$_me-$name');
     }
-    final catalog = [for (final g in (await dio.get('/catalog/garments', queryParameters: {'limit': 200})).data['data'] as List) g as Map];
+    final catalog = [for (final g in (await dio.get('/catalog/garments', queryParameters: {'limit': 200})).data['data'] as List) g as Map]
+      // Le serveur trie par nombre d'usages : la publication de l'autre joueur change les rangs. Les deux appareils doivent viser les mêmes pièces.
+      ..sort((a, b) => (a['id'] as String).compareTo(b['id'] as String));
     Map piece(String family, int i) => catalog.where((g) => g['family'] == family).elementAt(i);
     final pants = piece('BOTTOM', 1), relayTop = piece('TOP', 2);
 

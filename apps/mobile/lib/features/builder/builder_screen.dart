@@ -620,7 +620,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             if (_wardrobeTab && list.isEmpty) {
               return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Ton dressing est vide. Importe tes pièces depuis ton profil.', key: const Key('builder.wardrobeEmpty'), style: MuText.sm, textAlign: TextAlign.center)));
             }
-            return GridView.builder(
+            // Une liste par onglet : sans cela, le défilement d'un onglet reste appliqué au suivant (B-085).
+            return KeyedSubtree(key: ValueKey(_wardrobeTab ? null : _tab), child: GridView.builder(
               key: const Key('builder.grid'),
               padding: const EdgeInsets.all(12),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.78),
@@ -633,7 +634,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
                   onTap: () => _toggle(g, rc),
                 );
               },
-            );
+            ));
           },
         ),
       ),

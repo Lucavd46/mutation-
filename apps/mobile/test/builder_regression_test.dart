@@ -40,6 +40,11 @@ class DraftApi extends FakeApi {
   Future<void> deleteDraft(String id) async { srv.remove(id); log.add('DELETE $id'); }
 }
 
+class _BigCatalog extends DraftApi {
+  @override
+  Future<List<Garment>> catalog() async => [for (final f in [Family.top, Family.bottom]) for (var i = 0; i < 40; i++) g('${f.name}$i', f)];
+}
+
 class _Session extends SessionNotifier {
   _Session([this.first = 'alice']);
   final String first;
@@ -84,6 +89,13 @@ void main() {
     final d = t.getCenter(k('canvas.tee')) - a;
     await t.pump(const Duration(seconds: 2));
     expect(d.dx, greaterThan(15));
+  });
+  testWidgets('B-085 · changer d\'onglet ouvre la liste au début, même après un long défilement', (t) async {
+    await pump(t, _BigCatalog());
+    await t.drag(k('builder.grid'), const Offset(0, -900)); await t.pumpAndSettle();
+    expect(k('garment.top0'), findsNothing);
+    await t.tap(k('tab.bottom')); await t.pumpAndSettle();
+    expect(k('garment.bottom0').hitTestable(), findsOneWidget);
   });
   testWidgets('4-16 · une action sans effet garde la pile « rétablir »', (t) async {
     await pump(t); await pickThree(t);

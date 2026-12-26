@@ -6,7 +6,7 @@ import { Present } from '../common/present';
 import { RateLimiter } from '../common/rate-limit';
 import { Problem } from '../common/problem';
 import { cursorDate, queryInt, queryStr, UUID_RE } from '../common/validate';
-import { Access } from '../social/access';
+import { Access, Viewer } from '../social/access';
 import { outfitInclude } from './includes';
 
 const market = 'FR';
@@ -16,6 +16,16 @@ const closed = () => new Problem(409, 'DAILY_DROP_CLOSED', 'Ce Daily Drop est te
 const required = () => new Problem(422, 'DAILY_DROP_GARMENT_REQUIRED', 'Conserve la pièce imposée du Drop');
 const duplicate = () => new Problem(409, 'DAILY_DROP_ALREADY_ENTERED', 'Tu as déjà participé à ce Drop');
 type Tx = Prisma.TransactionClient;
+
+/** Fenêtre [19 h, 19 h le lendemain[ en heure civile de Paris : 23 h ou 25 h aux changements d'heure. `at` : essais. */
+export async function dropWindow(db: Pick<PrismaService, '$queryRaw'>, at: Date | null = null) {
+  const [window] = await db.$queryRaw<{ now: Date; day: Date; start: Date; end: Date }[]>`
+    SELECT now, d::date AS day, (d + interval '19 hours') AT TIME ZONE 'Europe/Paris' AS start,
+      (d + interval '43 hours') AT TIME ZONE 'Europe/Paris' AS end
+    FROM (SELECT now, date_trunc('day', (now AT TIME ZONE 'Europe/Paris') - interval '19 hours') AS d
+            FROM (SELECT coalesce(${at}::timestamptz, now()) AS now) t) local_day`;
+  return window;
+}
 
 @Injectable()
 export class DailyDrops {
@@ -28,12 +38,8 @@ export class DailyDrops {
     return now;
   }
 
-  /** Fenêtre [19 h, 19 h le lendemain[ en heure civile, y compris les changements d'heure. */
   private async ensureCurrent() {
-    const [window] = await this.db.$queryRaw<{ now: Date; day: Date; start: Date; end: Date }[]>`
-      SELECT now() AS now, d::date AS day, (d + interval '19 hours') AT TIME ZONE 'Europe/Paris' AS start,
-        (d + interval '43 hours') AT TIME ZONE 'Europe/Paris' AS end
-      FROM (SELECT date_trunc('day', (now() AT TIME ZONE 'Europe/Paris') - interval '19 hours') AS d) local_day`;
+    const window = await dropWindow(this.db);
     const where = { kind_market_dropDate: { kind: 'DAILY_DROP' as const, market, dropDate: window.day } };
     const existing = await this.db.challenge.findUnique({ where });
     if (existing?.status === 'LIVE') return { id: existing.id, now: window.now };
@@ -94,8 +100,8 @@ export class DailyDrops {
     return { id, now: window.now };
   }
 
-  private async visible(viewerId?: string) {
-    const visibility = await this.access.outfitWhere(viewerId);
+  private async visible(viewer: Viewer) {
+    const viewerId = viewer.id, visibility = this.access.whereFor(viewer);
     return {
       where: { kind: 'DAILY_DROP', market, root: visibility } as Prisma.ChallengeWhereInput,
       include: {
@@ -106,18 +112,18 @@ export class DailyDrops {
           children: { where: viewerId ? { authorId: viewerId } : { OR: [] }, select: { id: true }, take: 1 },
         } },
         entries: { where: viewerId ? { userId: viewerId } : { OR: [] }, select: { outfitId: true, outfit: { select: { generation: true } } } },
-        _count: { select: { entries: { where: { outfit: visibility } } } },
       },
     };
   }
 
-  /** Chaîne la plus longue et nombre de stylistes, sur les participations seules : même résultat pour tout le monde,
-   *  et stable après la fermeture (une mutation tardive de l'arbre n'est pas une participation). */
-  private async chains(ids: string[]) {
+  /** Bilan collectif sur les participations seules : mêmes nombres pour tout le monde, stables après la fermeture
+   *  (D-053). Seul le lien de fin dépend du lecteur : le bout le plus long qu'il peut ouvrir, sinon la racine (B-080). */
+  private async chains(ids: string[], viewer: Viewer) {
     // IS NOT DISTINCT FROM écarte l'index par origine : sinon PostgreSQL relit tous les porteurs pour chaque participation.
-    const rows = ids.length ? await this.db.$queryRaw<{ id: string; stylists: number; generations: number | null; end: string | null }[]>`
+    const rows = ids.length ? await this.db.$queryRaw<{ id: string; stylists: number; generations: number | null; end: string | null; end_generation: number | null }[]>`
       SELECT e.challenge_id AS id, count(*)::int AS stylists, max(i.survival_generations)::int AS generations,
-             (array_agg(o.id ORDER BY i.survival_generations DESC, o.published_at, o.id) FILTER (WHERE i.id IS NOT NULL))[1] AS end
+             (array_agg(o.id ORDER BY i.survival_generations DESC, o.published_at, o.id) FILTER (WHERE i.id IS NOT NULL AND ${this.access.sqlFor(viewer)}))[1] AS end,
+             (max(i.survival_generations) FILTER (WHERE ${this.access.sqlFor(viewer)}))::int AS end_generation
         FROM challenge_entries e
         JOIN challenges c ON c.id = e.challenge_id
         JOIN outfits o ON o.id = e.outfit_id
@@ -127,7 +133,7 @@ export class DailyDrops {
     return (id: string, rootId: string) => {
       const r = found.get(id);
       const generations = r?.generations ?? 1; // la racine seule
-      return { generations, maxGeneration: generations - 1, stylists: r?.stylists ?? 0, endOutfitId: r?.end ?? rootId };
+      return { generations, maxGeneration: generations - 1, stylists: r?.stylists ?? 0, endOutfitId: r?.end ?? rootId, endGeneration: (r?.end_generation ?? 1) - 1 };
     };
   }
 
@@ -154,7 +160,7 @@ export class DailyDrops {
       id: d.id, market: 'fr', date: d.dropDate.toISOString().slice(0, 10), title: d.title,
       startsAt: d.startsAt.toISOString(), endsAt: d.endsAt.toISOString(), serverNow: now.toISOString(),
       status: over ? 'closed' : 'live', rootOutfit, imposedGarment: imposed.garment, imposedPieceId: d.imposedItemId,
-      participantsCount: d._count.entries, myParticipationOutfitId: d.entries[0]?.outfitId ?? null,
+      participantsCount: chain.stylists, myParticipationOutfitId: d.entries[0]?.outfitId ?? null,
       myParticipationGeneration: d.entries[0]?.outfit.generation ?? null, chain, recap: over ? chain : null,
     };
   }
@@ -169,7 +175,8 @@ export class DailyDrops {
   async get(id: string, viewerId?: string, liveAt?: Date) {
     if (!UUID_RE.test(id)) throw noDrop();
     const now = liveAt ?? await this.clock();
-    const { where, include } = await this.visible(viewerId);
+    const viewer = await this.access.viewer(viewerId);
+    const { where, include } = await this.visible(viewer);
     const d = await this.db.challenge.findFirst({
       where: { ...where, id, startsAt: { lte: now }, OR: [
         { status: 'LIVE', endsAt: { gt: now } },
@@ -177,7 +184,7 @@ export class DailyDrops {
       ] }, include,
     });
     if (!d) throw noDrop();
-    return this.render(d, now, await this.chains([d.id]), viewerId);
+    return this.render(d, now, await this.chains([d.id], viewer), viewerId);
   }
 
   async archives(viewerId?: string, cursor?: string, rawLimit?: string) {
@@ -185,13 +192,14 @@ export class DailyDrops {
     const limit = queryInt('limit', rawLimit, 20, 1, 50);
     const c = queryStr('cursor', cursor);
     const before = c ? cursorDate(Buffer.from(c, 'base64url').toString()) : undefined;
-    const { where, include } = await this.visible(viewerId);
+    const viewer = await this.access.viewer(viewerId);
+    const { where, include } = await this.visible(viewer);
     const rows = await this.db.challenge.findMany({
       where: { ...where, status: { in: ['LIVE', 'CLOSED'] }, endsAt: { lte: now }, dropDate: { lt: before } },
       orderBy: { dropDate: 'desc' }, take: limit + 1, include,
     });
     const hasMore = rows.length > limit;
-    const chainOf = await this.chains(rows.slice(0, limit).map(d => d.id));
+    const chainOf = await this.chains(rows.slice(0, limit).map(d => d.id), viewer);
     return {
       data: rows.slice(0, limit).map(d => this.render(d, now, chainOf, viewerId)),
       page: { hasMore, nextCursor: hasMore ? Buffer.from(rows[limit - 1].dropDate.toISOString()).toString('base64url') : null },

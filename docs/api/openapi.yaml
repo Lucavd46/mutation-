@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.6.0
+  version: 0.7.0
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -2457,7 +2457,7 @@ components:
             pinnedTitle: { type: [string, 'null'] }
             styleDna:
               type: array
-              description: Les six univers les plus fréquents des pièces publiées, avec leurs parts arrondies. Liste vide si le profil est masqué.
+              description: Les six univers les plus fréquents des pièces publiées, avec leurs parts arrondies. Liste vide si le profil est masqué ou avant trois créations publiées (D-020).
               maxItems: 6
               items:
                 type: object
@@ -3283,16 +3283,18 @@ components:
     DropChain:
       type: object
       description: |
-        Relais de la pièce imposée, calculé sur les seules participations : même valeur pour tout le monde.
-        Aucun classement individuel.
-      required: [generations, maxGeneration, stylists, endOutfitId]
+        Relais de la pièce imposée, calculé sur les seules participations. Les nombres sont les mêmes pour tout le monde
+        (D-053) ; `endOutfitId` et `endGeneration` dépendent du lecteur et ne désignent jamais une tenue qu'il ne peut
+        pas ouvrir. Aucun classement individuel.
+      required: [generations, maxGeneration, stylists, endOutfitId, endGeneration]
       properties:
         generations: { type: integer, minimum: 1, description: 'Porteurs successifs de la plus longue chaîne, racine comprise.' }
         maxGeneration: { type: integer, minimum: 0, description: '« Chaîne la plus longue : G4 ».' }
         stylists: { type: integer, minimum: 0, description: Participants. }
         endOutfitId:
           $ref: '#/components/schemas/Uuid'
-          description: Bout de cette chaîne ; la racine si personne n'a participé.
+          description: Participation la plus avancée que ce lecteur peut ouvrir ; la racine s'il n'y en a pas.
+        endGeneration: { type: integer, minimum: 0, description: 'Génération de `endOutfitId` ; inférieure à `maxGeneration` si la suite est masquée.' }
     DailyDrop:
       type: object
       required: [id, date, market, startsAt, endsAt, serverNow, status, rootOutfit, imposedGarment, imposedPieceId, participantsCount, myParticipationOutfitId, myParticipationGeneration, chain, recap]
@@ -3313,7 +3315,7 @@ components:
         participantsCount:
           type: integer
           minimum: 0
-          description: Nombre de participations visibles par cet appelant.
+          description: Nombre total de participations, le même pour tout le monde (égal à `chain.stylists`).
         myParticipationOutfitId: { type: [string, 'null'], format: uuid }
         myParticipationGeneration: { type: [integer, 'null'], minimum: 1 }
         imposedPieceId:
@@ -3324,7 +3326,7 @@ components:
           description: |
             Résultat du Drop, nul tant qu'il est en cours. Une mutation faite après la fermeture prolonge l'arbre sans
             changer ce résultat : pour le rejouer, lire `/pieces/{imposedPieceId}?through={endOutfitId}` et garder
-            les `generations` premiers porteurs. Seule la suppression d'une tenue
+            les porteurs jusqu'à `endGeneration`. Seule la suppression d'une tenue
             participante par son auteur peut encore le modifier.
           oneOf:
             - $ref: '#/components/schemas/DropChain'

@@ -40,6 +40,7 @@ class DailyDrop {
       maxGeneration = data['chain']?['maxGeneration'] as int? ?? 0,
       stylists = data['chain']?['stylists'] as int? ?? 0,
       endOutfitId = data['chain']?['endOutfitId'] as String?,
+      endGeneration = data['chain']?['endGeneration'] as int? ?? data['chain']?['maxGeneration'] as int? ?? 0,
       id = data['id'] as String,
       status = data['status'] as String,
       duration = DateTime.parse(
@@ -53,6 +54,8 @@ class DailyDrop {
   final String? entry, pieceId, endOutfitId;
   /// Relais de la pièce imposée, participations seules : les mêmes chiffres pour tout le monde (D-053).
   final int generations, maxGeneration, stylists;
+  /// Génération du dernier porteur que ce lecteur peut ouvrir : la relecture s'y arrête (B-080).
+  final int endGeneration;
   final int? entryGeneration;
   final Duration duration;
   final _clock = Stopwatch()..start();
@@ -573,7 +576,7 @@ class _LastRecap extends ConsumerWidget {
             if (held) ...[
               const SizedBox(height: 6),
               Text('${d.stylists} styliste${d.stylists > 1 ? 's' : ''}, chaîne la plus longue : G${d.maxGeneration}.', style: MuText.sm),
-              if (d.pieceId != null) ...[
+              if (d.pieceId != null && d.endGeneration > 0) ...[
                 const SizedBox(height: 14),
                 MuButton(
                   'Revoir la chaîne',
@@ -583,7 +586,7 @@ class _LastRecap extends ConsumerWidget {
                   // Arrêtée au résultat : une mutation faite après 19 h n'y entre pas.
                   onPressed: () => context.push(Uri(
                     path: '/piece/${d.pieceId}/replay',
-                    queryParameters: {'through': ?d.endOutfitId, 'max': '${d.maxGeneration}'},
+                    queryParameters: {'through': ?d.endOutfitId, 'max': '${d.endGeneration}'},
                   ).toString()),
                 ),
               ],

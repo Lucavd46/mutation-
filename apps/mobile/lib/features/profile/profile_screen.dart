@@ -104,6 +104,9 @@ class ProfileScreen extends ConsumerWidget {
               if (pr != null && pr.dna.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Text('ADN · ${[for (final (n, p) in pr.dna.take(3)) '${n.toUpperCase()} $p %'].join(' · ')}', style: MuText.mono.copyWith(color: MuColors.acc)),
+              ] else if (pr != null && pr.outfits < 3) ...[
+                const SizedBox(height: 12),
+                Text('ADN DE STYLE · ${pr.outfits} CRÉATION${pr.outfits > 1 ? 'S' : ''} SUR 3', key: const Key('profile.dnaSoon'), style: MuText.mono),
               ],
               const SizedBox(height: 16),
               // Quatre accès sur une rangée (2 × 2 si la police est grande) : les tenues remontent d'autant.

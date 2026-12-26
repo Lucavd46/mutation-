@@ -88,6 +88,7 @@ class _Api extends Api {
 
   // --- Drop
   int maxGeneration = 4;
+  int? visibleEnd; // dernier porteur que ce lecteur peut ouvrir
   String? entry;
   List<DropRelay> relays = [
     (outfit: Outfit.fromJson(_outfit('o4', 4, 's4')), reason: 'longest'),
@@ -99,7 +100,7 @@ class _Api extends Api {
         'id': id, 'date': '2026-12-24', 'title': 'Jean baggy brut', 'status': status, 'serverNow': now, 'endsAt': '2026-12-25T18:00:00Z',
         'rootOutfit': _outfit('o0', 0, 'daily.drop'), 'imposedGarment': _jean, 'imposedPieceId': 'piece', 'participantsCount': 12,
         'myParticipationOutfitId': entry, 'myParticipationGeneration': entry == null ? null : 2,
-        'chain': {'generations': max + 1, 'maxGeneration': max, 'stylists': 12, 'endOutfitId': 'o$max'},
+        'chain': {'generations': max + 1, 'maxGeneration': max, 'stylists': 12, 'endOutfitId': 'o${visibleEnd ?? max}', 'endGeneration': visibleEnd ?? max},
       };
   @override
   Future<Map<String, dynamic>> currentDrop() async => _drop('drop', 'live', '2026-12-25T10:00:00Z', maxGeneration, entry);
@@ -384,6 +385,23 @@ void main() {
     expect(find.text('LE 24/12/2026 · JEAN BAGGY BRUT'), findsOneWidget);
     expect(find.text('PERSONNE N\'A GARDÉ LA PIÈCE'), findsOneWidget);
     expect(_k('drop.recap.replay'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Carte « Hier » : le bilan reste collectif, la relecture s’arrête au dernier porteur consultable (B-080)', (t) async {
+    final api = _Api()..visibleEnd = 2;
+    api.past = api._drop('hier', 'closed', '2026-12-26T10:00:00Z', 5, null);
+    await _pump(t, api, '/drop');
+    expect(find.text('LA PIÈCE A TENU 6 GÉNÉRATIONS'), findsOneWidget);
+    await _tap(t, 'drop.recap.replay');
+    expect(api.calls.last, 'piece through=o2 cursor=null');
+    expect(find.textContaining('G5'), findsNothing);
+    _router.pop();
+    await t.pumpAndSettle();
+    final hidden = _Api()..visibleEnd = 0;
+    hidden.past = hidden._drop('hier', 'closed', '2026-12-26T10:00:00Z', 5, null);
+    await _pump(t, hidden, '/drop');
+    expect(_k('drop.recap.replay'), findsNothing); // rien à revoir
     await t.pumpWidget(const SizedBox.shrink());
   });
 

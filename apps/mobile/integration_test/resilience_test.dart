@@ -4,7 +4,7 @@
 // API coupée puis relancée, réponses 500, retour pendant un chargement, rotation, relance hors ligne.
 // Lancer : flutter test integration_test/resilience_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:3000
 import 'dart:async';
-import 'dart:io';
+import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,60 +18,7 @@ import 'package:mutation/core/config.dart';
 import 'package:mutation/core/session.dart';
 
 import 'helpers.dart';
-
-enum _Net { up, slow, error500, down }
-
-/// Relais HTTP vers l'API. `down` coupe la connexion sans répondre, comme un serveur arrêté.
-class _Relay {
-  _Relay(this._server, this._target);
-  final HttpServer _server;
-  final Uri _target;
-  final _client = HttpClient();
-  _Net net = _Net.up;
-  final seen = <String>[]; // « MÉTHODE /chemin » transmis à l'API
-
-  static Future<_Relay> start(String target) async {
-    final relay = _Relay(await HttpServer.bind(InternetAddress.loopbackIPv4, 0), Uri.parse(target));
-    relay._server.listen((r) => unawaited(relay._forward(r).catchError((Object _) {})));
-    return relay;
-  }
-
-  String get url => 'http://127.0.0.1:${_server.port}';
-  Future<void> stop() async {
-    _client.close(force: true);
-    await _server.close(force: true);
-  }
-
-  Future<void> _forward(HttpRequest q) async {
-    if (net == _Net.down) {
-      (await q.response.detachSocket(writeHeaders: false)).destroy();
-      return;
-    }
-    if (net == _Net.error500) {
-      q.response.statusCode = 500;
-      q.response.headers.contentType = ContentType('application', 'problem+json');
-      q.response.write('{"status":500,"code":"INTERNAL","title":"Erreur interne."}');
-      await q.response.close();
-      return;
-    }
-    if (net == _Net.slow) await Future<void>.delayed(const Duration(milliseconds: 1200));
-    seen.add('${q.method} ${q.uri.path}');
-    final out = await _client.openUrl(q.method, _target.replace(path: q.uri.path, query: q.uri.hasQuery ? q.uri.query : null));
-    out.followRedirects = false;
-    q.headers.forEach((k, v) {
-      if (!const {'host', 'connection', 'transfer-encoding', 'content-length', 'accept-encoding'}.contains(k)) out.headers.set(k, v);
-    });
-    if (q.contentLength >= 0) out.contentLength = q.contentLength;
-    await out.addStream(q);
-    final back = await out.close();
-    q.response.statusCode = back.statusCode;
-    back.headers.forEach((k, v) {
-      if (!const {'connection', 'transfer-encoding', 'content-length', 'content-encoding'}.contains(k)) q.response.headers.set(k, v);
-    });
-    await q.response.addStream(back);
-    await q.response.close();
-  }
-}
+import 'relay.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -82,7 +29,7 @@ void main() {
   testWidgets('trois comptes, trois générations, réseau instable', timeout: Timeout.none, (t) async {
     expect((await dio.get('/health')).data['db'], 'ok', reason: 'API $kDefaultApiBaseUrl injoignable');
     phoneOnLinux(t);
-    final relay = await _Relay.start(kDefaultApiBaseUrl);
+    final relay = await Relay.start(kDefaultApiBaseUrl);
     addTearDown(relay.stop);
     final store = TokenStore();
     await store.write('baseUrl', relay.url);
@@ -132,13 +79,13 @@ void main() {
     Future<void> publishTwice() async {
       final button = find.byKey(const Key('builder.publish'));
       await pumpUntil(t, button);
-      relay.net = _Net.slow;
+      relay.net = Net.slow;
       final at = t.getCenter(button);
       await t.tapAt(at);
       await t.pump(const Duration(milliseconds: 40));
       await t.tapAt(at);
       await pumpUntil(t, find.byKey(const Key('lineage.code')));
-      relay.net = _Net.up;
+      relay.net = Net.up;
       await t.pump(const Duration(milliseconds: 500));
     }
 
@@ -202,7 +149,7 @@ void main() {
     // ============ API coupée pendant l'utilisation ============
     await tapKey(t, 'nav.1');
     await pickGarment(t, fresh('TOP'));
-    relay.net = _Net.down;
+    relay.net = Net.down;
     await pickGarment(t, fresh('BOTTOM'));
     final shoes = fresh('FOOTWEAR');
     await pickGarment(t, shoes);
@@ -225,7 +172,7 @@ void main() {
     await goBack(t);
 
     // ============ API relancée ============
-    relay.net = _Net.up;
+    relay.net = Net.up;
     await tapKey(t, 'nav.1');
     await tapKey(t, 'builder.publish');
     await pumpUntil(t, find.byKey(const Key('lineage.code')));
@@ -235,29 +182,29 @@ void main() {
     debugPrint('ÉTAPE 3 publication refusée hors ligne, composition gardée, reprise réussie');
 
     // ============ Réponses 500, puis retour pendant un chargement ============
-    relay.net = _Net.error500;
+    relay.net = Net.error500;
     await open('/saves');
     await pumpUntil(t, find.text('RÉESSAYER'));
     await shot(t, '93-favoris-erreur-500');
-    relay.net = _Net.up;
+    relay.net = Net.up;
     await t.tap(find.text('RÉESSAYER').last);
     await pumpUntil(t, find.textContaining('Touche FAVORI'));
     await goBack(t);
-    relay.net = _Net.slow;
+    relay.net = Net.slow;
     for (final route in ["/lineage/${g0['id']}", "/mutate/${g0['id']}", '/drop', '/progress', '/wardrobe']) {
       await open(route);
       await goBack(t); // la réponse arrive après la fermeture de l'écran
     }
     await t.pump(const Duration(seconds: 3));
-    relay.net = _Net.up;
+    relay.net = Net.up;
     expect(find.byKey(const Key('nav.0')).hitTestable(), findsOneWidget);
     debugPrint('ÉTAPE 4 erreurs 500 et retours pendant un chargement');
 
     // ============ Relance hors ligne : toujours connectée, puis reprise ============
-    relay.net = _Net.down;
+    relay.net = Net.down;
     await launch();
     await pumpUntil(t, find.byKey(const Key('offline.title')));
-    relay.net = _Net.up;
+    relay.net = Net.up;
     await tapKey(t, 'offline.retry');
     await pumpUntil(t, find.byKey(const Key('feed.pager')));
     await tapKey(t, 'nav.2');

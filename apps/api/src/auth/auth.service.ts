@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { Problem } from '../common/problem';
 import { Present } from '../common/present';
@@ -17,6 +18,11 @@ const DUMMY_HASH = argon2.hash('mutation-dummy-password', { type: argon2.argon2i
 export interface RegisterInput {
   email: string; password: string; handle: string; birthDate: string;
   acceptedTermsVersion: string; locale?: string; universes?: string[]; displayName?: string;
+}
+
+/** Inscription contrôlée, sans le mot de passe : ce qui sera gardé, et rien de plus. */
+export interface NewAccount {
+  email: string; handle: string; displayName: string | null; birthDate: Date; termsVersion: string; locale: string; universes: string[];
 }
 
 @Injectable()
@@ -38,7 +44,8 @@ export class AuthService {
     return age;
   }
 
-  async register(input: RegisterInput, userAgent?: string) {
+  /** Tous les contrôles qui ne disent rien d'une adresse e-mail : date, âge minimum, pseudo libre (il est public). */
+  async prepare(input: RegisterInput, checkEmail = true): Promise<NewAccount> {
     const birth = new Date(`${input.birthDate}T00:00:00Z`);
     // Refuse les dates impossibles (2010-02-30 deviendrait le 2 mars) et les années absurdes.
     const valid = !Number.isNaN(birth.getTime()) && birth.toISOString().slice(0, 10) === input.birthDate
@@ -47,30 +54,40 @@ export class AuthService {
     if (AuthService.ageOn(birth) < 15) throw new Problem(422, 'AGE_BELOW_MINIMUM', 'MUTATION est ouvert à partir de 15 ans');
     const email = input.email.trim().toLowerCase();
     const [emailTaken, handleTaken] = await Promise.all([
-      this.db.user.findUnique({ where: { email }, select: { id: true } }),
+      checkEmail ? this.db.user.findUnique({ where: { email }, select: { id: true } }) : null,
       this.db.profile.findUnique({ where: { handle: input.handle }, select: { userId: true } }),
     ]);
     if (emailTaken) throw new Problem(409, 'EMAIL_TAKEN', 'Cet e-mail est déjà utilisé');
     if (handleTaken) throw new Problem(409, 'HANDLE_TAKEN', 'Ce pseudo est déjà pris');
-    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
     // Seuls l'année et le mois sont conservés (contrat /auth/register) : jour ramené au 1er.
-    const birthYm = new Date(Date.UTC(birth.getUTCFullYear(), birth.getUTCMonth(), 1));
-    const tags = input.universes?.length
-      ? await this.db.styleTag.findMany({ where: { slug: { in: input.universes } }, select: { id: true, slug: true } })
-      : [];
-    const user = await this.db.user.create({
+    const birthDate = new Date(Date.UTC(birth.getUTCFullYear(), birth.getUTCMonth(), 1));
+    return { email, handle: input.handle, displayName: input.displayName ?? null, birthDate, termsVersion: input.acceptedTermsVersion, locale: input.locale ?? 'fr', universes: input.universes ?? [] };
+  }
+
+  async register(input: RegisterInput, userAgent?: string) {
+    const account = await this.prepare(input);
+    const passwordHash = await argon2.hash(input.password, { type: argon2.argon2id });
+    return this.openSession(await this.create(this.db, account, passwordHash, new Date()), userAgent);
+  }
+
+  /** `emailVerifiedAt` seulement si l'adresse vient d'être confirmée par un code. */
+  async create(db: Prisma.TransactionClient, a: NewAccount, passwordHash: string, termsAcceptedAt: Date, emailVerifiedAt?: Date): Promise<string> {
+    const { email, universes } = a;
+    const tags = universes.length ? await db.styleTag.findMany({ where: { slug: { in: universes } }, select: { id: true, slug: true } }) : [];
+    const user = await db.user.create({
       data: {
-        email, passwordHash, birthDate: birthYm, termsVersion: input.acceptedTermsVersion, termsAcceptedAt: new Date(),
+        email, passwordHash, birthDate: a.birthDate, termsVersion: a.termsVersion, termsAcceptedAt, emailVerifiedAt,
         identities: { create: { provider: 'EMAIL', providerUserId: email } },
         profile: {
           create: {
-            handle: input.handle, displayName: input.displayName ?? input.handle, locale: input.locale ?? 'fr',
-            styleTags: { create: tags.map((t) => ({ styleTagId: t.id, rank: input.universes!.indexOf(t.slug) })) },
+            handle: a.handle, displayName: a.displayName ?? a.handle, locale: a.locale,
+            styleTags: { create: tags.map((t) => ({ styleTagId: t.id, rank: universes.indexOf(t.slug) })) },
           },
         },
       },
+      select: { id: true },
     });
-    return this.openSession(user.id, userAgent);
+    return user.id;
   }
 
   async login(emailRaw: string, password: string, userAgent?: string, ip = '', restore = false) {
@@ -120,7 +137,7 @@ export class AuthService {
     await this.db.session.updateMany({ where: { tokenHash: sha256(refreshToken), revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
-  private async openSession(userId: string, userAgent?: string, previous?: { id: string; familyId: string }) {
+  async openSession(userId: string, userAgent?: string, previous?: { id: string; familyId: string }) {
     const refreshToken = randomBytes(32).toString('base64url');
     const refreshExp = new Date(Date.now() + REFRESH_TTL_MS);
     const session = await this.db.session.create({

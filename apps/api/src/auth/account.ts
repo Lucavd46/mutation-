@@ -1,7 +1,6 @@
 import { Body, Controller, Delete, HttpCode, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Post, Req } from '@nestjs/common';
 import type { FastifyRequest } from 'fastify';
 import * as argon2 from 'argon2';
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { Prisma } from '../generated/prisma/client';
@@ -14,24 +13,17 @@ import { OutfitsService } from '../outfits/outfits.service';
 import { eraseFiles, UPLOAD_DIR } from '../social/imported';
 import { NotificationsService } from '../social/notifications';
 import { AuthUser, CurrentUser, IgnoresToken, Public } from './auth.guard';
-import { jwtSecret } from './secret';
+import { CODE_ATTEMPTS, CODE_MIN, codeExpiry, codeHash, CODES_PER_DAY, newCode, sameHash, showCode } from './code';
 import { Mailer } from './mailer';
 import { mails } from './mails';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 export const DELETION_DAYS = 30;
-const CODE_MIN = 15;
-/** Sans I, L, O, U : rien à confondre en recopiant le code. 32^8 = 40 bits, et 5 essais. */
-const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const NOBODY = '00000000-0000-0000-0000-000000000000';
 const FORGOT: Rule = { name: 'password-forgot', max: 5, windowMs: 15 * MIN, by: 'ip' };
-/** Une adresse ne se fait pas inonder, et le quota quotidien du fournisseur ne s'épuise pas sur un seul compte. */
-const FORGOT_DAY: Rule = { name: 'password-forgot-day', max: 10, windowMs: DAY, by: 'ip' };
 const RESET: Rule = { name: 'password-reset', max: 10, windowMs: 15 * MIN, by: 'ip' };
 
-const codeHash = (userId: string, code: string) => createHmac('sha256', jwtSecret()).update(`reset:${userId}:${code}`).digest('hex');
-const normalizeCode = (raw: string) => raw.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
 const longDate = (d: Date) => new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'Europe/Paris' }).format(d);
 /** Une seule réponse, que l'e-mail soit inconnu ou le code faux, périmé ou épuisé. */
 const badCode = () => new Problem(422, 'RESET_CODE_INVALID', 'Code incorrect ou expiré');
@@ -44,19 +36,19 @@ export class AccountService {
   /** Rien n'attend la recherche du compte ni l'envoi : la réponse ne dit pas si l'e-mail est connu. */
   forgot(emailRaw: string, ip: string) {
     const email = emailRaw.trim().toLowerCase();
-    this.limiter.check(FORGOT_DAY, email);
+    this.limiter.check(CODES_PER_DAY, email);
     for (const who of [`${ip}|${email}`, email]) { this.limiter.check(FORGOT, who); this.limiter.count(FORGOT, who); }
-    this.limiter.count(FORGOT_DAY, email);
+    this.limiter.count(CODES_PER_DAY, email);
     void this.sendCode(email).catch((e) => new Logger('Compte').error(`Code non créé : ${(e as Error).message}`));
   }
 
   private async sendCode(email: string) {
     const user = await this.db.user.findUnique({ where: { email }, select: { id: true, status: true, passwordHash: true } });
     if (!user?.passwordHash || user.status === 'SUSPENDED') return;
-    const code = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
-    const fresh = { codeHash: codeHash(user.id, code), attempts: 5, expiresAt: new Date(Date.now() + CODE_MIN * MIN), createdAt: new Date() };
+    const code = newCode();
+    const fresh = { codeHash: codeHash('reset', user.id, code), attempts: CODE_ATTEMPTS, expiresAt: codeExpiry(), createdAt: new Date() };
     await this.db.passwordReset.upsert({ where: { userId: user.id }, create: { userId: user.id, ...fresh }, update: fresh });
-    await this.mailer.send(mails.resetCode(email, `${code.slice(0, 4)}-${code.slice(4)}`, CODE_MIN));
+    await this.mailer.send(mails.resetCode(email, showCode(code), CODE_MIN));
   }
 
   async reset(emailRaw: string, codeRaw: string, newPassword: string, ip: string) {
@@ -70,8 +62,8 @@ export class AccountService {
     const [row] = await this.db.$queryRaw<{ code_hash: string }[]>`
       UPDATE password_resets SET attempts = attempts - 1
        WHERE user_id = ${id}::uuid AND attempts > 0 AND expires_at > now() RETURNING code_hash`;
-    const given = codeHash(id, normalizeCode(codeRaw));
-    if (!row || !timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(given))) throw badCode();
+    const given = codeHash('reset', id, codeRaw);
+    if (!row || !sameHash(row.code_hash, given)) throw badCode();
     const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
     await this.db.$transaction(async (tx) => {
       const used = await tx.passwordReset.deleteMany({ where: { userId: id, codeHash: given } });
@@ -121,6 +113,7 @@ export class AccountPurge implements OnApplicationBootstrap, OnModuleDestroy {
   /** Renvoie le nombre de comptes effacés. */
   async run(): Promise<number> {
     await this.db.passwordReset.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+    await this.db.pendingSignup.deleteMany({ where: { expiresAt: { lt: new Date() } } });
     const due = await this.db.user.findMany({ where: { status: 'PENDING_DELETION', deletionScheduledFor: { lte: new Date() } }, select: { id: true, email: true }, orderBy: { deletionScheduledFor: 'asc' } });
     let done = 0;
     for (const { id, email } of due) {

@@ -25,7 +25,7 @@ String notificationText(AppNotification n) {
   final who = n.actor == null ? 'Quelqu\'un' : '@${n.actor!.handle}';
   final others = n.groupCount > 1 ? ' et ${n.groupCount - 1} autre${n.groupCount > 2 ? 's' : ''}' : '';
   return switch (n.type) {
-    'outfit_mutated' => '$who a muté ta tenue en ${genLabel((n.data['generation'] as num?)?.toInt() ?? 1)}${n.data['garmentName'] != null ? ' · garde ${(n.data['garmentName'] as String).toLowerCase()}' : ''}',
+    'outfit_mutated' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} muté ta tenue en ${genLabel((n.data['generation'] as num?)?.toInt() ?? 1)}${n.data['garmentName'] != null ? ' · garde ${(n.data['garmentName'] as String).toLowerCase()}' : ''}',
     'likes_grouped' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} aimé ta tenue',
     'critique_received' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} réagi à ta tenue',
     'new_follower' => n.data['accepted'] == true ? '$who a accepté ta demande' : '$who s\'est abonné·e à toi',

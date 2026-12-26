@@ -8,10 +8,15 @@ import 'package:mutation/core/theme.dart';
 import 'package:mutation/features/builder/builder_screen.dart';
 import 'package:mutation/features/builder/canvas_state.dart';
 import 'package:mutation/widgets/garment_layout.dart' show visibleBounds;
-import 'builder_screen_test.dart' show FakeApi, loadFonts, pickThree;
+import 'builder_screen_test.dart' show FakeApi, loadFonts;
 
 Finder k(String s) => find.byKey(Key(s));
 bool enabled(WidgetTester t, String key) => t.widget<IconButton>(find.descendant(of: k(key), matching: find.byType(IconButton))).onPressed != null;
+
+class _Api extends FakeApi {
+  @override
+  Future<List<Garment>> catalog() async => [...await super.catalog(), m('jogger', 'pants', Family.bottom, 'pants_cargo_black')];
+}
 
 Future<void> pump(WidgetTester t, Size dp) async {
   t.view.devicePixelRatio = 2.625;
@@ -19,11 +24,21 @@ Future<void> pump(WidgetTester t, Size dp) async {
   t.view.padding = const FakeViewPadding(top: 30 * 2.625);
   addTearDown(t.view.reset);
   await t.pumpWidget(ProviderScope(
-    overrides: [apiProvider.overrideWithValue(FakeApi())],
+    overrides: [apiProvider.overrideWithValue(_Api())],
     child: MaterialApp(theme: buildTheme(), home: const Scaffold(body: BuilderScreen(), bottomNavigationBar: SizedBox(height: 108))),
   ));
   await t.pumpAndSettle();
-  await pickThree(t);
+  // Sur le petit écran, les vignettes sont sous la ligne de flottaison : on défile comme une vraie personne.
+  for (final (tab, id) in const [('top', 'tee'), ('bottom', 'cargo'), ('footwear', 'runner')]) {
+    for (final key in ['tab.$tab', 'garment.$id']) {
+      await t.ensureVisible(k(key));
+      await t.pumpAndSettle();
+      await t.tap(k(key));
+      await t.pumpAndSettle();
+    }
+  }
+  t.state<ScrollableState>(find.ancestor(of: k('builder.undo'), matching: find.byType(Scrollable)).first).position.jumpTo(0);
+  await t.pumpAndSettle();
 }
 
 Future<void> move(WidgetTester t, TestGesture g, Offset d) async {
@@ -152,12 +167,12 @@ void main() {
     await pump(t, const Size(411.4, 891.4));
     await t.tap(k('canvas.cargo'));
     await t.pumpAndSettle();
-    final other = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('garment.') && (w.key as ValueKey<String>).value != 'garment.cargo');
-    final id = ((other.evaluate().first.widget.key) as ValueKey<String>).value.split('.').last;
-    await t.tap(other.first);
+    await t.ensureVisible(k('garment.jogger'));
+    await t.pumpAndSettle();
+    await t.tap(k('garment.jogger'));
     await t.pumpAndSettle();
     expect(k('canvas.cargo'), findsNothing);
-    expect(k('canvas.$id'), findsOneWidget);
+    expect(k('canvas.jogger'), findsOneWidget);
     await t.pump(const Duration(seconds: 6));
   });
 }

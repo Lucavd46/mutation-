@@ -3,6 +3,7 @@ import { CritiqueTag, Prisma, ReportReason, ReportTargetType } from '../generate
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
 import { fromDbError, Problem } from '../common/problem';
+import { RateLimit } from '../common/rate-limit';
 import { decodeCursor, encodeCursor, HANDLE_RE, queryInt, UUID_RE, V } from '../common/validate';
 import { AuthUser, CurrentUser, Public } from '../auth/auth.guard';
 import { OutfitsService } from '../outfits/outfits.service';
@@ -152,7 +153,10 @@ export class SocialService {
     if (!UUID_RE.test(targetId)) throw notFoundUser();
     if (targetId === userId) throw new Problem(422, 'BLOCK_SELF', 'Action impossible sur ton propre compte');
     if (!on) { await this.db.block.deleteMany({ where: { blockerId: userId, blockedId: targetId } }); return; }
-    if (!(await this.db.user.count({ where: { id: targetId } }))) throw notFoundUser();
+    const target = await this.db.user.findUnique({ where: { id: targetId }, select: { role: true } });
+    if (!target) throw notFoundUser();
+    // Bloquer @daily.drop faisait disparaître le Drop du jour pour toute l'application (S-05).
+    if (target.role === 'OFFICIAL') throw new Problem(422, 'BLOCK_OFFICIAL', 'Ce compte officiel ne peut pas être bloqué');
     // Le trigger blocks_after_insert supprime les abonnements dans les deux sens.
     await retryOnConflict(() => this.db.block.createMany({ data: [{ blockerId: userId, blockedId: targetId }], skipDuplicates: true }));
   }
@@ -349,7 +353,7 @@ export class SocialController {
   @Put('users/:id/block') @HttpCode(204) block(@CurrentUser() u: AuthUser, @Param('id') id: string) { return this.s.block(u.id, id, true); }
   @Delete('users/:id/block') @HttpCode(204) unblock(@CurrentUser() u: AuthUser, @Param('id') id: string) { return this.s.block(u.id, id, false); }
   @Get('me/blocks') blocks(@CurrentUser() u: AuthUser) { return this.s.blocks(u.id); }
-  @Post('reports') @HttpCode(202) report(@CurrentUser() u: AuthUser, @Body() b: any) { return this.s.report(u.id, b); }
+  @RateLimit('report', 20, 60 * 60_000, 'user') @Post('reports') @HttpCode(202) report(@CurrentUser() u: AuthUser, @Body() b: any) { return this.s.report(u.id, b); }
 
   @Public() @Get('users/:id') user(@Param('id') id: string, @CurrentUser() u?: AuthUser) { return this.s.byId(u?.id, id); }
   @Public() @Get('handles/:handle') handle(@Param('handle') h: string, @CurrentUser() u?: AuthUser) { return this.s.byHandle(u?.id, h); }

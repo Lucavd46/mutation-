@@ -147,6 +147,8 @@ describe('Devine l\'ancêtre', () => {
     // Même famille (réelle ou démonstration) que celle que le jeu utilise en ce moment.
     const demo = ok(await call('GET', '/ancestor-quiz'), 200).isDemo as boolean;
     await db.$executeRaw`UPDATE lineages SET is_demo = ${demo} WHERE root_outfit_id = ${deep[0].id}::uuid`;
+    await db.$executeRaw`UPDATE outfits SET is_demo = ${demo} WHERE root_id = ${deep[0].id}::uuid`;
+    after.push(() => db.outfit.updateMany({ where: { rootId: deep[0].id }, data: { isDemo: false } }));
     after.push(() => db.outfit.update({ where: { id: deep[0].id }, data: { visibility: 'FOLLOWERS' } }));
     const seen: string[] = [];
     let mine: any;

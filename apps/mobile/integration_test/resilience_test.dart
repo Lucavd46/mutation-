@@ -241,7 +241,7 @@ void main() {
     await shot(t, '93-favoris-erreur-500');
     relay.net = _Net.up;
     await t.tap(find.text('RÉESSAYER').last);
-    await pumpUntil(t, find.textContaining('Touche GARDER'));
+    await pumpUntil(t, find.textContaining('Touche FAVORI'));
     await goBack(t);
     relay.net = _Net.slow;
     for (final route in ["/lineage/${g0['id']}", "/mutate/${g0['id']}", '/drop', '/progress', '/wardrobe']) {

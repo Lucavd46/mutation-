@@ -10,7 +10,7 @@ import '../guess/guess_screen.dart' show GuessTeaser;
 import 'open_code.dart';
 import 'outfit_card.dart';
 
-/// Fil vertical plein écran (une tenue par page). Rail : J'AIME, GARDER, ADN, PLUS, MUTER.
+/// Fil vertical plein écran (une tenue par page). Rail : J'AIME, FAVORI, ADN, PLUS, MUTER.
 /// Modes POUR TOI, ABONNEMENTS et participations du Daily Drop.
 /// Rechargé après chaque publication (B-022).
 class FeedScreen extends ConsumerStatefulWidget {

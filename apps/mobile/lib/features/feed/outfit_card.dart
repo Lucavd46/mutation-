@@ -233,7 +233,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       RailButton(key: Key('feed.like.${o.id}'), label: '$likes', semantic: 'J\'aime, $likes', icon: o.liked ? Icons.favorite : Icons.favorite_border, active: o.liked, toggle: true, onTap: () => toggleLike(context, ref, o, rebuild)),
       gap,
-      RailButton(key: Key('feed.save.${o.id}'), label: o.saved ? 'GARDÉE' : 'GARDER', semantic: 'Garder dans mes favoris', icon: o.saved ? Icons.bookmark : Icons.bookmark_border, active: o.saved, toggle: true, onTap: () => toggleSave(context, ref, o, rebuild)),
+      RailButton(key: Key('feed.save.${o.id}'), label: 'FAVORI', semantic: 'Garder dans mes favoris', icon: o.saved ? Icons.bookmark : Icons.bookmark_border, active: o.saved, toggle: true, onTap: () => toggleSave(context, ref, o, rebuild)),
       gap,
       RailButton(key: Key('feed.dna.${o.id}'), label: 'ADN', semantic: 'ADN : voir la lignée', icon: Icons.account_tree_outlined, onTap: () => context.push('/lineage/${o.id}')),
       gap,

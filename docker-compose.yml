@@ -8,6 +8,7 @@ services:
     healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "mutation"], interval: 3s, retries: 30 }
   api:
     build: ./apps/api
+    init: true # transmet l'ordre d'arrêt à Node
     restart: unless-stopped
     depends_on: { db: { condition: service_healthy }, mail: { condition: service_started } }
     environment:
@@ -17,6 +18,8 @@ services:
       # Par défaut, tout arrive dans Mailpit : http://localhost:8025, aucun vrai envoi. Pour Brevo : voir .env.example.
       SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
       MAIL_FROM: "${MAIL_FROM:-MUTATION <no-reply@mutation.invalid>}"
+      # Vide en Wi-Fi. Derrière un proxy HTTPS, sans lui tous les testeurs partageraient les mêmes limites de débit.
+      TRUST_PROXY: ${TRUST_PROXY:-}
     ports: ["0.0.0.0:3000:3000"]
     volumes: [uploads:/data/uploads, secrets:/data/secrets]
   # Boîte de réception de test. Ses messages contiennent des codes de connexion : visible depuis ce PC seulement, pas sur le Wi-Fi.

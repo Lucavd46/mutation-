@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../core/uuid.dart';
 import '../../widgets/flat_lay.dart';
+import '../../widgets/garment_layout.dart';
 import '../progression/xp_gain.dart';
 import '../wardrobe/wardrobe_screen.dart';
 import '../../widgets/ui.dart';
@@ -59,9 +61,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   bool _dirty = false, _failed = false, _publishing = false, _disposed = false;
 
   // Geste en cours sur une pièce.
-  double _gScale = 1, _gRot = 0;
-  Offset _gFocal = Offset.zero;
-  bool _gRecorded = false;
+  String? _gId, _touched; // pièce manipulée, pièce sous le premier doigt
+  double _gX = 0, _gY = 0, _gScale = 1, _gRot = 0;
+  Offset _gFocal = Offset.zero, _firstTouch = Offset.zero;
+  int _fingers = 0;
+  bool _gRecorded = false, _gStarted = false;
 
   late final TokenStore _store;
   final _boundary = GlobalKey();
@@ -182,7 +186,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       return;
     }
     final before = rc.missingFamily;
-    _edit(() => _canvas.contains(g.id) ? _canvas.remove(g.id) : _canvas.add(g));
+    // Une pièce est sélectionnée sur le canvas : choisir une autre pièce de sa famille la remplace sur place.
+    final old = _canvas.selected;
+    final swap = old != null && !old.locked && old.garment.id != _kept?.id && old.garment.family == g.family && !_canvas.contains(g.id);
+    _edit(() => _canvas.contains(g.id) ? _canvas.remove(g.id) : swap ? _canvas.replace(old.garment.id, g) : _canvas.add(g));
     unawaited(HapticFeedback.selectionClick());
     // La pièce vient de combler un manque : on ouvre la famille suivante à choisir.
     final next = RuleCheck(_selected, parent: _parent, kept: _kept).missingFamily;
@@ -572,7 +579,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
                 _ToolBtn(Icons.undo, 'Annuler', key: const Key('builder.undo'), onPressed: _canvas.canUndo ? () => _edit(() => _canvas.undo()) : null),
                 _ToolBtn(Icons.redo, 'Rétablir', key: const Key('builder.redo'), onPressed: _canvas.canRedo ? () => _edit(() => _canvas.redo()) : null),
                 _ToolBtn(Icons.crop_free, 'Recadrer : disposition automatique', key: const Key('builder.reframe'),
-                    onPressed: _selected.isEmpty ? null : () => _edit(() => _canvas.applyTemplate(LayoutTemplate.flatLay))),
+                    onPressed: _selected.isEmpty ? null : () => _edit(() => _canvas.applyTemplate(_canvas.template))),
                 _ToolBtn(Icons.dashboard_customize_outlined, 'Modèle suivant (actuel : ${templateLabel(_canvas.template)})', key: const Key('builder.template'),
                     onPressed: _selected.isEmpty ? null : () => _edit(() => _canvas.applyTemplate(LayoutTemplate.values[(_canvas.template.index + 1) % LayoutTemplate.values.length]))),
               ])),
@@ -673,7 +680,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final pieces = {for (final g in _selected) g.id: Piece(garment: g, isInherited: g.id == _kept?.id)};
     return LayoutBuilder(builder: (context, c) {
       final size = Size(c.maxWidth, c.maxHeight);
-      return Stack(clipBehavior: Clip.hardEdge, children: [
+      return _gestures(size, Stack(clipBehavior: Clip.hardEdge, children: [
         Positioned.fill(
           child: RepaintBoundary(
             key: _boundary,
@@ -687,10 +694,72 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => setState(() => _canvas.selectedId = null)),
           ),
         ),
-        if (_selected.isEmpty) const Center(child: Text('CHOISIS TES PIÈCES ↓', style: MuText.mono)),
+        if (_selected.isEmpty) Center(child: Text('CHOISIS TES PIÈCES ↓', style: MuText.mono.copyWith(color: MuColors.tx))),
         for (final p in _canvas.byZ) _pieceHandle(p, size, pieces[p.garment.id]!, reduce),
-      ]);
+      ]));
     });
+  }
+
+  /// Gestes de tout le canvas. Ils agissent sur la pièce sous le premier doigt, sinon, à deux doigts, sur la pièce
+  /// sélectionnée : une petite pièce se pince sans poser les deux doigts dessus. Un geste complet = une annulation.
+  Widget _gestures(Size size, Widget child) {
+    String? target() {
+      final id = _touched ?? (_fingers > 1 ? _canvas.selectedId : null);
+      return id == null || !_canvas.contains(id) || _canvas.byZ.any((p) => p.garment.id == id && p.locked) ? null : id;
+    }
+
+    void lift(PointerEvent _) {
+      _fingers = math.max(0, _fingers - 1);
+      if (_fingers == 0) _touched = null;
+    }
+
+    return Listener(
+      onPointerDown: (e) {
+        if (_fingers++ == 0) {
+          _gRecorded = _gStarted = false;
+          _firstTouch = e.position;
+        }
+      },
+      onPointerUp: lift,
+      onPointerCancel: lift,
+      child: RawGestureDetector(
+        gestures: {
+          _CanvasGesture: GestureRecognizerFactoryWithHandlers<_CanvasGesture>(_CanvasGesture.new, (r) => r
+            ..grabs = (() => target() != null)
+            ..onStart = (d) {
+              _gId = target();
+              final p = _canvas.byZ.where((p) => p.garment.id == _gId).firstOrNull;
+              if (p == null) return;
+              // Le trajet fait avant la reconnaissance du geste compte : la pièce reste sous le doigt.
+              _gFocal = !_gStarted && d.pointerCount == 1 ? _firstTouch : d.focalPoint;
+              _gStarted = true;
+              _gX = p.x;
+              _gY = p.y;
+              _gScale = p.scale;
+              _gRot = p.rotation;
+              setState(() => _canvas.selectedId = _gId);
+            }
+            ..onUpdate = (d) {
+              final id = _gId;
+              if (id == null) return;
+              // Depuis le départ, pas image par image : une pièce retenue au bord retrouve ensuite le doigt.
+              final delta = d.focalPoint - _gFocal, pinch = d.pointerCount > 1;
+              setState(() {
+                final changed = _canvas.attempt(
+                  () => _canvas.transform(id, x: _gX + delta.dx / size.width, y: _gY + delta.dy / size.height,
+                      scale: pinch ? _gScale * d.scale : null, rotation: pinch ? _gRot + d.rotation * 180 / math.pi : null),
+                  record: !_gRecorded,
+                );
+                _gRecorded = _gRecorded || changed;
+              });
+            }
+            ..onEnd = (_) {
+              if (_gRecorded) _scheduleSave();
+            }),
+        },
+        child: child,
+      ),
+    );
   }
 
   Widget _pieceHandle(Placement p, Size size, Piece piece, bool reduce) {
@@ -699,12 +768,16 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     void select() => setState(() => _canvas.selectedId = id);
     void nudge(double dx, double dy) => _tool((i) => _canvas.moveBy(i, dx, dy));
     final rect = FlatLay.rectFor(p, size);
-    final pad = math.max(0.0, (48 - rect.width) / 2); // petite pièce : zone de toucher d'au moins 48 dp
+    // Zone de toucher : le vêtement, pas le carré transparent de sa photo, qui captait les pièces voisines. 48 dp au moins.
+    final box = garmentBox(p.garment);
+    final seen = Rect.fromLTWH(box.left * rect.width, box.top * rect.height, box.width * rect.width, box.height * rect.height);
+    final touch = Rect.fromCenter(center: seen.center, width: math.max(48, seen.width), height: math.max(48, seen.height));
+    const pad = 48.0; // la zone d'une petite pièce peut dépasser de sa photo
     return Positioned.fromRect(
       rect: rect.inflate(pad),
       child: Transform.rotate(
         angle: p.rotation * math.pi / 180,
-        child: Semantics(
+        child: Stack(children: [Positioned.fromRect(rect: touch.shift(const Offset(pad, pad)), child: Semantics(
           key: Key('canvas.$id'),
           button: true,
           selected: selected,
@@ -720,45 +793,25 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
                   CustomSemanticsAction(label: 'Déplacer vers le bas'): () { select(); nudge(0, CanvasBounds.nudge); },
                 },
           excludeSemantics: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: select,
-            onScaleStart: (d) {
-              _gFocal = d.focalPoint;
-              _canvas.selectedId = id;
-              _gScale = p.scale;
-              _gRot = p.rotation;
-              _gRecorded = false;
-              setState(() {});
-            },
-            onScaleUpdate: (d) {
-              if (p.locked) return;
-              // Point global : le détecteur est dans la rotation de la pièce, son repère local tourne avec elle.
-              final delta = d.focalPoint - _gFocal;
-              _gFocal = d.focalPoint;
-              setState(() {
-                final changed = _canvas.attempt(() {
-                  _canvas.moveBy(id, delta.dx / size.width, delta.dy / size.height);
-                  if (d.pointerCount > 1) {
-                    _canvas.setScale(id, _gScale * d.scale);
-                    _canvas.setRotation(id, _gRot + d.rotation * 180 / math.pi);
-                  }
-                }, record: !_gRecorded);
-                _gRecorded = _gRecorded || changed;
-              });
-            },
-            onScaleEnd: (_) {
-              if (_gRecorded) _scheduleSave();
-            },
-            child: Padding(padding: EdgeInsets.all(pad), child: AnimatedContainer(
-              duration: reduce ? Duration.zero : const Duration(milliseconds: 140),
-              decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.tx : Colors.transparent, width: 1.5)),
-              child: p.locked && selected
-                  ? const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 14, color: MuColors.tx))
-                  : null,
-            )),
+          child: Listener(
+            onPointerDown: (_) => _touched ??= id, // avant l'écouteur du canvas
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () {
+                select();
+                // Sa famille s'ouvre : la remplacer ne demande plus qu'une touche.
+                if (!_wardrobeTab && !piece.isInherited && !p.garment.isPrivate) setState(() => _tab = p.garment.family);
+              },
+              child: AnimatedContainer(
+                duration: reduce ? Duration.zero : const Duration(milliseconds: 140),
+                decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.tx : Colors.transparent, width: 1.5)),
+                child: p.locked && selected
+                    ? const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 14, color: MuColors.tx))
+                    : null,
+              ),
+            ),
           ),
-        ),
+        ))]),
       ),
     );
   }
@@ -775,6 +828,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       decoration: const BoxDecoration(color: MuColors.s2, border: Border(top: BorderSide(color: MuColors.line2), bottom: BorderSide(color: MuColors.line2))),
       child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 4), children: [
         _ToolBtn(Icons.close, 'Fermer les outils', key: const Key('tool.close'), onPressed: () => setState(() => _canvas.selectedId = null)),
+        _ToolBtn(Icons.delete_outline, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', key: const Key('tool.remove'),
+            onPressed: isKept ? null : () => _edit(() => _canvas.remove(id))),
         _ToolBtn(p.locked ? Icons.lock : Icons.lock_open, p.locked ? 'Déverrouiller' : 'Verrouiller', key: const Key('tool.lock'),
             onPressed: () => _edit(() => _canvas.toggleLock(id))),
         _ToolBtn(Icons.remove, 'Réduire', key: const Key('tool.smaller'), onPressed: free ? () => _tool((i) => _canvas.scaleBy(i, 1 / CanvasBounds.scaleStep)) : null),
@@ -783,14 +838,28 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         _ToolBtn(Icons.rotate_right, 'Pivoter de +15°', key: const Key('tool.rotR'), onPressed: free ? () => _tool((i) => _canvas.rotateBy(i, CanvasBounds.rotateStep)) : null),
         _ToolBtn(Icons.flip_to_back, 'Calque vers l\'arrière', key: const Key('tool.back'), onPressed: free ? () => _tool((i) => _canvas.shiftLayer(i, -1)) : null),
         _ToolBtn(Icons.flip_to_front, 'Calque vers l\'avant', key: const Key('tool.front'), onPressed: free ? () => _tool((i) => _canvas.shiftLayer(i, 1)) : null),
-        _ToolBtn(Icons.delete_outline, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', key: const Key('tool.remove'),
-            onPressed: isKept ? null : () => _edit(() => _canvas.remove(id))),
         _ToolBtn(Icons.arrow_back, 'Déplacer à gauche', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, -n, 0)) : null),
         _ToolBtn(Icons.arrow_upward, 'Déplacer vers le haut', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, 0, -n)) : null),
         _ToolBtn(Icons.arrow_downward, 'Déplacer vers le bas', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, 0, n)) : null),
         _ToolBtn(Icons.arrow_forward, 'Déplacer à droite', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, n, 0)) : null),
       ]),
     );
+  }
+}
+
+/// Prend la main dès 8 dp quand un doigt est sur une pièce : sinon la page, qui défile sur les écrans moins hauts,
+/// gagnait tous les glissers verticaux et la pièce ne bougeait pas (B-069). Ailleurs, la page défile normalement.
+class _CanvasGesture extends ScaleGestureRecognizer {
+  bool Function() grabs = () => false;
+  final _from = <int, Offset>{};
+
+  @override
+  void handleEvent(PointerEvent event) {
+    super.handleEvent(event);
+    if (event is PointerDownEvent) _from[event.pointer] = event.position;
+    if (event is PointerUpEvent || event is PointerCancelEvent) _from.remove(event.pointer);
+    final from = _from[event.pointer];
+    if (event is PointerMoveEvent && from != null && (event.position - from).distance > 8 && grabs()) resolve(GestureDisposition.accepted);
   }
 }
 
@@ -1222,13 +1291,11 @@ class _GarmentTile extends StatelessWidget {
         label: '${garment.name}${kept ? ', pièce héritée' : forbidden ? ', indisponible : déjà dans la tenue d\'origine' : ''}',
         child: InkWell(
           onTap: onTap,
-          child: Opacity(
-            opacity: forbidden ? 0.35 : 1,
-            child: Container(
+          child: Container(
               decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: selected ? MuColors.acc : MuColors.line, width: selected ? 2 : 1)),
               child: Column(children: [
                 Expanded(child: Stack(children: [
-                  Positioned.fill(child: _Thumb(garment: garment)),
+                  Positioned.fill(child: Opacity(opacity: forbidden ? 0.35 : 1, child: _Thumb(garment: garment))),
                   if (kept) const Positioned(left: 0, top: 0, child: MuTag('HÉRITÉE', color: MuColors.acc, filled: true)),
                   if (selected && !kept) const Positioned(right: 4, top: 4, child: Icon(Icons.check_box, color: MuColors.acc, size: 18)),
                   if (forbidden) const Positioned(left: 0, top: 0, child: MuTag('PARENT', color: MuColors.tx3)),
@@ -1239,7 +1306,6 @@ class _GarmentTile extends StatelessWidget {
                 ),
               ]),
             ),
-          ),
         ),
       );
 }

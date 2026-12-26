@@ -345,7 +345,7 @@ class SavesScreen extends ConsumerWidget {
         appBar: AppBar(backgroundColor: MuColors.bg, title: const Text('FAVORIS · PRIVÉS', style: MuText.mono)),
         body: CustomScrollView(slivers: [
           OutfitGrid(
-            pages: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche GARDER dans le fil pour retrouver une tenue ici.', action: ('Voir le fil', () => context.go('/')),
+            pages: ref.watch(savesProvider), keyPrefix: 'saves.outfit', empty: 'Touche FAVORI dans le fil pour retrouver une tenue ici.', action: ('Voir le fil', () => context.go('/')),
             onMore: () => ref.read(savesProvider.notifier).more(), onRetry: () => ref.invalidate(savesProvider),
           ),
         ]),

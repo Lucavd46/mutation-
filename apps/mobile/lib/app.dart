@@ -12,6 +12,7 @@ import 'features/auth/confirm_screen.dart';
 import 'features/auth/offline_screen.dart';
 import 'features/auth/welcome_screen.dart';
 import 'features/builder/builder_screen.dart';
+import 'features/builder/first_try_screen.dart';
 import 'features/drop/drop_screen.dart';
 import 'features/feed/feed_screen.dart';
 import 'features/guess/guess_screen.dart';
@@ -86,7 +87,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         imposedId: s.uri.queryParameters['imposedId'],
         draftId: s.uri.queryParameters['draftId'],
         keepId: s.uri.queryParameters['keep'],
+        guided: s.uri.queryParameters['guided'] == '1',
       )),
+      GoRoute(path: '/try/:id', builder: (_, s) => FirstTryScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/piece/:id', builder: (_, s) => PieceScreen(pieceId: s.pathParameters['id']!, through: s.uri.queryParameters['through'])),
       GoRoute(path: '/piece/:id/replay', builder: (_, s) => PieceReplayScreen(
         pieceId: s.pathParameters['id']!,

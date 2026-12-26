@@ -100,8 +100,10 @@ class Outfit {
     required this.rootId, required this.lineageCode, required this.generation, required this.children,
     required this.descendants, required this.likes, required this.canMutate, required this.myMutationId,
     required this.cannotMutateReason, required this.isDemo, required this.publishedAt, this.inheritedFrom,
-    this.saves = 0, this.liked = false, this.saved = false, this.freeLayout = false,
+    this.saves = 0, this.liked = false, this.saved = false, this.freeLayout = false, this.isPublic = true, this.isOpen = true,
   });
+  /// Tenue publique ; ouverte aux mutations (réglage de son auteur).
+  final bool isPublic, isOpen;
   final int saves;
   bool liked, saved;
   /// Glissée dans le fil parce que personne ne l'a encore mutée.
@@ -118,6 +120,15 @@ class Outfit {
   final DateTime publishedAt;
   final UserSummary? inheritedFrom;
   Piece? get inherited => pieces.where((p) => p.isInherited).firstOrNull;
+
+  /// Pourquoi [g] ne peut pas être gardée par [me], ou null. Mêmes règles que le serveur, qui reste juge
+  /// (D-021, D-034, D-041).
+  String? whyNotKept(Garment g, {String? me}) {
+    if (!g.isPrincipal) return 'Accessoire : il ne se transmet pas.';
+    if (g.isWithdrawn) return 'Photo retirée : la pièce ne se transmet plus.';
+    if (g.isPrivate && !isPublic && (me == null || author?.id != me)) return 'Photo protégée : elle reste entre abonnés.';
+    return null;
+  }
   /// La même tenue comme porteur d'une pièce, sans ses autres pièces : la pièce seule.
   LineageNode get bareNode => LineageNode(
         id: id, parentId: parentId, generation: generation, author: author, inherited: inherited?.garment, survivalStreak: inherited?.survivalStreak ?? 0,
@@ -156,6 +167,8 @@ class Outfit {
       canMutate: viewer['canMutate'] == true,
       myMutationId: viewer['myMutationId'] as String?,
       cannotMutateReason: viewer['cannotMutateReason'] as String?,
+      isPublic: (j['visibility'] ?? 'public') == 'public',
+      isOpen: j['mutationsEnabled'] != false && (j['status'] ?? 'published') == 'published',
       isDemo: j['isDemo'] == true,
       publishedAt: DateTime.parse(j['publishedAt'] as String),
       inheritedFrom: inh?['fromAuthor'] == null ? null : UserSummary.fromJson(inh!['fromAuthor'] as Map<String, dynamic>),

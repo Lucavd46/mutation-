@@ -123,7 +123,8 @@ class CanvasModel {
     p.y += c.dy.clamp(CanvasBounds.minPos, CanvasBounds.maxPos) - c.dy;
   }
 
-  void add(Garment g, {bool record = true}) {
+  /// [at] : place exacte à reprendre (pièce gardée, posée comme sur la tenue d'origine).
+  void add(Garment g, {bool record = true, Placement? at}) {
     if (contains(g.id)) return;
     if (record) checkpoint();
     final all = [...garments, g];
@@ -139,6 +140,14 @@ class CanvasModel {
         p.z = i;
       }
       _items.add(fresh);
+    }
+    if (at != null) {
+      _find(g.id)!
+        ..x = at.x
+        ..y = at.y
+        ..scale = at.scale.clamp(CanvasBounds.minScale, CanvasBounds.maxScale)
+        ..rotation = at.rotation;
+      customized = true;
     }
   }
 

@@ -1,0 +1,84 @@
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import '../../core/models.dart';
+import '../../core/next_route.dart';
+import '../../core/session.dart';
+import '../../core/theme.dart';
+import '../../widgets/ui.dart';
+import 'keep_chooser.dart';
+
+/// Premier essai guidé, ouvert aux invités : choisir la pièce sur la tenue, voir ce qu'il reste à trouver,
+/// puis composer. Le compte n'est demandé qu'à ce moment-là, et le choix est rendu après la connexion (D-022).
+class FirstTryScreen extends ConsumerStatefulWidget {
+  const FirstTryScreen({super.key, required this.outfitId});
+  final String outfitId;
+  @override
+  ConsumerState<FirstTryScreen> createState() => _FirstTryState();
+}
+
+class _FirstTryState extends ConsumerState<FirstTryScreen> {
+  late Future<Outfit> _outfit = ref.read(apiProvider).outfit(widget.outfitId);
+  Garment? _kept;
+
+  void _go() {
+    final route = Uri(path: '/mutate/${widget.outfitId}', queryParameters: {'keep': _kept!.id, 'guided': '1'}).toString();
+    if (ref.read(sessionProvider).value == null) {
+      unawaited(context.push(authRoute('/register', route)));
+    } else {
+      context.pushReplacement(route);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: _kept == null,
+        onPopInvokedWithResult: (popped, _) { if (!popped) setState(() => _kept = null); },
+        child: Scaffold(
+          appBar: AppBar(
+            backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
+            title: Text('PREMIER ESSAI', style: MuText.mono.copyWith(color: MuColors.acc)),
+          ),
+          body: SafeArea(top: false, child: FutureBuilder<Outfit>(
+            future: _outfit,
+            builder: (_, s) {
+              if (s.hasError) {
+                return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${s.error}', style: MuText.sm, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  MuButton('Réessayer', key: const Key('try.retry'), primary: false, expand: false, onPressed: () => setState(() => _outfit = ref.read(apiProvider).outfit(widget.outfitId))),
+                ])));
+              }
+              if (!s.hasData) return const Center(child: CircularProgressIndicator(color: MuColors.acc));
+              final o = s.data!;
+              if (o.myMutationId != null || !o.isOpen) return ClosedParent(o);
+              final kept = _kept;
+              return kept == null ? KeepChooser(parent: o, onKeep: (g) => setState(() => _kept = g)) : _chosen(o, kept);
+            },
+          )),
+        ),
+      );
+
+  Widget _chosen(Outfit o, Garment kept) {
+    final need = [for (final f in stillNeeded(kept)) neededLabel(f)];
+    return Column(children: [
+      Expanded(child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: Center(child: KeepCanvas(parent: o, kept: kept, onKeep: (g) => setState(() => _kept = g))),
+      )),
+      Container(
+        decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Semantics(liveRegion: true, child: Text.rich(TextSpan(children: [
+            TextSpan(text: '${kept.name} reste. ', style: const TextStyle(color: MuColors.acc)),
+            TextSpan(text: 'À trouver : ${need.join(' et ')}.'),
+          ]), key: const Key('try.needed'), style: MuText.body)),
+          const SizedBox(height: 10),
+          MuButton('Composer moi-même', key: const Key('try.compose'), onPressed: _go),
+        ]),
+      ),
+    ]);
+  }
+}

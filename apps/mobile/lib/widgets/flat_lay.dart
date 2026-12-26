@@ -15,8 +15,11 @@ import 'ui.dart';
 /// (repère normalisé : x, y = centre ; scale 1 = 50 % de la largeur ; rotation en degrés ; ordre z).
 /// Sans [placements], la disposition automatique du Fit Builder est utilisée, dans le même cadre 9:16.
 class FlatLay extends ConsumerWidget {
-  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true, this.background = true, this.fullResolution = false, this.onInheritedTap});
+  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true, this.background = true, this.fullResolution = false, this.onInheritedTap, this.dimmed = const {}});
   final List<Piece> pieces;
+
+  /// Pièces estompées (par identifiant de vêtement) : non concernées par le choix en cours.
+  final Set<String> dimmed;
 
   /// Touche sur la pièce héritée : ouvre sa vie.
   final VoidCallback? onInheritedTap;
@@ -65,7 +68,8 @@ class FlatLay extends ConsumerWidget {
                   child: Builder(builder: (_) {
                     final p = byId[t.garment.id] ?? Piece(garment: t.garment, isInherited: false);
                     if (tag) return _InheritedTag(piece: p, onTap: onInheritedTap, room: frame.width - rectFor(t, frame.size).left);
-                    return FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact, fullResolution: fullResolution);
+                    final view = FlatLayPiece(piece: p, url: p.garment.imagePath == null ? null : api.imageUrl(p.garment.imagePath!), highlight: highlightInherited && p.isInherited, compact: compact, fullResolution: fullResolution);
+                    return dimmed.contains(p.garment.id) ? Opacity(opacity: 0.22, child: view) : view;
                   }),
                 ),
               ),

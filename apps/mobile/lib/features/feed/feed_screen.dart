@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 import '../drop/drop_screen.dart';
 import '../guess/guess_screen.dart' show GuessTeaser;
+import 'first_try_hint.dart';
 import 'open_code.dart';
 import 'outfit_card.dart';
 
@@ -26,6 +27,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
   String? _cursor;
   bool _loading = false, _done = false, _following = false;
   Object? _error;
+  int _page = 0;
 
   /// Une carte de jeu, une fois par fil, si des lignées assez longues existent.
   static const _quizAt = 8;
@@ -65,6 +67,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
         _done = next == null;
       });
       // Nouvelle liste : retour en tête (une publication y apparaît), pas à une autre tenue de même rang.
+      if (reset) _page = 0;
       if (reset && _pager.hasClients) _pager.jumpToPage(0);
       if (!widget.dailyDrop && !_following && _items.length > _quizAt) unawaited(_askQuiz());
     } catch (e) {
@@ -141,8 +144,18 @@ class _FeedState extends ConsumerState<FeedScreen> {
             ),
           ]),
         ),
+      if (_tryTarget case final id?) FirstTryHint(outfitId: id, onReturn: () => _refreshOne(id)),
       Expanded(child: _body()),
     ]);
+  }
+
+  /// Tenue proposée par l'aide au premier essai : celle qu'on regarde, sinon la première qui se mute.
+  String? get _tryTarget {
+    bool open(Outfit o) => o.isOpen && o.myMutationId == null && (o.canMutate || o.cannotMutateReason == 'not_authenticated')
+        && o.pieces.any((p) => o.whyNotKept(p.garment, me: ref.read(accountIdProvider)) == null);
+    final at = _page - (_hasQuiz && _page > _quizAt ? 1 : 0);
+    if (at < _items.length && !(_hasQuiz && _page == _quizAt) && open(_items[at])) return _items[at].id;
+    return _items.where(open).firstOrNull?.id;
   }
 
   Widget _body() {
@@ -173,7 +186,10 @@ class _FeedState extends ConsumerState<FeedScreen> {
         controller: _pager,
         // Dernière page tant que la suite n'est pas chargée : un échec y reste visible.
         itemCount: _items.length + (_hasQuiz ? 1 : 0) + (_done ? 0 : 1),
-        onPageChanged: (i) { if (i >= _items.length - 3) _load(); },
+        onPageChanged: (i) {
+          setState(() => _page = i);
+          if (i >= _items.length - 3) _load();
+        },
         itemBuilder: (_, page) {
           if (_hasQuiz && page == _quizAt) return GuessTeaser(_quiz!, key: const Key('feed.quiz'));
           final i = page - (_hasQuiz && page > _quizAt ? 1 : 0);

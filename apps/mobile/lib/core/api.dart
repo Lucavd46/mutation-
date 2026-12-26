@@ -436,7 +436,10 @@ class Api {
         return ([for (final n in r.data['data'] as List) AppNotification.fromJson(n as Map<String, dynamic>)], r.data['page']['nextCursor'] as String?);
       });
   Future<int> unreadCount() => _wrap(() async => (await _dio.get('/notifications/unread-count')).data['count'] as int);
-  Future<void> markRead([List<String>? ids]) => _wrap(() async => _dio.post('/notifications/read', data: {'ids': ?ids}));
+  /// [upTo] : une alerte complétée après cette date reste non lue.
+  Future<void> markRead([List<String>? ids, DateTime? upTo]) => _wrap(() async => _dio.post('/notifications/read', data: {'ids': ?ids, 'upTo': ?upTo?.toUtc().toIso8601String()}));
+  Future<List<PieceChange>> changes() => _wrap(() async => [for (final c in (await _dio.get('/notifications/changes')).data['data'] as List) PieceChange.fromJson(c as Map<String, dynamic>)]);
+  Future<void> markSeen(List<String> outfitIds) => _wrap(() async => _dio.post('/notifications/seen', data: {'outfitIds': outfitIds}));
 
   Future<List<CollectionInfo>> collections() => _wrap(() async {
         final r = await _dio.get('/me/collections');

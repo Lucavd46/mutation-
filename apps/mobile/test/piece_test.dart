@@ -124,7 +124,7 @@ class _Api extends Api {
   @override
   Future<int> unreadCount() async => 1;
   @override
-  Future<void> markRead([List<String>? ids]) async {}
+  Future<void> markRead([List<String>? ids, DateTime? upTo]) async {}
 }
 
 AppNotification _news({bool record = true, String? handle = 'nadia', int count = 1, String type = 'piece_survival'}) => AppNotification.fromJson({

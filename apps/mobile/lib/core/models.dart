@@ -385,6 +385,26 @@ class AppNotification {
       );
 }
 
+/// « Depuis ta dernière visite » (D-070) : une pièce, ses branches inédites. Tout ce qui arrive ici est consultable par le lecteur.
+class PieceChange {
+  PieceChange({required this.originId, required this.name, required this.alertIds, required this.branches});
+  final String originId, name;
+  final Set<String> alertIds;
+  final List<ChangeBranch> branches;
+  /// Compté sur ce qui est réellement affichable, jamais sur un total annoncé.
+  int get styles => branches.fold(0, (n, b) => n + b.steps.length);
+  factory PieceChange.fromJson(Map<String, dynamic> j) => PieceChange(
+        originId: j['originItemId'] as String, name: j['garment']['name'] as String, alertIds: {...(j['alertIds'] as List).cast<String>()},
+        branches: [for (final b in j['branches'] as List) (
+          before: b['lastSeen'] == null ? null : Outfit.fromJson(b['lastSeen'] as Map<String, dynamic>),
+          latest: Outfit.fromJson(b['latest'] as Map<String, dynamic>), stopped: b['stopped'] == true,
+          steps: [for (final s in b['steps'] as List) (outfitId: s['outfitId'] as String, generation: s['generation'] as int, handle: s['author']['handle'] as String)],
+        )],
+      );
+}
+typedef ChangeStep = ({String outfitId, int generation, String handle});
+typedef ChangeBranch = ({Outfit? before, Outfit latest, bool stopped, List<ChangeStep> steps});
+
 class CollectionInfo {
   CollectionInfo({required this.id, required this.title, required this.itemsCount, required this.isPublic});
   final String id, title;

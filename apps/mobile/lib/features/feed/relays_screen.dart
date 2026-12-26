@@ -6,7 +6,7 @@ import '../../core/models.dart';
 import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
-import '../../widgets/flat_lay.dart';
+import '../../widgets/piece_in_outfit.dart';
 import '../../widgets/ui.dart';
 import '../builder/keep_chooser.dart' show neededLabel, stillNeeded;
 
@@ -141,11 +141,7 @@ class _RelaysState extends ConsumerState<RelaysScreen> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SizedBox(width: 124, child: AspectRatio(aspectRatio: 9 / 16, child: Semantics(
-          label: '${g.name}, sur la tenue de @${o.author?.handle ?? 'anonyme'}', excludeSemantics: true,
-          child: FlatLay(pieces: [for (final p in o.pieces) Piece(garment: p.garment, isInherited: p.garment.id == g.id)], placements: o.placements, compact: true, marks: false,
-              dimmed: {for (final p in o.pieces) if (p.garment.id != g.id) p.garment.id}),
-        ))),
+        PieceInOutfit(outfit: o, garmentId: g.id, width: 124),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(g.name, style: MuText.h2),

@@ -10,6 +10,7 @@
 | 04 Trois looks | `looks_test.dart` |
 | 05 Deux variantes | `variants_test.dart`, `variants.e2e.spec.ts` |
 | 06 Pièce à reprendre | `relays.e2e.spec.ts`, `relays_test.dart`, `docs/SIMULATION_RELAIS.md` (simulation) |
+| 07 Depuis ta dernière visite | `changes.e2e.spec.ts`, `changes_test.dart` |
 
 Un parcours sous Linux n'est pas une preuve Android.
 

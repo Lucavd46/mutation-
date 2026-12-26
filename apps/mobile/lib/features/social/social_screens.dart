@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/ui.dart';
 import '../piece/piece_screen.dart' show pieceRoute;
+import 'changes_card.dart';
 import 'collections_screen.dart' show RetryMessage;
 import 'outfit_actions.dart';
 import 'paged_outfits.dart';
@@ -52,6 +53,11 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
   int _pages = 1, _reads = 0;
   bool _loadingMore = false;
   Object? _error, _moreError;
+  // « Depuis ta dernière visite » (D-070).
+  List<PieceChange> _changes = const [], _newer = const [];
+  final _reading = <String>{}, _unsent = <String>{};
+  int _changeReads = 0;
+  bool _shown = false;
 
   @override
   void initState() {
@@ -59,9 +65,64 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
     _load();
   }
 
+  /// Entrer dans l'onglet ouvre une nouvelle visite : ce qui a été vu, supprimé ou bloqué entre-temps n'est plus affiché.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final shown = Visibility.of(context);
+    if (shown && !_shown && _items != null) _loadChanges();
+    _shown = shown;
+  }
+
+  /// En arrière-plan ([keep]), une carte en cours de lecture reste en place ; la suite est proposée par un bouton.
+  Future<void> _loadChanges({bool keep = false}) async {
+    final read = ++_changeReads;
+    try {
+      await _sendSeen();
+      final fresh = await ref.read(apiProvider).changes();
+      if (!mounted || read != _changeReads) return;
+      setState(() {
+        if (!keep) _reading.clear();
+        final kept = [for (final c in _changes) if (_reading.contains(c.originId)) c];
+        final known = {for (final c in kept) for (final b in c.branches) for (final s in b.steps) s.outfitId};
+        _newer = [for (final c in fresh) if (_reading.contains(c.originId) && c.branches.any((b) => b.steps.any((s) => !known.contains(s.outfitId)))) c];
+        _changes = [...kept, ...fresh.where((c) => !_reading.contains(c.originId))];
+      });
+    } catch (_) {
+      // Hors ligne ou serveur plus ancien : les alertes ordinaires suffisent. Une nouvelle visite n'affiche rien de périmé.
+      if (mounted && read == _changeReads && !keep) setState(() { _changes = const []; _newer = const []; });
+    }
+  }
+
+  void _showNewer(PieceChange c) => setState(() {
+        _changes = [for (final x in _changes) x.originId == c.originId ? c : x];
+        _newer = [for (final x in _newer) if (x.originId != c.originId) x];
+      });
+
+  Future<void> _seen(Iterable<String> ids) async {
+    _unsent.addAll(ids);
+    try {
+      await _sendSeen();
+      if (mounted) ref.read(unreadProvider.notifier).refresh();
+    } catch (_) {} // renvoyé à la prochaine lecture
+  }
+
+  Future<void> _sendSeen() async {
+    final ids = _unsent.take(100).toList();
+    if (ids.isEmpty) return;
+    await ref.read(apiProvider).markSeen(ids);
+    _unsent.removeAll(ids);
+  }
+
+  Future<void> _openPiece(String route) async {
+    await context.push(route);
+    if (mounted) unawaited(_loadChanges()); // une personne a pu être bloquée depuis
+  }
+
   /// Relit la première page. En arrière-plan ([keep]), les pages plus anciennes déjà lues restent en place.
   Future<void> _load({bool keep = false}) async {
     final read = ++_reads;
+    unawaited(_loadChanges(keep: keep));
     if (_items == null && _error != null) setState(() => _error = null);
     try {
       final (list, next) = await ref.read(apiProvider).notifications();
@@ -108,10 +169,13 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
 
   Future<void> _readAll() async {
     try {
-      await ref.read(apiProvider).markRead();
+      // Jusqu'à la plus récente affichée : ce qui arrive pendant la lecture reste à lire.
+      await ref.read(apiProvider).markRead(null, _items!.first.createdAt);
       if (!mounted) return;
+      _reading.clear();
+      unawaited(_loadChanges());
       setState(() { for (final n in _items!) { n.read = true; } });
-      ref.read(unreadProvider.notifier).set(0);
+      ref.read(unreadProvider.notifier).refresh();
     } catch (e) {
       if (mounted) showError(context, e);
     }
@@ -120,12 +184,12 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
   Future<void> _open(AppNotification n) async {
     if (!n.read) {
       setState(() => n.read = true);
-      ref.read(apiProvider).markRead([n.id]).then((_) => ref.read(unreadProvider.notifier).refresh(), onError: (_) {});
+      ref.read(apiProvider).markRead([n.id], n.createdAt).then((_) => ref.read(unreadProvider.notifier).refresh(), onError: (_) {});
     }
     if (n.type == 'new_follower' || n.type == 'follow_request') {
       if (n.actor != null) await context.push('/user/${n.actor!.id}');
     } else if (n.type == 'piece_survival' && n.pieceId != null) {
-      await context.push(pieceRoute(n.pieceId!, n.lineageOutfitId));
+      await _openPiece(pieceRoute(n.pieceId!, n.lineageOutfitId));
     } else if (n.lineageOutfitId != null) {
       await context.push('/lineage/${n.lineageOutfitId}');
     }
@@ -134,8 +198,10 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(unreadProvider, (prev, next) { if (prev != next) _load(keep: true); });
-    final items = _items;
-    final unread = items?.where((n) => !n.read).length ?? 0;
+    final told = {for (final c in _changes) ...c.alertIds};
+    final items = _items?.where((n) => !told.contains(n.id)).toList();
+    final unread = _items?.where((n) => !n.read).length ?? 0;
+    final head = _changes.isEmpty ? 0 : 1;
     return Column(children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
@@ -156,7 +222,7 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
           onRefresh: _load,
           child: items == null
               ? ListView(children: [Padding(padding: const EdgeInsets.all(32), child: _error == null ? const Center(child: CircularProgressIndicator(color: MuColors.acc)) : RetryMessage(_error!, onRetry: _load))])
-              : items.isEmpty
+              : items.isEmpty && _changes.isEmpty
                   ? ListView(padding: const EdgeInsets.all(32), children: [
                       const Text('Rien pour l\'instant. Publie une tenue : chaque mutation, abonnement et réaction arrivera ici.', style: MuText.sm, textAlign: TextAlign.center),
                       if (widget.onFeed != null) ...[
@@ -165,9 +231,16 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
                       ],
                     ])
                   : ListView.separated(
-                      itemCount: items.length + (_cursor == null ? 0 : 1),
+                      itemCount: head + items.length + (_cursor == null ? 0 : 1),
                       separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (_, i) {
+                      itemBuilder: (_, at) {
+                        if (at < head) {
+                          return ChangesSection(
+                            changes: _changes, newer: _newer, reading: _reading,
+                            onRead: (id) => setState(() => _reading.add(id)), onNewer: _showNewer, onSeen: _seen, onOpen: _openPiece,
+                          );
+                        }
+                        final i = at - head;
                         if (i >= items.length - 3 && _cursor != null && !_loadingMore && _moreError == null) scheduleMicrotask(_more);
                         if (i == items.length) {
                           return Padding(

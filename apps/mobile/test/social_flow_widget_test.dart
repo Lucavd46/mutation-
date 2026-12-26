@@ -116,7 +116,7 @@ class _Api extends Api {
   @override
   Future<int> unreadCount() async => 0;
   @override
-  Future<void> markRead([List<String>? ids]) async => _write('markRead');
+  Future<void> markRead([List<String>? ids, DateTime? upTo]) async => _write('markRead');
   @override
   Future<Map<String, dynamic>> currentDrop() async => {
         'id': 'd', 'date': '2026-12-24', 'status': 'live', 'serverNow': '2026-12-24T19:00:00Z', 'endsAt': '2026-12-25T17:30:00Z',

@@ -16,6 +16,7 @@ import { NotificationsService } from '../social/notifications';
 import { AuthUser, CurrentUser, IgnoresToken, Public } from './auth.guard';
 import { jwtSecret } from './secret';
 import { Mailer } from './mailer';
+import { mails } from './mails';
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -23,7 +24,10 @@ export const DELETION_DAYS = 30;
 const CODE_MIN = 15;
 /** Sans I, L, O, U : rien à confondre en recopiant le code. 32^8 = 40 bits, et 5 essais. */
 const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+const NOBODY = '00000000-0000-0000-0000-000000000000';
 const FORGOT: Rule = { name: 'password-forgot', max: 5, windowMs: 15 * MIN, by: 'ip' };
+/** Une adresse ne se fait pas inonder, et le quota quotidien du fournisseur ne s'épuise pas sur un seul compte. */
+const FORGOT_DAY: Rule = { name: 'password-forgot-day', max: 10, windowMs: DAY, by: 'ip' };
 const RESET: Rule = { name: 'password-reset', max: 10, windowMs: 15 * MIN, by: 'ip' };
 
 const codeHash = (userId: string, code: string) => createHmac('sha256', jwtSecret()).update(`reset:${userId}:${code}`).digest('hex');
@@ -40,7 +44,9 @@ export class AccountService {
   /** Rien n'attend la recherche du compte ni l'envoi : la réponse ne dit pas si l'e-mail est connu. */
   forgot(emailRaw: string, ip: string) {
     const email = emailRaw.trim().toLowerCase();
+    this.limiter.check(FORGOT_DAY, email);
     for (const who of [`${ip}|${email}`, email]) { this.limiter.check(FORGOT, who); this.limiter.count(FORGOT, who); }
+    this.limiter.count(FORGOT_DAY, email);
     void this.sendCode(email).catch((e) => new Logger('Compte').error(`Code non créé : ${(e as Error).message}`));
   }
 
@@ -50,10 +56,7 @@ export class AccountService {
     const code = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
     const fresh = { codeHash: codeHash(user.id, code), attempts: 5, expiresAt: new Date(Date.now() + CODE_MIN * MIN), createdAt: new Date() };
     await this.db.passwordReset.upsert({ where: { userId: user.id }, create: { userId: user.id, ...fresh }, update: fresh });
-    await this.mailer.send({
-      to: email, subject: 'Ton code MUTATION',
-      text: `Ton code pour choisir un nouveau mot de passe : ${code.slice(0, 4)}-${code.slice(4)}\n\nIl est valable ${CODE_MIN} minutes et ne sert qu'une fois.\nSi tu n'as rien demandé, ignore ce message : ton mot de passe ne change pas.\n`,
-    });
+    await this.mailer.send(mails.resetCode(email, `${code.slice(0, 4)}-${code.slice(4)}`, CODE_MIN));
   }
 
   async reset(emailRaw: string, codeRaw: string, newPassword: string, ip: string) {
@@ -61,22 +64,23 @@ export class AccountService {
     this.limiter.check(RESET, ip);
     this.limiter.count(RESET, ip);
     const user = await this.db.user.findUnique({ where: { email }, select: { id: true, status: true } });
-    if (!user || user.status === 'SUSPENDED') throw badCode();
+    // Compte inconnu : même travail que pour un code faux, le temps de réponse ne dit rien non plus.
+    const id = user && user.status !== 'SUSPENDED' ? user.id : NOBODY;
     // Essai décompté avant la comparaison : des essais simultanés ne dépassent pas la limite.
     const [row] = await this.db.$queryRaw<{ code_hash: string }[]>`
       UPDATE password_resets SET attempts = attempts - 1
-       WHERE user_id = ${user.id}::uuid AND attempts > 0 AND expires_at > now() RETURNING code_hash`;
-    const given = codeHash(user.id, normalizeCode(codeRaw));
+       WHERE user_id = ${id}::uuid AND attempts > 0 AND expires_at > now() RETURNING code_hash`;
+    const given = codeHash(id, normalizeCode(codeRaw));
     if (!row || !timingSafeEqual(Buffer.from(row.code_hash), Buffer.from(given))) throw badCode();
     const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
     await this.db.$transaction(async (tx) => {
-      const used = await tx.passwordReset.deleteMany({ where: { userId: user.id, codeHash: given } });
+      const used = await tx.passwordReset.deleteMany({ where: { userId: id, codeHash: given } });
       if (!used.count) throw badCode(); // même code envoyé deux fois en même temps
-      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
-      await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.user.update({ where: { id }, data: { passwordHash } });
+      await tx.session.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
     });
     this.limiter.reset(LOGIN_FAILURES, `${ip}|${email}`);
-    void this.mailer.send({ to: email, subject: 'Ton mot de passe MUTATION a changé', text: 'Ton mot de passe vient d\'être changé et tous tes appareils ont été déconnectés.\nSi ce n\'est pas toi, demande tout de suite un nouveau code depuis l\'écran de connexion.\n' });
+    void this.mailer.send(mails.passwordChanged(email));
   }
 
   // ---------------------------------------------------------------- suppression du compte
@@ -92,9 +96,7 @@ export class AccountService {
       return count;
     });
     if (!done) throw new Problem(409, 'ACCOUNT_PENDING_DELETION', 'Suppression déjà demandée');
-    if (user.email) {
-      void this.mailer.send({ to: user.email, subject: 'Suppression de ton compte MUTATION', text: `Ton compte n'est plus visible. Il sera effacé définitivement le ${longDate(deletionScheduledFor)}.\nPour le garder, connecte-toi avant cette date et choisis « Rétablir mon compte ».\n` });
-    }
+    if (user.email) void this.mailer.send(mails.deletionScheduled(user.email, longDate(deletionScheduledFor)));
     return { scheduledFor: deletionScheduledFor.toISOString() };
   }
 }
@@ -107,7 +109,7 @@ export class AccountService {
 export class AccountPurge implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Purge');
   private timers: NodeJS.Timeout[] = [];
-  constructor(private readonly db: PrismaService, private readonly outfits: OutfitsService, private readonly notes: NotificationsService) {}
+  constructor(private readonly db: PrismaService, private readonly outfits: OutfitsService, private readonly notes: NotificationsService, private readonly mailer: Mailer) {}
 
   onApplicationBootstrap() {
     if (process.env.NODE_ENV === 'test') return;
@@ -119,20 +121,26 @@ export class AccountPurge implements OnApplicationBootstrap, OnModuleDestroy {
   /** Renvoie le nombre de comptes effacés. */
   async run(): Promise<number> {
     await this.db.passwordReset.deleteMany({ where: { expiresAt: { lt: new Date() } } });
-    const due = await this.db.user.findMany({ where: { status: 'PENDING_DELETION', deletionScheduledFor: { lte: new Date() } }, select: { id: true }, orderBy: { deletionScheduledFor: 'asc' } });
+    const due = await this.db.user.findMany({ where: { status: 'PENDING_DELETION', deletionScheduledFor: { lte: new Date() } }, select: { id: true, email: true }, orderBy: { deletionScheduledFor: 'asc' } });
     let done = 0;
-    for (const { id } of due) {
-      try { await this.purge(id); done++; } catch (e) { this.log.error(`Compte ${id} non effacé, nouvel essai plus tard : ${(e as Error).message}`); }
+    for (const { id, email } of due) {
+      try {
+        if (!await this.purge(id)) continue; // une autre instance vient de le faire
+        done++;
+        if (email) void this.mailer.send(mails.accountErased(email));
+      } catch (e) { this.log.error(`Compte ${id} non effacé, nouvel essai plus tard : ${(e as Error).message}`); }
     }
     if (done) this.log.log(`${done} compte(s) effacé(s)`);
     return done;
   }
 
-  private async purge(userId: string) {
+  private async purge(userId: string): Promise<boolean> {
     // Les plus récentes d'abord : une mutation de sa propre tenue part avant elle, sans laisser de fantôme.
     const mine = await this.db.outfit.findMany({ where: { authorId: userId }, select: { id: true }, orderBy: [{ generation: 'desc' }, { publishedAt: 'desc' }] });
     for (const o of mine) await this.outfits.erase(userId, o.id, 'ACCOUNT_DELETED');
     const files = await retryOnConflict(() => this.db.$transaction(async (tx) => {
+      const [still] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
+      if (!still) return null;
       await tx.$queryRaw`SELECT 1 AS ok FROM garments WHERE owner_id = ${userId}::uuid ORDER BY id FOR UPDATE`;
       // Photos de dressing : effacées partout. Une pièce encore portée par d'autres garde sa place, sans image ni nom.
       const worn: Prisma.GarmentWhereInput = { ownerId: userId, outfitItems: { some: {} } };
@@ -151,8 +159,10 @@ export class AccountPurge implements OnApplicationBootstrap, OnModuleDestroy {
       await tx.$queryRaw`SELECT user_purge(${userId}::uuid, true) AS key`;
       return uploads.map((u) => u.storageKey);
     }, TX));
+    if (!files) return false;
     eraseFiles(files);
     rmSync(join(UPLOAD_DIR, 'u', userId), { recursive: true, force: true });
+    return true;
   }
 }
 

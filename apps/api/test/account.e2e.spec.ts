@@ -21,11 +21,25 @@ let db: Db;
 let purge: Purge;
 let G: any[] = [];
 let smtp: Server;
-const mails: { to: string; body: string }[] = [];
+const mails: { to: string; subject: string; text: string; html: string; raw: string }[] = [];
 const run = Date.now().toString(36);
 let n = 0;
 type User = { id: string; token: string; refresh: string; handle: string; email: string };
 
+/** Ce qu'une messagerie affiche : objet et parties décodés. */
+function parse(to: string, raw: string) {
+  const bytes = (s: string) => s.replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const utf8 = (s: string) => Buffer.from(s, 'latin1').toString('utf8');
+  const part = (type: string) => {
+    const m = new RegExp(`Content-Type: text/${type}[^]*?Content-Transfer-Encoding: (\\S+)\\n\\n([^]*?)\\n----`).exec(raw);
+    if (!m) return '';
+    return m[1] === 'base64' ? Buffer.from(m[2], 'base64').toString('utf8') : m[1] === 'quoted-printable' ? utf8(bytes(m[2].replace(/=\n/g, ''))) : m[2];
+  };
+  const subject = /^Subject: ([^]*?)\n(?! )/m.exec(raw)![1].replace(/\n /g, '')
+    .replace(/=\?UTF-8\?B\?(.*?)\?=/gi, (_, x) => Buffer.from(x, 'base64').toString('utf8'))
+    .replace(/=\?UTF-8\?Q\?(.*?)\?=/gi, (_, x) => utf8(bytes(x.replace(/_/g, ' '))));
+  return { to, subject, text: part('plain'), html: part('html'), raw };
+}
 /** Serveur SMTP minimal : assez pour que le vrai client y dépose ses messages. */
 function smtpServer() {
   return createServer((s) => {
@@ -37,7 +51,7 @@ function smtpServer() {
       for (let i = buf.indexOf('\r\n'); i >= 0; i = buf.indexOf('\r\n')) {
         const line = buf.slice(0, i); buf = buf.slice(i + 2);
         if (data !== null) {
-          if (line === '.') { mails.push({ to, body: data }); data = null; s.write('250 ok\r\n'); } else data += `${line}\n`;
+          if (line === '.') { mails.push(parse(to, data)); data = null; s.write('250 ok\r\n'); } else data += `${line}\n`;
         } else if (/^EHLO|^HELO/i.test(line)) s.write('250 test\r\n');
         else if (/^RCPT TO:<(.+)>/i.test(line)) { to = /<(.+?)>/.exec(line)![1]; s.write('250 ok\r\n'); }
         else if (/^DATA/i.test(line)) { data = ''; s.write('354 go\r\n'); }
@@ -78,8 +92,8 @@ const remove = (u: User, password = PWD) => call('DELETE', '/me', u.token, { pas
 const expire = (u: User) => db.user.update({ where: { id: u.id }, data: { deletionScheduledFor: new Date(Date.now() - 1000) } });
 async function mailTo(u: User, subject: string) {
   for (let i = 0; i < 100; i++) {
-    const m = mails.filter((x) => x.to === u.email && x.body.includes(`Subject: ${subject}`)).pop();
-    if (m) return m.body;
+    const m = mails.filter((x) => x.to === u.email && x.subject === subject).pop();
+    if (m) return m;
     await new Promise((r) => setTimeout(r, 30));
   }
   throw new Error(`Pas de message « ${subject} » pour ${u.email}`);
@@ -87,7 +101,7 @@ async function mailTo(u: User, subject: string) {
 async function askCode(u: User) {
   mails.length = 0;
   ok(await call('POST', '/auth/password/forgot', undefined, { email: u.email.toUpperCase() }), 202);
-  return /passe : ([0-9A-Z]{4}-[0-9A-Z]{4})/.exec(await mailTo(u, 'Ton code MUTATION'))![1];
+  return /^([0-9A-Z]{4}-[0-9A-Z]{4})$/m.exec((await mailTo(u, 'Ton code MUTATION')).text)![1];
 }
 const reset = (email: string, code: string, newPassword = 'nouveau-mot-de-passe') => call('POST', '/auth/password/reset', undefined, { email, code, newPassword });
 
@@ -125,7 +139,7 @@ describe('Mot de passe oublié', () => {
     ok(await login(u, 'nouveau-mot-de-passe'), 200);
     expect((await call('POST', '/auth/refresh', undefined, { refreshToken: u.refresh })).status).toBe(401);
     expect((await reset(u.email, code, 'encore-un-autre-mdp')).body.code).toBe('RESET_CODE_INVALID');
-    await mailTo(u, 'Ton mot de passe MUTATION a =?UTF-8?').catch(() => mailTo(u, '=?UTF-8?'));
+    await mailTo(u, 'Ton mot de passe MUTATION a changé');
     expect((await db.passwordReset.count({ where: { userId: u.id } }))).toBe(0);
   });
 
@@ -161,6 +175,79 @@ describe('Mot de passe oublié', () => {
     expect(twice.map((r) => r.status).sort()).toEqual([204, 422]);
     expect((await call('POST', '/auth/password/reset', undefined, { email: u.email, code: second, newPassword: 'court' })).status).toBe(400);
   });
+
+  it('valable 15 minutes, pour son compte seulement, et plus jamais après un changement', async () => {
+    const [u, other] = await many(2);
+    const code = await askCode(u);
+    const row = () => db.passwordReset.findUniqueOrThrow({ where: { userId: u.id } });
+    expect(Math.round(((await row()).expiresAt.getTime() - Date.now()) / 60_000)).toBe(15);
+    await askCode(other);
+    expect((await reset(other.email, code)).body.code).toBe('RESET_CODE_INVALID');
+    // Une seconde avant l'échéance il sert encore ; une seconde après, non.
+    await db.passwordReset.update({ where: { userId: u.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    expect((await reset(u.email, code)).body.code).toBe('RESET_CODE_INVALID');
+    ok(await login(u), 200);
+    await db.passwordReset.update({ where: { userId: u.id }, data: { expiresAt: new Date(Date.now() + 1000) } });
+    ok(await reset(u.email, code), 204);
+    // Même en remettant la ligne en base à la main, le code consommé a disparu.
+    expect(await db.passwordReset.count({ where: { userId: u.id } })).toBe(0);
+    expect((await reset(u.email, code)).status).toBe(422);
+    // Un code périmé est balayé avec la purge.
+    await askCode(u);
+    await db.passwordReset.update({ where: { userId: u.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    await purge.run();
+    expect(await db.passwordReset.count({ where: { userId: u.id } })).toBe(0);
+  });
+
+  it('ni la réponse ni le temps de réponse ne disent si un e-mail a un compte', async () => {
+    const u = await register();
+    const raw = (url: string, body: unknown) => app.inject({ method: 'POST', url: `/v1${url}`, payload: body as any });
+    const same = async (url: string, body: (email: string) => unknown) => {
+      const [a, b] = [await raw(url, body(u.email)), await raw(url, body(`absent_${run}@test.invalid`))];
+      const keep = (r: typeof a) => ({ status: r.statusCode, body: r.body, headers: Object.keys(r.headers).sort(), length: r.headers['content-length'] });
+      expect(keep(a)).toEqual(keep(b));
+      // Mesures alternées, médianes : l'écart doit rester sous le bruit d'un réseau local.
+      const t: [number[], number[]] = [[], []];
+      for (let i = 0; i < 40; i++) for (const [k, email] of [u.email, `absent${i}_${run}@test.invalid`].entries()) { const s = performance.now(); await raw(url, body(email)); t[k].push(performance.now() - s); }
+      const median = (x: number[]) => x.sort((m, n) => m - n)[x.length >> 1];
+      return Math.abs(median(t[0]) - median(t[1]));
+    };
+    const gaps = {
+      demande: await same('/auth/password/forgot', (email) => ({ email })),
+      code: await same('/auth/password/reset', (email) => ({ email, code: '0000-0000', newPassword: 'nouveau-mot-de-passe' })),
+      connexion: await same('/auth/login', (email) => ({ email, password: 'pas-le-bon-mdp' })),
+    };
+    console.info('Écart médian (ms)', JSON.stringify(gaps));
+    expect(gaps.demande).toBeLessThan(5);
+    expect(gaps.code).toBeLessThan(5);
+    expect(gaps.connexion).toBeLessThan(15); // argon2 des deux côtés
+  });
+
+  it('messages : aux couleurs de MUTATION, lisibles sans HTML, sans rien de distant ni code sur l\'écran verrouillé', async () => {
+    const u = await register();
+    const code = await askCode(u);
+    const m = await mailTo(u, 'Ton code MUTATION');
+    expect(m.html).toContain(code);
+    expect(m.html).toContain('MUTATION');
+    expect(m.html).not.toMatch(/https?:|src=|url\(|<a /i);
+    expect(m.subject).not.toContain(code);
+    expect(/<div style="display:none[^>]*>([^<]*)/.exec(m.html)![1]).not.toContain(code);
+    expect(m.raw).toMatch(/^Auto-Submitted: auto-generated$/m);
+    expect(m.text).toMatch(/15 minutes/);
+  });
+
+  it('SMTP_URL : chiffrement imposé hors de la machine, configuration refusée sans dévoiler la clé', () => {
+    const { smtpOptions } = createRequire(import.meta.url)('../dist/auth/mailer');
+    expect(smtpOptions('smtp://mail:1025')).toEqual({ url: 'smtp://mail:1025', host: 'mail:1025' });
+    expect(smtpOptions('smtps://moi%40exemple.fr:cle@smtp-relay.brevo.com:465').host).toBe('smtp-relay.brevo.com:465');
+    expect(smtpOptions('smtp://moi%40exemple.fr:cle@smtp-relay.brevo.com:587').url).toMatch(/requireTLS=true$/);
+    for (const bad of ['smtp-relay.brevo.com', 'https://moi:cle-secrete@smtp-relay.brevo.com']) {
+      let message = '';
+      try { smtpOptions(bad); } catch (e) { message = (e as Error).message; }
+      expect(message).toMatch(/SMTP_URL/);
+      expect(message).not.toContain('cle-secrete');
+    }
+  });
 });
 
 describe('Suppression du compte', () => {
@@ -173,7 +260,7 @@ describe('Suppression du compte', () => {
     mails.length = 0;
     const { scheduledFor } = ok(await remove(u), 202);
     expect(Math.round((new Date(scheduledFor).getTime() - Date.now()) / 86400000)).toBe(30);
-    expect((await mailTo(u, 'Suppression de ton compte MUTATION'))).toMatch(/connecte-toi/);
+    expect((await mailTo(u, 'Suppression de ton compte MUTATION')).text).toMatch(/connecte-toi/);
     expect((await call('GET', '/me', u.token)).status).toBe(401);
     expect((await call('GET', '/feed', u.token)).status).toBe(401);
     expect((await call('POST', '/auth/refresh', undefined, { refreshToken: u.refresh })).status).toBe(403);
@@ -186,6 +273,7 @@ describe('Suppression du compte', () => {
     expect([pending.status, pending.body.code, pending.body.scheduledFor]).toEqual([403, 'ACCOUNT_PENDING_DELETION', scheduledFor]);
     const back = ok(await login(u, PWD, { cancelDeletion: true }), 200);
     expect(back.me.pendingDeletionAt).toBeNull();
+    await mailTo(u, 'Ton compte MUTATION est rétabli');
     ok(await call('GET', `/outfits/${look.id}`, other.token), 200);
     await purge.run();
     ok(await login(u), 200);
@@ -213,7 +301,11 @@ describe('Suppression du compte', () => {
     await expire(u);
     expect((await login(u, PWD, { cancelDeletion: true })).body.code).toBe('INVALID_CREDENTIALS'); // trop tard
     // Deux instances en même temps.
+    mails.length = 0;
     await Promise.all([purge.run(), purge.run()]);
+    await mailTo(u, 'Ton compte MUTATION est effacé');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(mails.filter((m) => m.to === u.email)).toHaveLength(1); // un seul message, même à deux
 
     expect(await db.user.count({ where: { id: u.id } })).toBe(0);
     for (const f of [worn.file, unused.file, join(uploads, 'u', u.id)]) expect(existsSync(f)).toBe(false);

@@ -9,14 +9,20 @@ services:
   api:
     build: ./apps/api
     restart: unless-stopped
-    depends_on: { db: { condition: service_healthy } }
+    depends_on: { db: { condition: service_healthy }, mail: { condition: service_started } }
     environment:
       DATABASE_URL: postgresql://mutation:mutation@db:5432/mutation
       # Vide : un secret aléatoire est créé au premier démarrage et gardé dans le volume `secrets`.
       JWT_SECRET: ${JWT_SECRET:-}
-      # Vide : aucun e-mail n'est envoyé, le code « mot de passe oublié » s'affiche dans `docker compose logs api`.
-      SMTP_URL: ${SMTP_URL:-}
-      MAIL_FROM: ${MAIL_FROM:-}
+      # Par défaut, tout arrive dans Mailpit : http://localhost:8025, aucun vrai envoi. Pour Brevo : voir .env.example.
+      SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
+      MAIL_FROM: "${MAIL_FROM:-MUTATION <no-reply@mutation.invalid>}"
     ports: ["0.0.0.0:3000:3000"]
     volumes: [uploads:/data/uploads, secrets:/data/secrets]
+  # Boîte de réception de test. Ses messages contiennent des codes de connexion : visible depuis ce PC seulement, pas sur le Wi-Fi.
+  mail:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    environment: { MP_DISABLE_VERSION_CHECK: "true" }
+    ports: ["127.0.0.1:8025:8025"]
 volumes: { db: {}, uploads: {}, secrets: {} }

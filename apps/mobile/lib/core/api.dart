@@ -19,6 +19,8 @@ class ApiError implements Exception {
         'AGE_BELOW_MINIMUM' => 'MUTATION est ouvert à partir de 15 ans.',
         'INVALID_CREDENTIALS' => 'E-mail ou mot de passe incorrect.',
         'PASSWORD_INCORRECT' => 'Mot de passe incorrect.',
+        'SIGNUP_CODE_INVALID' => 'Code faux ou expiré. Vérifie-le, ou demande-en un nouveau.',
+        'SIGNUP_REPLACED' => 'Une autre inscription a été faite avec cette adresse. Reviens au formulaire et valide-le de nouveau.',
         'RESET_CODE_INVALID' => 'Code faux ou expiré. Vérifie-le, ou demande-en un nouveau.',
         'ACCOUNT_PENDING_DELETION' => 'La suppression de ce compte est déjà demandée.',
         'LINEAGE_NOT_FOUND' => 'Aucune lignée ouverte avec ce code.',
@@ -201,20 +203,31 @@ class Api {
     }
   }
 
-  Future<Me> register({required String email, required String password, required String handle, required String birthDate, required List<String> universes}) =>
+  /// null : le serveur attend le code envoyé par e-mail (D-061), à donner à `confirmSignup`.
+  Future<Me?> register({required String email, required String password, required String handle, required String birthDate, required List<String> universes}) =>
       _wrap(() async {
         final r = await _dio.post('/auth/register', data: {
           'email': email, 'password': password, 'handle': handle, 'birthDate': birthDate,
           'acceptedTermsVersion': '2026-12', 'locale': 'fr', 'universes': universes,
         });
-        await _saveTokens(r.data['tokens'] as Map<String, dynamic>);
-        return Me.fromJson(r.data['me'] as Map<String, dynamic>);
+        return r.statusCode == 202 ? null : _open(r.data as Map<String, dynamic>);
       });
+
+  /// Le mot de passe prouve que l'inscription confirmée est bien celle de cet appareil. `handle` : si le premier a été pris entre-temps.
+  Future<Me> confirmSignup(String email, String code, String password, {String? handle}) => _wrap(() async =>
+      _open((await _dio.post('/auth/register/confirm', data: {'email': email, 'code': code, 'password': password, 'handle': ?handle})).data as Map<String, dynamic>));
+
+  /// Même réponse qu'une inscription attende ou non.
+  Future<void> resendSignupCode(String email) => _wrap(() async => _dio.post('/auth/register/resend', data: {'email': email}));
+
+  Future<Me> _open(Map<String, dynamic> session) async {
+    await _saveTokens(session['tokens'] as Map<String, dynamic>);
+    return Me.fromJson(session['me'] as Map<String, dynamic>);
+  }
 
   Future<Me> login(String email, String password, {bool cancelDeletion = false}) => _wrap(() async {
         final r = await _dio.post('/auth/login', data: {'email': email, 'password': password, if (cancelDeletion) 'cancelDeletion': true});
-        await _saveTokens(r.data['tokens'] as Map<String, dynamic>);
-        return Me.fromJson(r.data['me'] as Map<String, dynamic>);
+        return _open(r.data as Map<String, dynamic>);
       });
 
   Future<void> logout() async {

@@ -8,6 +8,7 @@ import 'core/session.dart';
 import 'core/theme.dart';
 import 'features/auth/account_screens.dart';
 import 'features/auth/auth_screens.dart';
+import 'features/auth/confirm_screen.dart';
 import 'features/auth/offline_screen.dart';
 import 'features/auth/welcome_screen.dart';
 import 'features/builder/builder_screen.dart';
@@ -50,7 +51,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       if (session.hasError) return loc == '/offline' ? null : '/offline'; // serveur injoignable, pas déconnecté
       final loggedIn = session.value != null;
-      const authPages = {'/welcome', '/login', '/register', '/forgot'};
+      const authPages = {'/welcome', '/login', '/register', '/confirm', '/forgot'};
       // D-022 : le fil et l'arbre sont ouverts aux invités ; le compte n'est demandé qu'au moment de créer ou muter.
       if (loc == '/splash' || loc == '/offline') return loggedIn ? '/' : '/welcome';
       if (!loggedIn && (loc.startsWith('/mutate/') || loc == '/saves' || loc == '/wardrobe' || loc == '/progress' || loc.startsWith('/collections') || loc == '/blocked')) {
@@ -58,6 +59,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (!loggedIn && loc == '/account/delete') return '/welcome';
       if (loggedIn && authPages.contains(loc)) return '/';
+      // Écran rouvert sans l'inscription en mémoire (app relancée) : on repart du formulaire.
+      if (loc == '/confirm' && state.extra is! PendingSignup) return authRoute('/register', state.uri.queryParameters['next']);
       return null;
     },
     routes: [
@@ -66,6 +69,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/offline', builder: (_, _) => const OfflineScreen()),
       GoRoute(path: '/login', builder: (_, s) => LoginScreen(next: s.uri.queryParameters['next'])),
       GoRoute(path: '/register', builder: (_, s) => RegisterScreen(next: s.uri.queryParameters['next'])),
+      GoRoute(path: '/confirm', builder: (_, s) => ConfirmEmailScreen(signup: s.extra! as PendingSignup, next: s.uri.queryParameters['next'])),
       GoRoute(path: '/forgot', builder: (_, s) => ForgotPasswordScreen(next: s.uri.queryParameters['next'], email: s.extra is String ? s.extra! as String : '')),
       GoRoute(path: '/account/delete', builder: (_, _) => const DeleteAccountScreen()),
       // Un état d'accueil par compte : fil, studio, alertes et profil repartent de zéro quand le compte change.

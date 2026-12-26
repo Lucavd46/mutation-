@@ -8,6 +8,10 @@ import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/date.dart';
 import '../../widgets/ui.dart';
+import 'confirm_screen.dart';
+
+/// Même règle que le serveur (HANDLE_RE).
+final kHandleRe = RegExp(r'^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,22}[a-z0-9])$');
 
 const kUniverses = <(String, String)>[
   ('streetwear', 'Streetwear'), ('y2k', 'Y2K'), ('archive', 'Archive'), ('opium', 'Opium'), ('skate', 'Skate'),
@@ -40,6 +44,9 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
   final _universes = <String>[];
   bool _terms = false, _busy = false, _showPwd = false;
   String? _universeError;
+  /// Inscription envoyée, code pas encore saisi : revenir ici par erreur n'oblige pas à en demander un autre.
+  PendingSignup? _pending;
+  bool get _codeWaits => _pending != null && !_pending!.expired && _pending!.email == _email.text.trim();
 
   bool get _typed => [_email, _handle, _pwd, _birth].any((c) => c.text.isNotEmpty) || _universes.isNotEmpty;
 
@@ -59,6 +66,11 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     if (quit == true && mounted) context.canPop() ? context.pop() : context.go('/welcome');
   }
 
+  Future<void> _enterCode() async {
+    await context.push(authRoute('/confirm', widget.next), extra: _pending);
+    if (mounted) setState(() {}); // le bouton du code dépend du temps restant
+  }
+
   Future<void> _submit() async {
     final valid = _form.currentState!.validate();
     setState(() => _universeError = _universes.isEmpty ? 'Choisis au moins un univers.' : null);
@@ -67,10 +79,15 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     setState(() => _busy = true);
     final router = GoRouter.of(context), api = ref.read(apiProvider), next = widget.next; // l'écran peut être remplacé dès que la session s'ouvre
     try {
-      await ref.read(sessionProvider.notifier).register(
+      final opened = await ref.read(sessionProvider.notifier).register(
             email: _email.text.trim(), password: _pwd.text, handle: _handle.text.trim().toLowerCase(),
             birthDate: _birth.text.trim(), universes: _universes,
           );
+      if (!opened) {
+        _pending = PendingSignup(email: _email.text.trim(), password: _pwd.text, handle: _handle.text.trim().toLowerCase());
+        if (mounted) _enterCode();
+        return;
+      }
       TextInput.finishAutofillContext();
       await openAfterAuth(router, api, next);
     } catch (e) {
@@ -107,7 +124,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
               key: const Key('register.handle'), controller: _handle, autocorrect: false,
               textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.newUsername],
               decoration: const InputDecoration(labelText: 'PSEUDO', prefixText: '@'), style: MuText.body,
-              validator: (v) => RegExp(r'^[a-z0-9](?:[a-z0-9._]{1,22}[a-z0-9])$').hasMatch(v?.trim().toLowerCase() ?? '')
+              validator: (v) => kHandleRe.hasMatch(v?.trim().toLowerCase() ?? '')
                   ? null : '3 à 24 caractères : lettres, chiffres, . et _',
             ),
             const SizedBox(height: 12),
@@ -156,6 +173,10 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             )),
             const SizedBox(height: 24),
             MuButton('Créer mon compte', key: const Key('register.submit'), loading: _busy, onPressed: _submit),
+            if (_codeWaits) ...[
+              const SizedBox(height: 12),
+              MuButton('Saisir le code reçu', key: const Key('register.code'), primary: false, onPressed: _busy ? null : _enterCode),
+            ],
           ])),
         ),
       ),

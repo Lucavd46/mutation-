@@ -17,7 +17,7 @@ class FirstTryApi extends Api {
   String? account;
   int mutations = 0;
   String visibility = 'public';
-  bool jeanWithdrawn = false, closed = false;
+  bool jeanWithdrawn = false, closed = false, looks = false;
   String? mine;
   ApiError? refuse;
   final sent = <(String, String, String?)>[];
@@ -51,7 +51,11 @@ class FirstTryApi extends Api {
   @override
   Future<Map<String, dynamic>> currentDrop() async => throw ApiError(404, 'x', 'x');
   @override
-  Future<List<Garment>> catalog() async => [for (final (id, f) in [('hood', 'TOP'), ('cargo', 'BOTTOM'), ('boots', 'FOOTWEAR'), ('tee', 'TOP')]) Garment.fromJson(_g(id, f))];
+  Future<List<Garment>> catalog() async => looks ? [
+    for (final c in ['noir', 'blanc', 'bleu', 'gris']) for (final (f, n) in [('TOP', 'haut'), ('BOTTOM', 'bas'), ('FOOTWEAR', 'pied')])
+      Garment.fromJson({..._g('$n-$c', f), 'colors': [c], 'universes': [c == 'noir' || c == 'bleu' ? 'opium' : 'skate']}),
+    Garment.fromJson(_g('tee', 'TOP')),
+  ] : [for (final (id, f) in [('hood', 'TOP'), ('cargo', 'BOTTOM'), ('boots', 'FOOTWEAR'), ('tee', 'TOP')]) Garment.fromJson(_g(id, f))];
   @override
   Future<List<Draft>> drafts() async => [];
   @override

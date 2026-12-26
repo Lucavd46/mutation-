@@ -71,7 +71,7 @@ class KeepCanvas extends ConsumerWidget {
           if (kept != null)
             for (final f in stillNeeded(kept!))
               Align(
-                alignment: Alignment(0, switch (f) { Family.bottom => 0.1, Family.footwear => 0.8, _ => -0.62 }),
+                alignment: Alignment(0, switch (f) { Family.bottom => 0.1, Family.footwear => 0.92, _ => -0.62 }),
                 child: IgnorePointer(child: ColoredBox(color: MuColors.bg, child: MuTag('${neededLabel(f)} ?', color: MuColors.tx))),
               ),
         ]);

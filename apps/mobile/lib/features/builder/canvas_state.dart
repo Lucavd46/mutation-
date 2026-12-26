@@ -151,6 +151,19 @@ class CanvasModel {
     }
   }
 
+  /// Pose un look entier : les pièces communes gardent leur place, les autres prennent celle du modèle.
+  /// Une seule étape d'annulation.
+  bool applyLook(List<Garment> pieces) => attempt(() {
+        final ids = {for (final g in pieces) g.id};
+        for (final g in garments) {
+          if (!ids.contains(g.id)) remove(g.id, record: false);
+        }
+        for (final g in pieces) {
+          add(g, record: false);
+        }
+        selectedId = null;
+      });
+
   static int _layer(Garment g) => const [Family.bottom, Family.top, Family.outerwear, Family.footwear, Family.accessory].indexOf(g.family);
 
   /// Échange une pièce contre une autre au même endroit : centre, rotation, calque et taille relative conservés.
@@ -239,6 +252,9 @@ class CanvasModel {
           p.rotation = r.abs() < 4 ? 0 : r;
         }
       });
+
+  /// Milieu de la partie visible au milieu de la largeur : la hauteur, la taille et l'angle ne bougent pas.
+  bool center(String id) => _change(id, (p) => p.x += 0.5 - visibleBounds(p).center.dx);
 
   bool setScale(String id, double s) => _change(id, (p) => p.scale = s.clamp(CanvasBounds.minScale, CanvasBounds.maxScale));
 

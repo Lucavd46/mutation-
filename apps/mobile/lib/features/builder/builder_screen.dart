@@ -22,17 +22,22 @@ import 'canvas_state.dart';
 import 'draft_saver.dart';
 import 'garment_search.dart';
 import 'keep_chooser.dart';
+import 'looks.dart';
+import 'looks_sheet.dart';
 import 'rules.dart';
 
 /// Fit Builder : sélection de pièces + canvas 9:16 éditable (déplacement, taille, rotation, calques,
 /// verrouillage, annuler/rétablir, modèles), brouillons serveur et export PNG. Avec [parentId] : écran
 /// MUTATION — on garde exactement 1 pièce principale du parent, puis on compose le reste.
 class BuilderScreen extends ConsumerStatefulWidget {
-  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId, this.draftId, this.keepId, this.guided = false});
+  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId, this.draftId, this.keepId, this.guided = false, this.ideas = false});
   final String? parentId;
 
   /// Premier essai guidé : l'aperçu avant / après précède la publication.
   final bool guided;
+
+  /// Ouvrir tout de suite les trois looks.
+  final bool ideas;
 
   /// Brouillon de mutation à reprendre (ouvert depuis CRÉER).
   final String? draftId;
@@ -101,6 +106,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _cancelTimers();
     WidgetsBinding.instance.removeObserver(this);
     _caption.dispose();
+    _page.dispose();
     super.dispose();
   }
 
@@ -135,7 +141,26 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       }
     } catch (e) {
       if (mounted) setState(() => _loadError = e);
+      return;
     }
+    if (!widget.ideas || !mounted || _kept == null || _closed || _canvas.items.length > 1) return;
+    try {
+      await _openLooks(await ref.read(catalogProvider.future));
+    } catch (_) {} // catalogue injoignable : le studio propose déjà de réessayer
+  }
+
+  /// « Proposer trois looks » : calcul local. Rien n'est enregistré ni publié tant que rien n'est essayé.
+  Future<void> _openLooks(List<Garment> catalog) async {
+    if (!mounted) return;
+    final locked = {for (final p in _canvas.items) if (p.locked) p.garment.id};
+    final look = await showLooks(context, kept: _kept,
+      propose: (seed) => proposeLooks(catalog: catalog, current: _selected, kept: _kept, parent: _parent, locked: locked, seed: seed),
+      again: (look, f, seed) => reroll(look, f, catalog: catalog, kept: _kept, parent: _parent, seed: seed),
+    );
+    if (look == null || !mounted) return;
+    if (_canvas.applyLook(look.pieces)) _edit(() {});
+    if (_page.hasClients) _page.jumpTo(0);
+    _snack('Look posé. « Annuler » rend ta tenue d\'avant.');
   }
 
   void _adopt((String, String) drop) {
@@ -213,10 +238,23 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   }
 
   /// Outil sur la pièce sélectionnée : une étape d'annulation, seulement si l'opération a changé quelque chose.
-  void _tool(bool Function(String id) op) {
+  /// [record] faux : suite d'un même appui long, qui ne compte que pour une annulation. Renvoie vrai si la pièce a bougé.
+  bool _tool(bool Function(String id) op, {bool record = true}) {
     final id = _canvas.selectedId;
-    if (id == null) return;
-    if (_canvas.attempt(() => op(id))) _edit(() {});
+    if (id == null || !_canvas.attempt(() => op(id), record: record)) return false;
+    _edit(() {});
+    return true;
+  }
+
+  /// Sélection : le canvas et les outils reviennent en haut, la pièce reste visible au-dessus d'eux (B-057).
+  final _page = ScrollController();
+  bool _expanded = false;
+  void _select(String? id) {
+    setState(() {
+      _canvas.selectedId = id;
+      if (id == null) _expanded = false;
+    });
+    if (id != null && _page.hasClients && _page.offset > 0) _page.jumpTo(0);
   }
 
   // ---------- Brouillons ----------
@@ -596,10 +634,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     ));
   }
 
-  Widget _compose(AsyncValue<List<Garment>> catalog, RuleCheck rc) {
+  Widget _compose(AsyncValue<List<Garment>> catalog, RuleCheck rc) => LayoutBuilder(builder: (_, room) {
     final screenH = MediaQuery.sizeOf(context).height;
-    final regionH = (screenH * 0.40).clamp(150.0, 400.0);
     final sel = _canvas.selected;
+    final normalH = (screenH * 0.40).clamp(150.0, 400.0);
+    // Agrandi : toute la place au-dessus des outils et de la barre du bas.
+    final regionH = sel != null && _expanded ? math.max(normalH, room.maxHeight - _toolsH - 76) : normalH;
     final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
     final available = source.asData?.value;
     final studio = Column(children: [
@@ -651,7 +691,24 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         ]),
       ),
       if (sel != null) _pieceToolbar(sel),
-      _RulesBar(rc: rc),
+      Container(
+        color: MuColors.s1,
+        child: Row(children: [
+          Expanded(child: _RulesBar(rc: rc)),
+          Semantics(button: true, label: 'Proposer trois looks', excludeSemantics: true, onTap: catalog.hasValue ? () => _openLooks(catalog.value!) : null, child: InkWell(
+            key: const Key('builder.looks'),
+            onTap: catalog.hasValue ? () => _openLooks(catalog.value!) : null,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.auto_awesome_outlined, size: 18, color: catalog.hasValue ? MuColors.acc : MuColors.tx3),
+                const SizedBox(width: 6),
+                Text('3 LOOKS', style: MuText.mono.copyWith(color: catalog.hasValue ? MuColors.acc : MuColors.tx3)),
+              ]),
+            ),
+          )),
+        ]),
+      ),
       Row(children: [
         Expanded(child: _FamilyTabs(
           value: _wardrobeTab ? null : _tab,
@@ -726,12 +783,13 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     return Column(children: [
       Expanded(
         child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
-          child: SizedBox(height: math.max(bounds.maxHeight, regionH + 300), child: studio),
+          controller: _page,
+          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel == null ? 0 : _toolsH) + 300), child: studio),
         )),
       ),
       bar,
     ]);
-  }
+  });
 
   /// Canvas 9:16 : un doigt déplace la pièce, deux doigts règlent taille et rotation.
   /// Chaque geste a son équivalent dans la barre d'outils et dans les actions TalkBack.
@@ -751,7 +809,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         Positioned.fill(
           child: Semantics(
             label: 'Canvas de la tenue, format 9:16',
-            child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => setState(() => _canvas.selectedId = null)),
+            child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _select(null)),
           ),
         ),
         if (_selected.isEmpty) Center(child: Text('CHOISIS TES PIÈCES ↓', style: MuText.mono.copyWith(color: MuColors.tx))),
@@ -825,7 +883,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   Widget _pieceHandle(Placement p, Size size, Piece piece, bool reduce) {
     final id = p.garment.id;
     final selected = _canvas.selectedId == id;
-    void select() => setState(() => _canvas.selectedId = id);
+    void select() => _select(id);
     void nudge(double dx, double dy) => _tool((i) => _canvas.moveBy(i, dx, dy));
     final rect = FlatLay.rectFor(p, size);
     // Zone de toucher : le vêtement, pas le carré transparent de sa photo, qui captait les pièces voisines. 48 dp au moins.
@@ -839,6 +897,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         angle: p.rotation * math.pi / 180,
         child: Stack(children: [Positioned.fromRect(rect: touch.shift(const Offset(pad, pad)), child: Semantics(
           key: Key('canvas.$id'),
+          // Ordre de lecture : celui de la tenue, pas celui des calques, qui change à chaque retouche.
+          sortKey: OrdinalSortKey(_selected.indexWhere((g) => g.id == id).toDouble()),
           button: true,
           selected: selected,
           label: '${p.garment.name}${piece.isInherited ? ', pièce héritée' : ''}${p.locked ? ', verrouillée' : ''}',
@@ -864,7 +924,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
               },
               child: AnimatedContainer(
                 duration: reduce ? Duration.zero : const Duration(milliseconds: 140),
-                decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.tx : Colors.transparent, width: 1.5)),
+                // Liseré clair doublé de sombre et coins pleins : lisible sur une photo très sombre comme sur un haut blanc.
+                decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.bg : Colors.transparent, width: 3)),
+                foregroundDecoration: selected ? const _SelectionFrame() : null,
                 child: p.locked && selected
                     ? const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 14, color: MuColors.tx))
                     : null,
@@ -876,35 +938,121 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     );
   }
 
-  /// Barre d'outils de la pièce sélectionnée, en bas de zone du pouce (boutons 52 dp).
+  static const _toolsH = 146.0;
+
+  /// Commandes de la pièce sélectionnée, toutes visibles : une touche, un pas ; un appui long répète.
+  /// Tout ce que font un ou deux doigts sur le canvas se fait ici sans glisser.
   Widget _pieceToolbar(Placement p) {
     final id = p.garment.id;
     final free = !p.locked;
     final isKept = id == _kept?.id;
-    final n = CanvasBounds.nudge;
+    const n = CanvasBounds.nudge;
+    Widget step(String key, IconData icon, String label, bool Function(String id) op) => Expanded(child: _HoldBtn(
+          key: Key('tool.$key'), icon: icon, label: label, onStep: free ? (first) => _tool(op, record: first) : null));
+    Widget once(String key, IconData icon, String label, VoidCallback? onPressed) =>
+        Expanded(child: Center(child: _ToolBtn(icon, label, key: Key('tool.$key'), onPressed: onPressed)));
     return Container(
       key: const Key('builder.toolbar'),
-      height: 56,
+      height: _toolsH,
       decoration: const BoxDecoration(color: MuColors.s2, border: Border(top: BorderSide(color: MuColors.line2), bottom: BorderSide(color: MuColors.line2))),
-      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 4), children: [
-        _ToolBtn(Icons.close, 'Fermer les outils', key: const Key('tool.close'), onPressed: () => setState(() => _canvas.selectedId = null)),
-        _ToolBtn(Icons.delete_outline, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', key: const Key('tool.remove'),
-            onPressed: isKept ? null : () => _edit(() => _canvas.remove(id))),
-        _ToolBtn(p.locked ? Icons.lock : Icons.lock_open, p.locked ? 'Déverrouiller' : 'Verrouiller', key: const Key('tool.lock'),
-            onPressed: () => _edit(() => _canvas.toggleLock(id))),
-        _ToolBtn(Icons.remove, 'Réduire', key: const Key('tool.smaller'), onPressed: free ? () => _tool((i) => _canvas.scaleBy(i, 1 / CanvasBounds.scaleStep)) : null),
-        _ToolBtn(Icons.add, 'Agrandir', key: const Key('tool.bigger'), onPressed: free ? () => _tool((i) => _canvas.scaleBy(i, CanvasBounds.scaleStep)) : null),
-        _ToolBtn(Icons.rotate_left, 'Pivoter de −15°', key: const Key('tool.rotL'), onPressed: free ? () => _tool((i) => _canvas.rotateBy(i, -CanvasBounds.rotateStep)) : null),
-        _ToolBtn(Icons.rotate_right, 'Pivoter de +15°', key: const Key('tool.rotR'), onPressed: free ? () => _tool((i) => _canvas.rotateBy(i, CanvasBounds.rotateStep)) : null),
-        _ToolBtn(Icons.flip_to_back, 'Calque vers l\'arrière', key: const Key('tool.back'), onPressed: free ? () => _tool((i) => _canvas.shiftLayer(i, -1)) : null),
-        _ToolBtn(Icons.flip_to_front, 'Calque vers l\'avant', key: const Key('tool.front'), onPressed: free ? () => _tool((i) => _canvas.shiftLayer(i, 1)) : null),
-        _ToolBtn(Icons.arrow_back, 'Déplacer à gauche', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, -n, 0)) : null),
-        _ToolBtn(Icons.arrow_upward, 'Déplacer vers le haut', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, 0, -n)) : null),
-        _ToolBtn(Icons.arrow_downward, 'Déplacer vers le bas', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, 0, n)) : null),
-        _ToolBtn(Icons.arrow_forward, 'Déplacer à droite', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, n, 0)) : null),
-      ]),
+      child: FocusTraversalGroup(child: Column(children: [
+        SizedBox(height: 48, child: Row(children: [
+          const SizedBox(width: 12),
+          Expanded(child: Semantics(
+            liveRegion: true,
+            child: Text('${p.garment.name}${isKept ? ' · HÉRITÉE' : ''}${p.locked ? ' · VERROUILLÉE' : ''}', key: const Key('tool.name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.h2),
+          )),
+          _ToolBtn(_expanded ? Icons.close_fullscreen : Icons.open_in_full, _expanded ? 'Réduire le canvas' : 'Agrandir le canvas', key: const Key('tool.expand'),
+              onPressed: () => setState(() => _expanded = !_expanded)),
+          _ToolBtn(Icons.close, 'Fermer les outils', key: const Key('tool.close'), onPressed: () => _select(null)),
+        ])),
+        SizedBox(height: 48, child: Row(children: [
+          step('left', Icons.arrow_back, 'Déplacer à gauche', (i) => _canvas.moveBy(i, -n, 0)),
+          step('up', Icons.arrow_upward, 'Déplacer vers le haut', (i) => _canvas.moveBy(i, 0, -n)),
+          step('down', Icons.arrow_downward, 'Déplacer vers le bas', (i) => _canvas.moveBy(i, 0, n)),
+          step('right', Icons.arrow_forward, 'Déplacer à droite', (i) => _canvas.moveBy(i, n, 0)),
+          step('smaller', Icons.remove, 'Réduire', (i) => _canvas.scaleBy(i, 1 / CanvasBounds.scaleStep)),
+          step('bigger', Icons.add, 'Agrandir', (i) => _canvas.scaleBy(i, CanvasBounds.scaleStep)),
+        ])),
+        SizedBox(height: 48, child: Row(children: [
+          step('rotL', Icons.rotate_left, 'Pivoter de −15°', (i) => _canvas.rotateBy(i, -CanvasBounds.rotateStep)),
+          step('rotR', Icons.rotate_right, 'Pivoter de +15°', (i) => _canvas.rotateBy(i, CanvasBounds.rotateStep)),
+          once('center', Icons.align_horizontal_center, 'Recentrer la pièce', free ? () => _tool(_canvas.center) : null),
+          once('back', Icons.flip_to_back, 'Calque vers l\'arrière', free ? () => _tool((i) => _canvas.shiftLayer(i, -1)) : null),
+          once('front', Icons.flip_to_front, 'Calque vers l\'avant', free ? () => _tool((i) => _canvas.shiftLayer(i, 1)) : null),
+          once('lock', p.locked ? Icons.lock : Icons.lock_open, p.locked ? 'Déverrouiller' : 'Verrouiller', () => _edit(() => _canvas.toggleLock(id))),
+          once('remove', Icons.delete_outline, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', isKept ? null : () => _edit(() => _canvas.remove(id))),
+        ])),
+      ])),
     );
   }
+}
+
+/// Cadre de sélection : liseré clair et coins épais, au-dessus d'un liseré sombre.
+class _SelectionFrame extends Decoration {
+  const _SelectionFrame();
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _SelectionPainter();
+}
+
+class _SelectionPainter extends BoxPainter {
+  @override
+  void paint(Canvas c, Offset offset, ImageConfiguration configuration) {
+    final r = (offset & configuration.size!).deflate(1);
+    c.drawRect(r, Paint()..color = MuColors.tx..style = PaintingStyle.stroke..strokeWidth = 1.5);
+    final corner = Paint()..color = MuColors.tx;
+    for (final o in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
+      c.drawRect(Rect.fromCenter(center: o, width: 7, height: 7), corner);
+    }
+  }
+}
+
+/// Commande qui répète tant que le doigt reste posé : le premier pas compte pour une annulation, la suite non.
+/// S'arrête au relâchement, à la sortie du bouton, à l'annulation du geste ou à la borne.
+class _HoldBtn extends StatefulWidget {
+  const _HoldBtn({super.key, required this.icon, required this.label, required this.onStep});
+  final IconData icon;
+  final String label;
+  final bool Function(bool first)? onStep;
+  @override
+  State<_HoldBtn> createState() => _HoldBtnState();
+}
+
+class _HoldBtnState extends State<_HoldBtn> {
+  Timer? _timer;
+  bool _held = false;
+
+  void _down(PointerDownEvent _) {
+    _held = false;
+    if (widget.onStep == null) return;
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 450), () {
+      _held = true;
+      if (!(widget.onStep?.call(true) ?? false)) return;
+      _timer = Timer.periodic(const Duration(milliseconds: 110), (t) { if (!(widget.onStep?.call(false) ?? false)) t.cancel(); });
+    });
+  }
+
+  void _stop([_]) => _timer?.cancel();
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: _down,
+        onPointerUp: _stop,
+        onPointerCancel: _stop,
+        onPointerMove: (e) { if (!(Offset.zero & context.size!).inflate(12).contains(e.localPosition)) _stop(); },
+        // L'infobulle s'ouvrait à l'appui long, qui sert ici à répéter ; son texte reste lu par TalkBack.
+        child: Center(child: TooltipTheme(
+          data: const TooltipThemeData(triggerMode: TooltipTriggerMode.manual),
+          child: _ToolBtn(widget.icon, widget.label, onPressed: widget.onStep == null ? null : () { if (!_held) widget.onStep!(true); }),
+        )),
+      );
 }
 
 /// Prend la main dès 8 dp quand un doigt est sur une pièce : sinon la page, qui défile sur les écrans moins hauts,

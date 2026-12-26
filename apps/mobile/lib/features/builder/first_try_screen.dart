@@ -22,8 +22,8 @@ class _FirstTryState extends ConsumerState<FirstTryScreen> {
   late Future<Outfit> _outfit = ref.read(apiProvider).outfit(widget.outfitId);
   Garment? _kept;
 
-  void _go() {
-    final route = Uri(path: '/mutate/${widget.outfitId}', queryParameters: {'keep': _kept!.id, 'guided': '1'}).toString();
+  void _go({bool ideas = false}) {
+    final route = Uri(path: '/mutate/${widget.outfitId}', queryParameters: {'keep': _kept!.id, 'guided': '1', if (ideas) 'ideas': '1'}).toString();
     if (ref.read(sessionProvider).value == null) {
       unawaited(context.push(authRoute('/register', route)));
     } else {
@@ -77,6 +77,8 @@ class _FirstTryState extends ConsumerState<FirstTryScreen> {
           ]), key: const Key('try.needed'), style: MuText.body)),
           const SizedBox(height: 10),
           MuButton('Composer moi-même', key: const Key('try.compose'), onPressed: _go),
+          const SizedBox(height: 8),
+          MuButton('Voir trois idées', key: const Key('try.ideas'), primary: false, onPressed: () => _go(ideas: true)),
         ]),
       ),
     ]);

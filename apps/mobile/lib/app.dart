@@ -88,6 +88,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         draftId: s.uri.queryParameters['draftId'],
         keepId: s.uri.queryParameters['keep'],
         guided: s.uri.queryParameters['guided'] == '1',
+        ideas: s.uri.queryParameters['ideas'] == '1',
       )),
       GoRoute(path: '/try/:id', builder: (_, s) => FirstTryScreen(outfitId: s.pathParameters['id']!)),
       GoRoute(path: '/piece/:id', builder: (_, s) => PieceScreen(pieceId: s.pathParameters['id']!, through: s.uri.queryParameters['through'])),

@@ -9,9 +9,7 @@ import '../../core/theme.dart';
 import '../../widgets/date.dart';
 import '../../widgets/ui.dart';
 import 'confirm_screen.dart';
-
-/// Même règle que le serveur (HANDLE_RE).
-final kHandleRe = RegExp(r'^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,22}[a-z0-9])$');
+import 'register_fields.dart';
 
 const kUniverses = <(String, String)>[
   ('streetwear', 'Streetwear'), ('y2k', 'Y2K'), ('archive', 'Archive'), ('opium', 'Opium'), ('skate', 'Skate'),
@@ -42,7 +40,7 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController(), _handle = TextEditingController(), _pwd = TextEditingController(), _birth = TextEditingController();
   final _universes = <String>[];
-  bool _terms = false, _busy = false, _showPwd = false;
+  bool _terms = false, _busy = false, _showPwd = false, _tried = false, _termsMissing = false;
   String? _universeError;
   /// Inscription envoyée, code pas encore saisi : revenir ici par erreur n'oblige pas à en demander un autre.
   PendingSignup? _pending;
@@ -66,6 +64,8 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
     if (quit == true && mounted) context.canPop() ? context.pop() : context.go('/welcome');
   }
 
+  void _accept(bool v) => setState(() { _terms = v; if (v) _termsMissing = false; });
+
   Future<void> _enterCode() async {
     await context.push(authRoute('/confirm', widget.next), extra: _pending);
     if (mounted) setState(() {}); // le bouton du code dépend du temps restant
@@ -73,15 +73,18 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     final valid = _form.currentState!.validate();
-    setState(() => _universeError = _universes.isEmpty ? 'Choisis au moins un univers.' : null);
-    if (!valid || _universes.isEmpty) return;
-    if (!_terms) return showError(context, 'Accepte les conditions pour continuer.');
+    setState(() {
+      _tried = true;
+      _universeError = _universes.isEmpty ? 'Choisis au moins un univers.' : null;
+      _termsMissing = !_terms;
+    });
+    if (!valid || _universes.isEmpty || !_terms) return;
     setState(() => _busy = true);
     final router = GoRouter.of(context), api = ref.read(apiProvider), next = widget.next; // l'écran peut être remplacé dès que la session s'ouvre
     try {
       final opened = await ref.read(sessionProvider.notifier).register(
             email: _email.text.trim(), password: _pwd.text, handle: _handle.text.trim().toLowerCase(),
-            birthDate: _birth.text.trim(), universes: _universes,
+            birthDate: readBirthDate(_birth.text).iso!, universes: _universes,
           );
       if (!opened) {
         _pending = PendingSignup(email: _email.text.trim(), password: _pwd.text, handle: _handle.text.trim().toLowerCase());
@@ -105,7 +108,8 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
         child: Form(
           key: _form,
           onChanged: () => setState(() {}), // la demande de confirmation dépend de la saisie
-          autovalidateMode: AutovalidateMode.onUserInteraction,
+          // Avant le premier envoi, un champ n'est signalé que lorsqu'on le quitte ; ensuite, à chaque frappe.
+          autovalidateMode: _tried ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
           // Champs gardés montés hors écran : sinon `Form` ne valide pas ceux du haut.
           child: AutofillGroup(child: ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(2000), padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), children: [
             const AuthHeader('NOUVEAU COMPTE', 'REJOINS\nLE LAB'),
@@ -114,32 +118,31 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             MuButton('J\'ai déjà un compte', key: const Key('register.login'), primary: false, onPressed: _busy ? null : () => context.pushReplacement(authRoute('/login', widget.next))),
             const SizedBox(height: 20),
             TextFormField(
-              key: const Key('register.email'), controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false,
+              key: const Key('register.email'), autovalidateMode: AutovalidateMode.onUnfocus, controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false,
               textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.email],
               decoration: const InputDecoration(labelText: 'E-MAIL'), style: MuText.body,
               validator: (v) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v?.trim() ?? '') ? null : 'E-mail invalide',
             ),
             const SizedBox(height: 12),
             TextFormField(
-              key: const Key('register.handle'), controller: _handle, autocorrect: false,
+              key: const Key('register.handle'), autovalidateMode: AutovalidateMode.onUnfocus, controller: _handle, autocorrect: false,
               textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.newUsername],
-              decoration: const InputDecoration(labelText: 'PSEUDO', prefixText: '@'), style: MuText.body,
-              validator: (v) => kHandleRe.hasMatch(v?.trim().toLowerCase() ?? '')
-                  ? null : '3 à 24 caractères : lettres, chiffres, . et _',
+              decoration: const InputDecoration(labelText: 'PSEUDO', prefixText: '@', errorMaxLines: 3), style: MuText.body,
+              validator: (v) => handleProblem(v ?? ''),
             ),
             const SizedBox(height: 12),
             TextFormField(
-              key: const Key('register.password'), controller: _pwd, obscureText: !_showPwd,
+              key: const Key('register.password'), autovalidateMode: AutovalidateMode.onUnfocus, controller: _pwd, obscureText: !_showPwd,
               textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.newPassword],
               decoration: InputDecoration(labelText: 'MOT DE PASSE (10 CARACTÈRES MIN.)', suffixIcon: PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), style: MuText.body,
               validator: (v) => (v ?? '').length >= 10 ? null : '10 caractères minimum',
             ),
             const SizedBox(height: 12),
             TextFormField(
-              key: const Key('register.birth'), controller: _birth, keyboardType: TextInputType.datetime, textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(labelText: 'DATE DE NAISSANCE (AAAA-MM-JJ)', helperText: 'Contrôle d\'âge uniquement (15 ans min.). Seuls l\'année et le mois sont gardés.', helperMaxLines: 2),
+              key: const Key('register.birth'), autovalidateMode: AutovalidateMode.onUnfocus, controller: _birth, keyboardType: TextInputType.datetime, textInputAction: TextInputAction.done, inputFormatters: const [BirthDateFormatter()],
+              decoration: const InputDecoration(labelText: 'DATE DE NAISSANCE (JJ/MM/AAAA)', helperText: 'Contrôle d\'âge uniquement (15 ans min.). Seuls l\'année et le mois sont gardés.', helperMaxLines: 2, errorMaxLines: 3),
               style: MuText.body,
-              validator: (v) => RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(v?.trim() ?? '') && DateTime.tryParse(v!.trim()) != null ? null : 'Format AAAA-MM-JJ',
+              validator: (v) => readBirthDate(v ?? '').problem,
             ),
             const SizedBox(height: 24),
             Text('TES UNIVERS · ${_universes.length}/3', key: const Key('register.universes'), style: MuText.mono),
@@ -165,12 +168,14 @@ class _RegisterState extends ConsumerState<RegisterScreen> {
             const SizedBox(height: 20),
             MergeSemantics(child: InkWell(
               key: const Key('register.terms'),
-              onTap: () => setState(() => _terms = !_terms),
+              onTap: () => _accept(!_terms),
               child: Row(children: [
-                Checkbox(value: _terms, onChanged: (v) => setState(() => _terms = v ?? false), activeColor: MuColors.acc, checkColor: MuColors.onAcc, shape: const RoundedRectangleBorder()),
+                Checkbox(value: _terms, onChanged: (v) => _accept(v ?? false), isError: _termsMissing, activeColor: MuColors.acc, checkColor: MuColors.onAcc, shape: const RoundedRectangleBorder()),
                 const Expanded(child: Text('J\'accepte les conditions d\'utilisation (version 2026-12).', style: MuText.sm)),
               ]),
             )),
+            if (_termsMissing)
+              Padding(padding: const EdgeInsets.only(top: 4), child: Semantics(liveRegion: true, child: Text('Accepte les conditions pour continuer.', key: const Key('register.termsError'), style: MuText.sm.copyWith(color: MuColors.red)))),
             const SizedBox(height: 24),
             MuButton('Créer mon compte', key: const Key('register.submit'), loading: _busy, onPressed: _submit),
             if (_codeWaits) ...[

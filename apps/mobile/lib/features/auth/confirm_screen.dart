@@ -8,7 +8,8 @@ import '../../core/next_route.dart';
 import '../../core/session.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
-import 'auth_screens.dart' show AuthHeader, kHandleRe;
+import 'auth_screens.dart' show AuthHeader;
+import 'register_fields.dart';
 
 /// Inscription qui attend son code. En mémoire seulement : le mot de passe ne va ni dans une adresse d'écran ni sur le disque.
 class PendingSignup {
@@ -41,6 +42,7 @@ class ConfirmEmailScreen extends ConsumerStatefulWidget {
 class _ConfirmState extends ConsumerState<ConfirmEmailScreen> {
   final _code = TextEditingController();
   late final _handle = TextEditingController(text: _s.handle);
+  final _errorBox = GlobalKey();
   Timer? _tick;
   bool _busy = false, _askHandle = false;
   String? _problem;
@@ -78,22 +80,29 @@ class _ConfirmState extends ConsumerState<ConfirmEmailScreen> {
     return 'Code faux. Vérifie-le : encore ${_s.triesLeft} essai${_s.triesLeft > 1 ? 's' : ''}.';
   }
 
+  /// Clavier ouvert sur un petit écran, le message naît sous le bord : on y défile.
+  void _fail(String text) {
+    setState(() => _problem = text);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final box = _errorBox.currentContext;
+      if (box != null) Scrollable.ensureVisible(box, alignment: 1, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     setState(() { _busy = true; _problem = null; });
     try {
       await action();
     } on ApiError catch (e) {
       if (!mounted) return;
-      setState(() {
-        if (e.code == 'HANDLE_TAKEN') _askHandle = true;
-        _problem = switch (e.code) {
-          'SIGNUP_CODE_INVALID' => _refused(),
-          'HANDLE_TAKEN' => 'Ce pseudo vient d\'être pris. Choisis-en un autre : ton code reste valable.',
-          _ => '$e',
-        };
+      if (e.code == 'HANDLE_TAKEN') _askHandle = true;
+      _fail(switch (e.code) {
+        'SIGNUP_CODE_INVALID' => _refused(),
+        'HANDLE_TAKEN' => 'Ce pseudo vient d\'être pris. Choisis-en un autre : ton code reste valable.',
+        _ => '$e',
       });
     } catch (e) {
-      if (mounted) setState(() => _problem = '$e');
+      if (mounted) _fail('$e');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -101,9 +110,9 @@ class _ConfirmState extends ConsumerState<ConfirmEmailScreen> {
 
   void _confirm() {
     if (_busy) return;
-    if (_code.text.replaceAll(RegExp(r'[^0-9A-Za-z]'), '').length != 8) return setState(() => _problem = 'Le code compte 8 caractères.');
+    if (_code.text.replaceAll(RegExp(r'[^0-9A-Za-z]'), '').length != 8) return _fail('Le code compte 8 caractères.');
     final handle = _handle.text.trim().toLowerCase();
-    if (_askHandle && !kHandleRe.hasMatch(handle)) return setState(() => _problem = 'Pseudo : 3 à 24 caractères, lettres, chiffres, . et _');
+    if (_askHandle && handleProblem(handle) != null) return _fail('Pseudo : ${handleProblem(handle)}');
     final router = GoRouter.of(context), api = ref.read(apiProvider), session = ref.read(sessionProvider.notifier), next = widget.next;
     _run(() async {
       await session.confirmSignup(_s.email, _code.text.trim(), _s.password, handle: _askHandle ? handle : null);
@@ -140,7 +149,7 @@ class _ConfirmState extends ConsumerState<ConfirmEmailScreen> {
             TextField(key: const Key('confirm.handle'), controller: _handle, autocorrect: false, textInputAction: TextInputAction.done, style: MuText.body, decoration: const InputDecoration(labelText: 'NOUVEAU PSEUDO', prefixText: '@'), onSubmitted: (_) => _confirm()),
           ],
           if (_problem != null)
-            Padding(padding: const EdgeInsets.only(top: 10), child: Semantics(liveRegion: true, child: Text(_problem!, key: const Key('confirm.error'), style: MuText.sm.copyWith(color: MuColors.red)))),
+            Padding(key: _errorBox, padding: const EdgeInsets.only(top: 10), child: Semantics(liveRegion: true, child: Text(_problem!, key: const Key('confirm.error'), style: MuText.sm.copyWith(color: MuColors.red)))),
           const SizedBox(height: 20),
           MuButton('Créer mon compte', key: const Key('confirm.submit'), loading: _busy, onPressed: _confirm),
           const SizedBox(height: 12),

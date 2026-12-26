@@ -97,6 +97,32 @@ void main() {
     await api.feed();
   });
 
+  test('201 ouvre la session, 202 demande le code : c\'est la réponse qui dit le mode du serveur', () async {
+    final http = await HttpServer.bind('127.0.0.1', 0);
+    addTearDown(() => http.close(force: true));
+    final session = {'tokens': {'accessToken': 'a', 'refreshToken': 'r'}, 'me': {'user': {'id': 'u-neo', 'handle': 'neo', 'displayName': 'neo', 'level': 1, 'rank': 'rookie'}}};
+    var confirm = false;
+    final bodies = <String, Object?>{};
+    http.listen((q) async {
+      bodies[q.uri.path] = jsonDecode(await utf8.decodeStream(q));
+      final wait = q.uri.path.endsWith('/resend') || (confirm && q.uri.path.endsWith('/register'));
+      q.response..statusCode = wait ? 202 : 201..headers.contentType = ContentType.json..write(jsonEncode(wait ? {'confirmationRequired': true} : session));
+      await q.response.close();
+    });
+    final api = Api(baseUrl: 'http://127.0.0.1:${http.port}', store: TokenStore());
+    Future<Me?> register() => api.register(email: 'e@test.invalid', password: 'p', handle: 'neo', birthDate: '2003-04-12', universes: ['skate']);
+    expect((await register())!.user.handle, 'neo');
+    expect(api.accessToken, 'a');
+    await api.clearTokens();
+    confirm = true;
+    expect(await register(), isNull);
+    expect(api.accessToken, isNull);
+    await api.resendSignupCode('e@test.invalid');
+    expect((await api.confirmSignup('e@test.invalid', 'AB12-CD34', 'p')).user.handle, 'neo');
+    expect(bodies['/v1/auth/register/confirm'], {'email': 'e@test.invalid', 'code': 'AB12-CD34', 'password': 'p'});
+    expect(api.accessToken, 'a');
+  });
+
   test('Relances : seulement si le serveur est injoignable, deux au plus', () {
     final net = ApiError(0, 'NETWORK', '');
     expect([networkRetry(0, net), networkRetry(1, net), networkRetry(2, net)], [isNotNull, isNotNull, isNull]);

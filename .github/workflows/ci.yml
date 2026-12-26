@@ -199,14 +199,15 @@ jobs:
           pkill -f GradleDaemon || true
           echo "DUO_APK=$RUNNER_TEMP" >> "$GITHUB_ENV"
       # B-028 : AVD mis en cache (instantané créé une fois, puis réutilisé).
+      # Enregistré avant les essais : après eux, il gardait la taille d'écran imposée par le parcours (B-067).
       - name: Cache de l'AVD
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         id: avd-cache
         with:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-google_apis-x86_64-pixel_6-emu${{ env.EMULATEUR }}
+          key: avd-propre-34-google_apis-x86_64-pixel_6-emu${{ env.EMULATEUR }}
       - name: Créer l'instantané de l'AVD
         if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -220,6 +221,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: echo "Instantané de l'AVD créé."
+      - name: Enregistrer l'AVD intact
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        continue-on-error: true # les trois essais peuvent l'enregistrer en même temps
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-propre-34-google_apis-x86_64-pixel_6-emu${{ env.EMULATEUR }}
       - name: Recevoir les captures sur la boucle locale du runner
         run: nohup python3 scripts/collect_shots.py > /tmp/mutation-shots.log 2>&1 &
       - name: Relever la mémoire du runner (arrêts de l'émulateur, B-058)
@@ -260,7 +270,7 @@ jobs:
           cd apps/mobile/shots
           file *.png | head -100
           if find . -name '*.png' -size -4k | grep .; then echo '::error::Capture vide'; exit 1; fi
-          if [ "${{ matrix.partie }}" = petit ]; then test "$(ls petit-*.png | wc -l)" -ge 50; exit 0; fi
+          if [ "${{ matrix.partie }}" = petit ]; then test "$(ls petit-*.png | wc -l)" -ge 50; file petit-*.png | grep -vE ' 360 x ' && { echo '::error::Capture qui ne vient pas du petit écran'; exit 1; }; exit 0; fi
           if [ "${{ matrix.partie }}" = duo ]; then test "$(ls joueur1-*.png | wc -l)" -eq 9; test "$(ls joueur2-*.png | wc -l)" -eq 8; exit 0; fi
           test -f 00-release-demarrage.png
           test "$(ls | grep -cE '^(01|02|03|04|05|06|07|07b|08|09|10)-')" -eq 11

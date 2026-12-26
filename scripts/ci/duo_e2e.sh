@@ -15,6 +15,7 @@ for i in $(seq 1 120); do
   [ "$i" = 120 ] && { echo "::error::Le second émulateur ne démarre pas"; tail -40 /tmp/emulateur2.log; exit 1; }
   sleep 3
 done
+adb -s emulator-5554 shell wm size reset; adb -s emulator-5554 shell wm density reset # réglages restés dans l'AVD en cache (B-067)
 adb -s emulator-5556 shell wm density 320
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb -s emulator-5556 shell settings put global $s 0.0; done
 adb devices; adb -s emulator-5554 shell wm size; adb -s emulator-5556 shell wm size

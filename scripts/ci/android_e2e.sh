@@ -42,6 +42,8 @@ e2e integration_test/resilience_test.dart
 exit 0
 fi
 
-adb shell wm density 320
-adb shell wm size | grep -q 'Physical size: 720x1280' || { echo "::error::L'écran de l'émulateur ne fait pas 720x1280"; adb shell wm size; exit 1; }
+# Une taille imposée par un essai précédent peut rester dans l'AVD en cache : la tournée se faisait alors en 1080 × 2340 (B-067).
+adb shell wm size reset; adb shell wm density 320; sleep 2
+taille=$(adb shell wm size | tr -d '\r'); echo "$taille"; adb shell wm density
+[ "$taille" = 'Physical size: 720x1280' ] || { echo "::error::L'écran de l'émulateur ne fait pas 720x1280"; exit 1; }
 e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil --dart-define=SHOTS_PREFIX=petit-

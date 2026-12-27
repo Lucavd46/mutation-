@@ -138,7 +138,7 @@ void main() {
       await typeKey(t, 'register.handle', nina);
       await typeKey(t, 'register.password', _password);
       await typeKey(t, 'register.birth', '2003-04-12');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       for (final k in ['register.universe.workwear', 'register.terms', 'register.submit']) { await tapKey(t, k, scroll: true); }
       await pumpUntil(t, key('feed.mode.1'));
 
@@ -148,7 +148,7 @@ void main() {
       await tapKey(t, 'builder.search');
       final lost = <String>[];
       for (final g in catalog) {
-        await t.enterText(key('search.query'), g['name'] as String);
+        await enter(t, key('search.query'), g['name'] as String);
         await t.pump();
         final hit = key('search.garment.${g['id']}');
         // La bonne pièce peut être sous d'autres aux mots voisins.
@@ -159,7 +159,7 @@ void main() {
         if (hit.evaluate().isEmpty) lost.add('${g['name']}');
       }
       expect(lost, isEmpty, reason: 'pièces introuvables par leur nom');
-      await t.enterText(key('search.query'), 'BLOUSON orange');
+      await enter(t, key('search.query'), 'BLOUSON orange');
       await t.pump();
       expect(find.text('Blouson zippé orange'), findsOneWidget);
       await capture(t, '01-recherche-blouson');
@@ -176,7 +176,7 @@ void main() {
       final list = find.byType(Scrollable).first;
       await t.scrollUntilVisible(key('import.name'), 200, scrollable: list);
       await typeKey(t, 'import.name', 'Veste de Nina');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       await tapKey(t, 'import.category', scroll: true);
       await pumpUntil(t, find.text('Veste · couches'));
       await t.tap(find.text('Veste · couches').last);
@@ -444,8 +444,10 @@ void main() {
       await see('26-texte-recherche');
       await tapKey(t, 'search.close');
       await tapKey(t, 'nav.3');
-      await pumpUntil(t, starts('notif.outfit_mutated.'));
+      await pumpUntil(t, starts('changes.'));
       await see('27-texte-alertes');
+      await t.tap(starts('changes.'));
+      await see('27b-texte-ce-qui-a-change');
       await tapKey(t, 'nav.2');
       await pumpUntil(t, key('profile.handle'));
       await see('28-texte-profil');

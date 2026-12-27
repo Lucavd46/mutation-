@@ -45,7 +45,7 @@ void main() {
       await typeKey(t, 'register.handle', handle);
       await typeKey(t, 'register.password', 'mot-de-passe-e2e');
       await typeKey(t, 'register.birth', '2003-04-12');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       for (final k in ['universe.workwear', 'terms', 'submit']) { await tapKey(t, 'register.$k', scroll: true); }
       await pumpUntil(t, key('confirm.code'), timeout: const Duration(minutes: 1));
       await capture('code-01-message-parti');

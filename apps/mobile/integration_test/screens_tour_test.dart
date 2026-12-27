@@ -316,7 +316,7 @@ void main() {
       await typeKey(t, 'register.handle', handle);
       await typeKey(t, 'register.password', _password);
       await typeKey(t, 'register.birth', '2003-04-12');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       for (final u in ['workwear', 'archive', 'y2k']) {
         await tapScrolled('register.universe.$u');
       }
@@ -391,7 +391,7 @@ void main() {
       Future<void> fillImport(String name, String category) async {
         await scrollTo('import.name');
         await typeKey(t, 'import.name', name);
-        await t.testTextInput.receiveAction(TextInputAction.done);
+        await submitText(t, TextInputAction.done);
         await tapScrolled('import.category');
         await tap(find.text(category).last);
         await tapScrolled('import.license');
@@ -537,7 +537,7 @@ void main() {
       _keyboard(t, true);
       await typeKey(t, 'builder.caption', 'Sortie de studio, tout en matières brutes');
       await capture('47-builder-legende-clavier');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       _keyboard(t, false);
       await t.pump(const Duration(seconds: 3)); // sauvegarde automatique du brouillon
       await tapKey(t, 'builder.drafts');
@@ -572,7 +572,7 @@ void main() {
       _keyboard(t, true);
       await tap(find.byKey(const Key('builder.caption')));
       await capture('54-mutation-legende-clavier');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       _keyboard(t, false);
       await tapKey(t, 'builder.publish');
       await pumpUntil(t, find.byKey(const Key('lineage.code')));
@@ -711,10 +711,9 @@ void main() {
       tokens[oko] = third.data['tokens']['accessToken'] as String;
       await call('POST', "/outfits/${spread['id']}/mutations", oko, mutation(spread, mains(root)[1]));
       await tapKey(t, 'nav.3');
-      await pumpUntil(
-        t,
-        find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.')),
-      );
+      await pumpUntil(t, find.textContaining('a été reprise dans deux styles'));
+      await capture('66b-depuis-ta-derniere-visite');
+      await alertRows(t);
       final news = find.textContaining('est passée en G2, portée par @$oko');
       await pumpUntil(t, news);
       await capture('67-alertes-remplies');

@@ -71,7 +71,7 @@ void main() {
     await typeKey(t, 'register.handle', handle);
     await typeKey(t, 'register.password', 'mot-de-passe-e2e');
     await typeKey(t, 'register.birth', '2002-06-01');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await submitText(t, TextInputAction.done);
     for (final k in ['universe.streetwear', 'terms', 'submit']) { await tapKey(t, 'register.$k', scroll: true); }
     await pumpUntil(t, key('canvas.$kept'));
     await capture(t, '04-studio-piece-gardee');
@@ -86,6 +86,7 @@ void main() {
         await t.tap(find.byWidget(e.widget), warnIfMissed: false);
         await t.pump(const Duration(milliseconds: 400));
         if (starts('canvas.').evaluate().length > n) break;
+        await t.pump(const Duration(seconds: 5)); // pièce refusée : le message cache la suivante
       }
       expect(starts('canvas.').evaluate().length, greaterThan(n), reason: 'après $before');
     }

@@ -35,7 +35,7 @@ void main() {
     await typeKey(t, 'register.handle', handle);
     await typeKey(t, 'register.password', 'mot-de-passe-e2e');
     await typeKey(t, 'register.birth', '2003-04-12');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await submitText(t, TextInputAction.done);
     await tapKey(t, 'register.universe.workwear', scroll: true);
     await tapKey(t, 'register.universe.archive', scroll: true);
     await tapKey(t, 'register.terms', scroll: true);

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,8 +56,29 @@ Future<void> typeKey(WidgetTester t, String key, String text) async {
   final f = find.byKey(Key(key));
   await pumpUntil(t, f);
   if (f.hitTestable().evaluate().isEmpty) await t.ensureVisible(f);
-  await t.enterText(f, text);
+  await enter(t, f, text);
   await t.pump(const Duration(milliseconds: 100));
+}
+
+EditableTextState _field(WidgetTester t, Finder f) => t.state<EditableTextState>(find.descendant(of: f, matching: find.byType(EditableText), matchRoot: true));
+
+/// Écrit dans un champ. Hors du mode debug, Flutter ignore le clavier simulé des essais : on passe par la même entrée que le vrai clavier.
+Future<void> enter(WidgetTester t, Finder f, String text) async {
+  if (kDebugMode) return t.enterText(f, text);
+  final field = _field(t, f)..requestKeyboard();
+  await t.pump(const Duration(milliseconds: 300));
+  field.updateEditingValue(TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)));
+  await t.pump();
+}
+
+/// Touche d'action du clavier sur le champ en cours.
+Future<void> submitText(WidgetTester t, TextInputAction action) async {
+  if (kDebugMode) return t.testTextInput.receiveAction(action);
+  for (final e in find.byType(EditableText).evaluate()) {
+    final field = (e as StatefulElement).state as EditableTextState;
+    if (field.widget.focusNode.hasFocus) { field.performAction(action); break; }
+  }
+  await t.pump();
 }
 
 Future<void> goBack(WidgetTester t) async {
@@ -120,9 +142,18 @@ Future<void> register(WidgetTester t, String handle, {String password = 'mot-de-
   await typeKey(t, 'register.handle', handle);
   await typeKey(t, 'register.password', password);
   await typeKey(t, 'register.birth', '2003-04-12');
-  await t.testTextInput.receiveAction(TextInputAction.done);
+  await submitText(t, TextInputAction.done);
   for (final k in ['universe.workwear', 'terms', 'submit']) { await tapKey(t, 'register.$k', scroll: true); }
   await pumpUntil(t, find.byKey(const Key('nav.1')), timeout: const Duration(minutes: 1));
+}
+
+/// Les nouvelles d'une pièce se lisent d'abord dans une carte (D-070). « TOUT LIRE » rend les alertes ordinaires, avec leur lien vers l'arbre.
+Future<void> alertRows(WidgetTester t, {Duration timeout = const Duration(seconds: 60)}) async {
+  final cards = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('changes.'));
+  await pumpUntil(t, cards, timeout: timeout);
+  await tapKey(t, 'notif.readAll');
+  for (var i = 0; i < 100 && cards.evaluate().isNotEmpty; i++) { await t.pump(const Duration(milliseconds: 100)); }
+  expect(cards, findsNothing);
 }
 
 /// Déconnexion depuis l'onglet PROFIL : réglages, puis confirmation.

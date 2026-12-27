@@ -88,8 +88,9 @@ void main() {
     Future<void> openAlert() async {
       await pumpUntil(t, find.descendant(of: key('nav.badge.3'), matching: find.byType(Text)), timeout: const Duration(seconds: 100));
       await tapKey(t, 'nav.3');
-      await pumpUntil(t, starts('notif.outfit_mutated.'), timeout: const Duration(seconds: 60));
+      await pumpUntil(t, starts('changes.'), timeout: const Duration(seconds: 60));
       await capture('alerte');
+      await alertRows(t);
       await t.tap(starts('notif.outfit_mutated.').first);
       await pumpUntil(t, key('lineage.code'));
     }
@@ -100,7 +101,7 @@ void main() {
     await typeKey(t, 'register.handle', handle(_me));
     await typeKey(t, 'register.password', _password);
     await typeKey(t, 'register.birth', '2003-04-12');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await submitText(t, TextInputAction.done);
     await tapKey(t, 'register.universe.workwear', scroll: true);
     await tapKey(t, 'register.terms', scroll: true);
     await tapKey(t, 'register.submit', scroll: true);

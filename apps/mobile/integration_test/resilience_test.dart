@@ -56,7 +56,7 @@ void main() {
       await typeKey(t, 'register.handle', handle);
       await typeKey(t, 'register.password', password);
       await typeKey(t, 'register.birth', '2002-06-01');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       for (final k in ['register.universe.workwear', 'register.terms', 'register.submit']) {
         await t.scrollUntilVisible(find.byKey(Key(k)), 200, scrollable: find.byType(Scrollable).first);
         await tapKey(t, k);

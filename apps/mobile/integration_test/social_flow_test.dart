@@ -84,7 +84,7 @@ void main() {
     await typeKey(t, 'register.handle', enzoHandle);
     await typeKey(t, 'register.password', 'mot-de-passe-e2e');
     await typeKey(t, 'register.birth', '2003-04-12');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await submitText(t, TextInputAction.done);
     await tapKey(t, 'register.universe.workwear', scroll: true);
     await tapKey(t, 'register.terms', scroll: true);
     await tapKey(t, 'register.submit', scroll: true);
@@ -169,6 +169,7 @@ void main() {
     await shot(t, '05-badge-alertes');
     await tapKey(t, 'nav.3');
     final mutated = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.'));
+    await alertRows(t);
     await pumpUntil(t, mutated);
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.new_follower.')), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.likes_grouped.')), findsOneWidget);
@@ -225,7 +226,7 @@ void main() {
     await launch();
     await pumpUntil(t, find.byKey(const Key('nav.3')));
     final lucaTok = (await dio.post('/auth/login', data: {'email': 'luca.$run@test.invalid', 'password': 'mot-de-passe-e2e'})).data['tokens']['accessToken'] as String;
-    expect((await dio.get('/notifications/unread-count', options: as(lucaTok))).data['count'], 2);
+    expect((await dio.get('/notifications/unread-count', options: as(lucaTok))).data['count'], 0, reason: 'TOUT LIRE est gardé par le serveur');
     await tapKey(t, 'nav.2');
     await pumpUntil(t, find.descendant(of: find.byKey(const Key('profile.followers')), matching: find.text('1')));
     expect(find.text('@LUCA_$run'.toUpperCase()), findsOneWidget);

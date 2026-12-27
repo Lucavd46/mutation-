@@ -1,5 +1,11 @@
 # PROGRESS — 27/12/2026
 
+## Corrections de l'audit du 27/12 (D-076)
+
+Audit de la refonte par six agents, puis six défauts corrigés à la demande de luca : B-096 à B-101. Chaque défaut a un test qui échouait avant la correction (`studio_safety_test.dart`, `changes_test.dart`, `account-safety.e2e.spec.ts`). Résultat : 273 tests Flutter, `flutter analyze` sans remarque ; 174 tests API, 2 simulations ignorées par défaut, sur PostgreSQL 16 et base neuve. Pas encore vérifié sur Android ni sur un vrai téléphone.
+
+Relevés par l'audit, **non traités** : mention « Démo » absente de l'arbre et de la page Pièce, coupée sur certains profils ; fil ralenti pendant un pic de mutations sur une même lignée ; aucune limite générale de requêtes ni quota de photos par compte ; catalogue limité à 200 pièces dans l'application, soit exactement son contenu actuel ; export des données personnelles au contrat mais pas développé.
+
 ## Refonte visuelle B + C · toujours en 0.9.0-beta.1, locale
 
 | Demande de luca | Preuve |

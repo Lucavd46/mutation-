@@ -9,6 +9,11 @@
 - Tous les écrans : police Inter, casse naturelle, cobalt réservé à l'action principale et à la sélection.
 - Vêtements agrandis à l'affichage selon leurs contours visibles, proportions et compositions inchangées.
 - Studio : catalogue dans un panneau repliable, messages au-dessus du panneau.
+- L'API lancée sans Docker demande un `JWT_SECRET` et refuse de démarrer sans lui (B-101).
+### Corrigé
+- Studio : plus de double publication après une coupure, plus de variante ni de retouches perdues (B-096 à B-098).
+- Les alertes de réaction ne nomment plus personne (B-099).
+- Changer de mot de passe, supprimer son compte ou se déconnecter ferme les sessions, même ouvertes au même moment (B-100).
 ### Retiré
 - Fond noir, vert fluo, polices Anton, Inter Tight et IBM Plex Mono.
 

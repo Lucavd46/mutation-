@@ -148,7 +148,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       // Choix fait avant de se connecter, devenu impossible entre-temps : dit, jamais remplacé en silence.
       if (widget.keepId != null && _kept == null && !_closed) _error('Cette pièce ne peut plus être gardée. Choisis-en une autre.');
       if (draft != null) {
-        _applyDraft(draft);
+        await _openRequested(draft);
       } else if (widget.draftId != null) {
         _error('Ce brouillon n\'existe plus.');
       } else {
@@ -294,7 +294,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         allowed: () => _owner == null || _owner == _userId(),
         onChange: (s) {
           if (!identical(s, _saver)) return;
-          if (s.error == null && (_disposed || !_dirty)) unawaited(_unsent?.clear());
+          if (s.error == null) _saved(s);
           if (_disposed) return;
           setState(() {});
           if (s.error == null || _dirty) return;
@@ -305,23 +305,66 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       );
 
   UnsentDrafts? get _unsent => _owner == null ? null : UnsentDrafts(_store, _owner!, widget.parentId);
+  Attempts? get _attempts => _owner == null ? null : Attempts(_store, _owner!);
+
+  /// Écritures de la copie du téléphone, l'une après l'autre : un effacement ne double jamais la copie qu'il suit.
+  Future<void> _copies = Future.value();
   void _keepUnsent() {
-    if (_canvas.items.isNotEmpty && !(_isMutation && _kept == null)) unawaited(_unsent?.keep(_saver.id, _payload()));
+    if (_canvas.items.isEmpty || (_isMutation && _kept == null)) return;
+    final to = _unsent, id = _saver.id, payload = _payload(), attempt = _attempt;
+    if (to != null) _copies = _copies.then((_) => to.keep(id, payload, attempt: attempt));
+  }
+
+  void _clearUnsent() {
+    final from = _unsent;
+    if (from != null) _copies = _copies.then((_) => from.clear());
+  }
+
+  /// Le serveur a la tenue. La clé d'un envoi sans réponse est notée avant que la copie du téléphone parte.
+  void _saved(DraftSaver s) {
+    final id = s.id, attempt = _attempt, keys = _attempts;
+    if (id != null && attempt != null && keys != null) _copies = _copies.then((_) => keys.keep(id, attempt));
+    if (_variants != null) unawaited(_keepSpace());
+    if ((_disposed || !_dirty) && !_publishing) _clearUnsent();
+  }
+
+  Future<String?> _attemptOf(String draftId) async {
+    final me = _userId();
+    return me == null ? null : Attempts(_store, me).of(draftId);
+  }
+
+  /// Brouillon demandé depuis « Brouillons ». Des retouches que le serveur n'a pas reçues passent avant sa version.
+  Future<void> _openRequested(Draft draft) async {
+    final me = _userId();
+    final copy = me == null ? null : await UnsentDrafts(_store, me, widget.parentId).read();
+    final attempt = await _attemptOf(draft.id);
+    if (!mounted) return;
+    if (copy == null || copy.id != draft.id) {
+      _applyDraft(draft, attempt: attempt);
+      return;
+    }
+    if (_applyDraft(Draft(id: draft.id, parentOutfitId: draft.parentOutfitId, payload: copy.payload, updatedAt: draft.updatedAt), attempt: copy.attempt ?? attempt)) _resend();
+  }
+
+  /// Tenue rendue par le téléphone : à renvoyer au serveur.
+  void _resend() {
+    _saver.saved = false;
+    _scheduleSave();
+    _snack('Tenue non enregistrée retrouvée.');
   }
 
   /// Reprend la tenue que le serveur n'a jamais reçue, pour le même compte seulement.
   Future<void> _recoverUnsent() async {
     final me = _userId();
     if (me == null) return;
+    if (!_isMutation) unawaited(_sendLeftOver(me));
     if (await _recoverSpace()) return;
     final unsent = UnsentDrafts(_store, me, widget.parentId);
     final kept = await unsent.read();
     if (kept == null || !mounted || _canvas.items.any((p) => p.garment.id != _kept?.id)) return;
-    if (!_applyDraft(Draft(id: kept.id ?? '', parentOutfitId: widget.parentId, payload: kept.payload, updatedAt: DateTime.now()))) return;
+    if (!_applyDraft(Draft(id: kept.id ?? '', parentOutfitId: widget.parentId, payload: kept.payload, updatedAt: DateTime.now()), attempt: kept.attempt ?? _attempt)) return;
     if (kept.id == null) _saver.id = null;
-    _saver.saved = false;
-    _scheduleSave();
-    _snack('Tenue non enregistrée retrouvée.');
+    _resend();
   }
 
   // ---------- Variantes ----------
@@ -333,12 +376,14 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final space = await _spaceOf(_userId())?.read();
     if (space == null || !mounted) return false;
     // Une publication envoyée sans réponse garde sa clé : la renvoyer ne publie jamais deux fois.
-    _attempt = space.attempt ?? _attempt;
+    // Dans CRÉER, sans variantes, la clé suit la tenue ou son brouillon : elle ferait refuser une tenue neuve.
     final saved = space.variants;
+    if (_isMutation || saved != null) _attempt = space.attempt ?? _attempt;
     if (saved == null) return false;
     final both = [for (final v in saved) Variant.of(v, _kept)];
     if (_dropId != null && both.any((v) => v.kept?.id != _imposedId)) return false;
     setState(() {
+      _saver = _newSaver(space.draftId);
       _variants = both;
       _active = space.active;
       _showVariant();
@@ -356,15 +401,18 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _caption.text = v.caption;
   }
 
+  bool get _spaceEmpty => _variants == null && (_attempt == null || !_isMutation);
+  void _syncSpace() => unawaited(_spaceEmpty ? _space?.clear() : _keepSpace());
+
   Future<void> _keepSpace() async {
     final both = _variants;
-    if (both == null && _attempt == null) return;
+    if (_spaceEmpty) return;
     if (both != null) {
       both[_active]
         ..caption = _caption.text.trim()
         ..kept = _kept;
     }
-    final ok = await _spaceOf(_owner ?? _userId())?.write(StudioSpace(attempt: _attempt, active: _active, variants: both == null ? null : [for (final v in both) v.payload])) ?? true;
+    final ok = await _spaceOf(_owner ?? _userId())?.write(StudioSpace(attempt: _attempt, active: _active, draftId: _saver.id, variants: both == null ? null : [for (final v in both) v.payload])) ?? true;
     if (!_disposed && _diskFull == ok) setState(() => _diskFull = !ok);
   }
 
@@ -407,26 +455,48 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final other = variantNames[1 - _active];
     if (!await _confirm('Supprimer la variante $other ?', 'La variante ${variantNames[_active]} reste à l\'écran.', 'Garder les deux', 'Supprimer $other', keys: 'variant.drop') || !mounted) return;
     setState(() => _variants = null);
-    _attempt == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
+    _syncSpace();
   }
 
   /// L'une est publiée : l'autre ne peut plus l'être sur cette tenue. Elle peut devenir une création à part.
-  Future<void> _offerOther() async {
-    final both = _variants;
-    if (both == null) return;
-    final i = 1 - _active, name = variantNames[i], other = both[i];
-    final keep = await _confirm('Et la variante $name ?', _isMutation
+  /// Mise à l'abri AVANT la question (B-097) : la fermer, ou perdre l'application à ce moment, ne la supprime pas.
+  Future<void> _offerOther(Future<Future<void> Function()> kept) async {
+    final name = variantNames[1 - _active];
+    final keep = await _ask('Et la variante $name ?', _isMutation
             ? 'Elle ne peut plus être publiée ici : une seule mutation par tenue. Tu peux la garder comme nouvelle création, sans pièce héritée ni lien avec cette lignée.'
             : 'Tu peux la garder dans tes brouillons.',
         'Supprimer $name', 'Garder en création', keys: 'variant.other');
     _variants = null;
-    if (!keep) return;
+    final remove = await kept;
+    if (keep == false) await remove();
+  }
+
+  /// Enregistre l'autre variante comme création à part. Rend de quoi la supprimer.
+  Future<Future<void> Function()> _keepOther(Map<String, dynamic> payload) async {
+    final api = _container.read(apiProvider), space = _space;
+    late final Future<void> Function() remove;
     try {
-      await _container.read(apiProvider).saveDraft(payload: other.asRoot);
-    } catch (e) {
-      // Pas de réseau : gardée sur le téléphone, CRÉER la retrouvera.
-      await UnsentDrafts(_store, _owner ?? _userId()!, null).keep(null, other.asRoot);
+      final d = await api.saveDraft(payload: payload);
+      remove = () => api.deleteDraft(d.id).catchError((_) {});
+    } catch (_) {
+      // Pas de réseau : gardée sur le téléphone, à part de la tenue en cours dans CRÉER, qui l'enverra dans « Brouillons ».
+      final left = UnsentDrafts(_store, _owner!, _leftOver);
+      await left.keep(null, payload);
+      remove = left.clear;
     }
+    await space?.clear();
+    return remove;
+  }
+
+  static const _leftOver = 'variante';
+  Future<void> _sendLeftOver(String me) async {
+    final left = UnsentDrafts(_store, me, _leftOver);
+    final kept = await left.read();
+    if (kept == null || !mounted) return;
+    try {
+      await ref.read(apiProvider).saveDraft(payload: kept.payload);
+      await left.clear();
+    } catch (_) {} // toujours hors ligne : au prochain lancement
   }
 
   Widget _variantBar() {
@@ -475,10 +545,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _draftTimer = _maxTimer = null;
   }
 
+  /// La copie du téléphone d'abord : l'écran peut se fermer, ou Android tuer l'application, avant la réponse (B-098).
   Future<void> _flushDraft() {
     _cancelTimers();
     if (!_dirty || _publishing || _canvas.items.isEmpty || (_isMutation && _kept == null)) return _saver.done;
     if (_variants != null) unawaited(_keepSpace());
+    _keepUnsent();
     _dirty = false;
     final done = _saver.save(_payload());
     if (!_disposed) setState(() {});
@@ -495,7 +567,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _caption.text = caption;
   }
 
-  bool _applyDraft(Draft draft) {
+  /// [attempt] : clé d'un envoi de cette même tenue resté sans réponse.
+  bool _applyDraft(Draft draft, {String? attempt}) {
     final d = CanvasModel.parsePayload(draft.payload);
     if (_dropId != null && (d.keptGarmentId != _imposedId || !d.items.any((p) => p.garment.id == _imposedId))) {
       _error('Ce brouillon ne garde pas la pièce du jour.');
@@ -503,6 +576,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
     setState(() {
       _reset(_newSaver(draft.id)..saved = true, caption: d.caption);
+      _attempt = attempt;
       _canvas.load(d.items, template: d.template, customized: d.customized);
       if (_isMutation) _kept = d.items.where((p) => p.garment.id == d.keptGarmentId).firstOrNull?.garment ?? _kept;
     });
@@ -526,7 +600,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     await _saver.done; // la tenue en cours d'abord : elle garde son propre brouillon
     if (!mounted || (picked.id == _saver.id && _canvas.items.isNotEmpty)) return;
     if (_dirty && _canvas.items.isNotEmpty && !await _confirm('Tenue non enregistrée', 'La tenue à l\'écran n\'a pas pu être enregistrée. Ouvrir ce brouillon la remplacera.', 'Rester', 'Ouvrir')) return;
-    if (mounted) _applyDraft(picked);
+    final attempt = await _attemptOf(picked.id);
+    if (mounted) _applyDraft(picked, attempt: attempt);
   }
 
   /// Suppression depuis la liste. Brouillon ouvert : la tenue reste à l'écran, la prochaine modification en crée un neuf.
@@ -550,7 +625,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
   }
 
-  Future<bool> _confirm(String title, String text, String no, String yes, {String keys = 'confirm'}) async => await showDialog<bool>(
+  Future<bool> _confirm(String title, String text, String no, String yes, {String keys = 'confirm'}) async => await _ask(title, text, no, yes, keys: keys) ?? false;
+
+  /// null : fermé sans choisir.
+  Future<bool?> _ask(String title, String text, String no, String yes, {required String keys}) => showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           backgroundColor: MuColors.s1,
@@ -563,7 +641,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             MuButton(yes, key: Key('$keys.yes'), expand: false, onPressed: () => Navigator.pop(c, true)),
           ],
         ),
-      ) ?? false;
+      );
 
   /// Un autre compte s'est connecté sur ce téléphone : rien de la tenue précédente ne lui est montré.
   void _accountChanged(String? next) {
@@ -624,6 +702,13 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   /// une tenue déjà reçue par le serveur n'est pas publiée deux fois.
   String? _attempt;
 
+  void _forgetAttempt() {
+    _attempt = null;
+    final id = _saver.id, keys = _attempts;
+    if (id != null && keys != null) _copies = _copies.then((_) => keys.forget(id));
+    _syncSpace();
+  }
+
   Future<void> _publish() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -635,21 +720,30 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       final api = ref.read(apiProvider);
       final items = _canvas.items;
       final key = _attempt ??= newUuid();
-      await _keepSpace(); // la clé d'abord : application fermée après l'envoi, le prochain essai retrouve la tenue
+      // La clé d'abord, avec la tenue : application fermée après l'envoi, le prochain essai retrouve les deux.
+      _owner ??= _userId();
+      _keepUnsent();
+      if (_saver.id case final id?) await _attempts?.keep(id, key);
+      await _copies;
+      await _keepSpace();
       final (o, gain) = await withXpGain(api, () => _isMutation
           ? api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
               dailyDropId: _dropId, caption: _caption.text.trim(), idempotencyKey: key)
           : api.publish(items: items, caption: _caption.text.trim(), idempotencyKey: key));
+      final both = _variants;
+      final other = both == null ? null : _keepOther(both[1 - _active].asRoot); // efface aussi les variantes du téléphone, une fois celle-ci à l'abri
       _attempt = null;
+      if (other == null) _syncSpace();
       unawaited(HapticFeedback.mediumImpact());
       final draftId = _saver.id;
       _dirty = false;
-      unawaited(_unsent?.clear());
-      unawaited(_space?.clear());
-      if (draftId != null) unawaited(api.deleteDraft(draftId).catchError((_) {}));
+      _clearUnsent();
+      // La clé part après le brouillon : s'il n'a pas pu être supprimé, le republier rend la même tenue.
+      final keys = _attempts;
+      if (draftId != null) unawaited(api.deleteDraft(draftId).then((_) => keys?.forget(draftId)).catchError((_) {}));
       await ref.read(sessionProvider.notifier).refreshMe();
       if (!mounted) return;
-      await _offerOther();
+      if (other != null) await _offerOther(other);
       if (!mounted) return;
       _snack([
         _isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Ta tenue est en ligne. Tu recevras une alerte quand quelqu\'un la mute',
@@ -689,8 +783,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     if (_isMutation && (code == 'MUTATION_ALREADY_EXISTS' || code == 'IDEMPOTENCY_KEY_REUSED')) {
       // Publiée depuis un autre appareil, ou par un envoi précédent dont la réponse s'est perdue :
       // le brouillon reste, la version en ligne est à une touche.
-      _attempt = null;
-      _variants == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
+      _forgetAttempt();
       final open = await _confirm('Déjà mutée', code == 'IDEMPOTENCY_KEY_REUSED'
               ? 'Ton envoi précédent était bien passé : ta mutation de cette tenue est en ligne. Une seule est possible par tenue. Celle-ci reste privée.'
               : 'Tu as publié une mutation de cette tenue depuis un autre écran. Une seule est possible par tenue. Celle-ci reste en brouillon, visible par toi seul.',
@@ -743,8 +836,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       return _publish();
     }
     if (code == 'IDEMPOTENCY_KEY_REUSED') {
-      _attempt = null; // une nouvelle publication redevient possible, en connaissance de cause
-      _variants == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
+      _forgetAttempt(); // une nouvelle publication redevient possible, en connaissance de cause
       _error('Cette tenue a déjà été publiée avant ta dernière retouche. Retrouve-la dans ton profil.');
       return;
     }

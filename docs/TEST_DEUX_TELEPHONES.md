@@ -14,6 +14,8 @@ Option B, sans Docker : PostgreSQL 16+ avec pgvector, puis dans `apps/api` :
 
 ```bash
 cp .env.example .env             # DATABASE_URL
+echo "JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('hex'))")" >> .env   # une seule fois
+set -a; . ./.env; set +a
 npm ci && npx prisma generate && npx prisma migrate deploy
 npm run build && node dist/seed/seed.js && node dist/main.js
 ```

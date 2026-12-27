@@ -36,8 +36,6 @@ class HealthController {
   }
 }
 
-if (!process.env.JWT_SECRET) console.warn('[MUTATION] JWT_SECRET absent : secret de DÉVELOPPEMENT utilisé, jetons non sûrs.');
-
 @Module({
   imports: [JwtModule.register({ secret: jwtSecret(), signOptions: { algorithm: 'HS256', issuer: 'mutation-api' }, verifyOptions: { issuer: 'mutation-api' } })],
   controllers: [HealthController, AuthController, SignupController, AccountController, CatalogController, OutfitsController, SocialController, NotificationsController, ChangesController, WardrobeController, PiecesController, DiscoveryController, SettingsController],

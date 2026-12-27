@@ -218,7 +218,8 @@ export class NotificationsService {
         const actor = actorId ? users.get(actorId) : undefined;
         return {
           id: n.id, type: n.type.toLowerCase(), createdAt: n.createdAt.toISOString(), read: !!n.readAt, groupCount: count,
-          actors: actor?.profile ? [this.present.user(actor, actor.profile)] : [],
+          // Réactions : l'app promet une synthèse anonyme, le nom ne sort donc jamais d'ici (D-035, B-099).
+          actors: actor?.profile && n.type !== 'CRITIQUE_RECEIVED' ? [this.present.user(actor, actor.profile)] : [],
           outfitId: n.outfitId, thumbnail: null, data,
           deepLink: n.type === 'NEW_FOLLOWER' || n.type === 'FOLLOW_REQUEST'
             ? `mutation://users/${n.actorId}`

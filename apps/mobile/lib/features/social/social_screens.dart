@@ -28,7 +28,7 @@ String notificationText(AppNotification n) {
   return switch (n.type) {
     'outfit_mutated' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} muté ta tenue en ${genLabel((n.data['generation'] as num?)?.toInt() ?? 1)}${n.data['garmentName'] != null ? ' · garde ${(n.data['garmentName'] as String).toLowerCase()}' : ''}',
     'likes_grouped' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} aimé ta tenue',
-    'critique_received' => '$who$others ${n.groupCount > 1 ? 'ont' : 'a'} réagi à ta tenue',
+    'critique_received' => '${n.groupCount} personne${n.groupCount > 1 ? 's ont' : ' a'} réagi à ta tenue', // anonyme (B-099)
     'new_follower' => n.data['accepted'] == true ? '$who a accepté ta demande' : '$who s\'est abonné·e à toi',
     'follow_request' => '$who demande à s\'abonner',
     'piece_survival' => 'Ta pièce${n.data['garmentName'] == null ? '' : ' « ${n.data['garmentName']} »'} '

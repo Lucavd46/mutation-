@@ -68,24 +68,41 @@ class UnsentDrafts {
   final String? parentId;
   String get _key => 'draft.unsent.$owner.${parentId ?? 'new'}';
 
-  Future<void> keep(String? draftId, Map<String, dynamic> payload) => _store.write(_key, jsonEncode({'id': draftId, 'payload': payload}));
+  /// [attempt] : clé d'un envoi parti avec cette tenue et resté sans réponse.
+  Future<void> keep(String? draftId, Map<String, dynamic> payload, {String? attempt}) =>
+      _store.write(_key, jsonEncode({'id': draftId, 'payload': payload, 'attempt': attempt}));
   Future<void> clear() => _store.write(_key, null);
-  Future<({String? id, Map<String, dynamic> payload})?> read() async {
+  Future<({String? id, Map<String, dynamic> payload, String? attempt})?> read() async {
     final raw = await _store.read(_key);
     if (raw == null) return null;
     try {
       final j = jsonDecode(raw) as Map<String, dynamic>;
-      return (id: j['id'] as String?, payload: (j['payload'] as Map).cast<String, dynamic>());
+      return (id: j['id'] as String?, payload: (j['payload'] as Map).cast<String, dynamic>(), attempt: j['attempt'] as String?);
     } catch (_) {
       return null;
     }
   }
 }
 
+/// Clé d'envoi de chaque brouillon publié sans réponse. Elle suit le brouillon, pas l'écran : rouvert après un redémarrage,
+/// ou après en avoir publié un autre, il ne peut pas être mis en ligne deux fois (B-096).
+class Attempts {
+  Attempts(this._store, this.owner);
+  final TokenStore _store;
+  final String owner;
+  String _key(String draftId) => 'attempt.$owner.$draftId';
+  Future<String?> of(String draftId) => _store.read(_key(draftId));
+  Future<void> keep(String draftId, String attempt) => _store.write(_key(draftId), attempt);
+  Future<void> forget(String draftId) => _store.write(_key(draftId), null);
+}
+
 /// Ce que le studio garde sur le téléphone pour un compte et une tenue d'origine : la clé de la publication
 /// en cours, et les deux variantes privées quand il y en a.
 class StudioSpace {
-  StudioSpace({this.attempt, this.variants, this.active = 0});
+  StudioSpace({this.attempt, this.variants, this.active = 0, this.draftId});
+
+  /// Brouillon serveur de ces variantes : sans lui, chaque reprise en créait un de plus.
+  final String? draftId;
   final String? attempt;
   final List<Map<String, dynamic>>? variants;
   final int active;
@@ -111,7 +128,7 @@ class StudioStore {
       final d = jsonDecode(data) as Map<String, dynamic>;
       final both = d['variants'] as List?;
       if (both != null && both.length != 2) return null;
-      return (j['seq'] as int, StudioSpace(attempt: d['attempt'] as String?, active: d['active'] == 1 ? 1 : 0,
+      return (j['seq'] as int, StudioSpace(attempt: d['attempt'] as String?, active: d['active'] == 1 ? 1 : 0, draftId: d['draftId'] as String?,
           variants: both == null ? null : [for (final v in both) (v as Map).cast<String, dynamic>()]));
     } catch (_) {
       return null; // absent, coupé ou illisible
@@ -131,7 +148,7 @@ class StudioStore {
         final [a, b] = await _slots();
         final to = a == null || (b != null && b.$1 > a.$1) ? 0 : 1; // jamais sur la plus récente
         final seq = [a?.$1 ?? 0, b?.$1 ?? 0].reduce((x, y) => x > y ? x : y) + 1;
-        final data = jsonEncode({'attempt': s.attempt, 'variants': s.variants, 'active': s.active});
+        final data = jsonEncode({'attempt': s.attempt, 'variants': s.variants, 'active': s.active, 'draftId': s.draftId});
         return _store.write('$_key.$to', jsonEncode({'v': version, 'seq': seq, 'sum': _sum(data), 'data': data}));
       });
 

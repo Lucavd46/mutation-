@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mutation/core/api.dart';
 import 'package:mutation/core/models.dart';
 import 'package:mutation/core/session.dart';
+import 'package:mutation/features/social/social_screens.dart';
 import 'package:mutation/app.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'builder_screen_test.dart' show loadFonts;
@@ -60,6 +61,13 @@ Future<_Api> _boot(WidgetTester t, _Api api, {Size size = const Size(360, 640), 
 
 void main() {
   setUpAll(loadFonts);
+
+  test('B-099 · une alerte de réaction ne nomme personne, même si un serveur ancien envoie un nom', () {
+    AppNotification reaction(int n, [List<Object> actors = const []]) =>
+        AppNotification.fromJson({'id': 'r', 'type': 'critique_received', 'groupCount': n, 'actors': actors, 'createdAt': '2026-12-27T10:00:00Z', 'read': false});
+    expect(notificationText(reaction(1)), '1 personne a réagi à ta tenue');
+    expect(notificationText(reaction(3, [_user('lou')])), '3 personnes ont réagi à ta tenue');
+  });
 
   for (final (size, text) in [(const Size(360, 616), 1.0), (const Size(360, 640), 1.3), (const Size(411, 891), 1.0)]) {
     testWidgets('Deux branches : phrase prouvée, avant et maintenant, étapes, branche exacte · ${size.width}×${size.height} ×$text', (t) async {

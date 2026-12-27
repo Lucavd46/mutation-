@@ -7,7 +7,9 @@ La règle de mutation D-002 est **jugée par la base** (triggers de `integrity.s
 
 ```bash
 cd apps/api
-cp .env.example .env            # DATABASE_URL (+ JWT_SECRET ≥ 32 caractères hors dev)
+cp .env.example .env            # DATABASE_URL
+echo "JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(48).toString('hex'))")" >> .env   # une seule fois ; l'API refuse de démarrer sans (B-101)
+set -a; . ./.env; set +a        # réglages lus par toutes les commandes qui suivent
 npm ci
 npx prisma generate
 npx prisma migrate deploy       # schéma agent 09 + integrity.sql (triggers, CHECK, index partiels)

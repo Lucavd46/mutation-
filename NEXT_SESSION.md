@@ -1,14 +1,11 @@
 # MUTATION · reprise
 
-État au 27/12/2026, version 0.9.0-beta.1 avec la **refonte visuelle B + C** choisie par luca (D-072 à D-075), par-dessus la première vague jouable (lots 01 à 08 et 18). Branche **locale** `claude/project-thread-twb581`, partie de 5a3aba7, ni poussée ni fusionnée : luca a demandé zéro publication. Copie : `mutation-refonte-visuelle.bundle` dans les fichiers du projet (`mutation/reprise/`). Pile de PR ouvertes, aucune fusionnée : #2 → … → #8 → #9. Aucune fusion ni déploiement sans l'accord de luca. Jamais de « squash » sur cette pile : une seule fusion, avec un commit de fusion, base changée pour `main`. Duel des héritiers et feuille de partage non validés. **Lots 09 à 17 : ne pas commencer sans demande de luca.**
-
-Reprendre depuis la copie : `git fetch chemin/mutation-refonte-visuelle.bundle claude/project-thread-twb581:claude/project-thread-twb581`, puis `git switch claude/project-thread-twb581`.
+État au 27/12/2026, version 0.9.0-beta.1 avec la **refonte visuelle B + C** choisie par luca (D-072 à D-075), par-dessus la première vague jouable (lots 01 à 08 et 18). Les six défauts de l'audit du 27/12 sont corrigés par-dessus (D-076, B-096 à B-101). Branche `claude/project-thread-uvkx66`, poussée à la demande de luca le 27/12. Pile de PR ouvertes, aucune fusionnée : #2 → … → #8 → #9 → celle-ci. Aucune fusion ni déploiement sans l'accord de luca. Jamais de « squash » sur cette pile : une seule fusion, avec un commit de fusion, base changée pour `main`. Duel des héritiers et feuille de partage non validés. **Lots 09 à 17 : ne pas commencer sans demande de luca.**
 
 ## En attente de luca
 
 - Avis sur la refonte et sur le logo (D-074) : la galerie avant/après est dans `mutation/refonte-visuelle-etape-2/`.
 - Brevo (D-060) : authentifier le domaine, choisir l'adresse d'expédition, puis remplir `SMTP_URL` et `MAIL_FROM` dans `.env` à partir de `.env.example`.
-- Pousser la branche et ouvrir une PR au-dessus de #9 : à demander. La CI GitHub n'a jamais vu cette vague.
 - Propositions P-1 et P-2 de `DECISIONS.md`.
 - Avant les premiers testeurs : texte des conditions et de la confidentialité (B-079), personne chargée des signalements (B-078), fusion de la pile, dépôt privé (B-048).
 - Feuille de route 0.8.0 : proposition à valider. Seule la confirmation de l'e-mail est validée et développée ; elle reste éteinte jusqu'à Brevo et l'accord de luca (D-062).
@@ -17,7 +14,7 @@ Reprendre depuis la copie : `git fetch chemin/mutation-refonte-visuelle.bundle c
 
 ## Lire d'abord
 
-`DECISIONS.md` (D-064 à D-071 : première vague, D-072 à D-075 : refonte visuelle), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
+`DECISIONS.md` (D-064 à D-071 : première vague, D-072 à D-075 : refonte visuelle, D-076 : corrections de l'audit), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
 
 ## Vérifier
 

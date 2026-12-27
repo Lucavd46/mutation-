@@ -61,7 +61,7 @@ void main() {
     Future<void> findInFeed(String id) async {
       await tapKey(t, 'nav.0');
       final pager = key('feed.pager');
-      await pumpUntil(t, pager);
+      await openFeed(t);
       final height = t.view.physicalSize.height / t.view.devicePixelRatio;
       Future<void> fling(double dy, double speed) async {
         await t.fling(pager, Offset(0, dy), speed);

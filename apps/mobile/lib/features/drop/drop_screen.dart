@@ -405,7 +405,6 @@ class _Challenge extends StatelessWidget {
                   useSafeArea: true,
                   isScrollControlled: true,
                   backgroundColor: MuColors.s1,
-                  shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
                   builder: (_) => _Relays(drop: d, onEnd: onEnd),
                 ),
               ),

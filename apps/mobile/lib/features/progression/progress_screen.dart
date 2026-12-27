@@ -93,7 +93,7 @@ class ProgressScreen extends ConsumerWidget {
                       filled: true,
                     ),
                     const SizedBox(height: 10),
-                    Text(p.rank, style: MuText.d1),
+                    Text(p.rank.isEmpty ? '' : p.rank[0].toUpperCase() + p.rank.substring(1), style: MuText.d1),
                     const SizedBox(height: 16),
                     Text(
                       '${p.xp} XP',

@@ -1,7 +1,7 @@
 # MUTATION — app Android (`apps/mobile`)
 
 Flutter 3.50.3 / Dart 3.14, Riverpod 3, GoRouter, Dio, stockage des jetons dans le Keystore (`flutter_secure_storage`).
-Direction artistique AFTERHOURS LAB (D-025) : tokens repris de `prototypes/e-lab/css/tokens.css`, polices Anton, Inter Tight et IBM Plex Mono embarquées (licence OFL, `assets/fonts/OFL-*.txt`).
+Direction visuelle D-072 : tout le thème est dans `lib/core/theme.dart` (clair, sombre, comme le téléphone), police Inter embarquée (licence OFL, `assets/fonts/OFL-Inter.txt`). Logo : `docs/brand/`. Modèles 3D : `scripts/brand3d/`.
 
 Écrans : bienvenue (avec réglage de l'adresse du serveur), inscription (âge, 3 univers, CGU), connexion, fil vertical, Fit Builder (catalogue par famille, flat lay automatique, règle D-002 en direct), mutation (garder 1 pièce puis composer), Fashion DNA (arbre complet zoomable, chemin surligné, statistiques), profil.
 

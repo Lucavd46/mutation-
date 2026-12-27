@@ -124,6 +124,8 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     final o = widget.outfit;
     final still = MediaQuery.disableAnimationsOf(context);
     final generation = _travelling ? _node.generation : o.generation;
+    // Place de la légende, sous la tenue.
+    final below = _awaiting && !_travelling ? 220.0 : o.inherited?.originId == null ? 100.0 : 136.0;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragEnd: _steps.length < 2 ? null : (d) {
@@ -132,8 +134,10 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
       },
       child: Stack(fit: StackFit.expand, children: [
         const FlatLayBackground(),
+        // Voile de lecture sous la légende. Il passe derrière les vêtements : devant, il effaçait des baskets blanches.
+        Align(alignment: Alignment.bottomCenter, child: SizedBox(height: below + 16, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [MuColors.bg, MuColors.bg.withValues(alpha: 0.82), MuColors.bg.withValues(alpha: 0)], stops: const [0, .72, 1]))))),
         Padding(
-          padding: EdgeInsets.fromLTRB(MuSpace.xs, 20, 52, o.inherited?.originId == null ? 100 : 136),
+          padding: EdgeInsets.fromLTRB(MuSpace.xs, 20, 52, below),
           child: Stack(fit: StackFit.expand, children: [
             AnimatedSwitcher(
               duration: still ? Duration.zero : MuMotion.base,
@@ -152,7 +156,6 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                   Offstage(key: ValueKey('near.${_steps[i].id}'), child: PieceFrame(pieceId: _life!.id, garment: _life!.garment, node: _steps[i], background: false)),
           ]),
         ),
-        Align(alignment: Alignment.bottomCenter, child: IgnorePointer(child: SizedBox(height: 200, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [MuColors.bg, MuColors.bg.withValues(alpha: 0.82), MuColors.bg.withValues(alpha: 0)], stops: const [0, .55, 1])))))),
         Padding(
           padding: const EdgeInsets.fromLTRB(MuSpace.lg, 10, MuSpace.md, MuSpace.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -167,7 +170,11 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
               Expanded(child: LayoutBuilder(builder: (_, bounds) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: bounds.maxHeight * (_awaiting && !_travelling ? 0.34 : 0.42)),
-                  child: SingleChildScrollView(child: Semantics(liveRegion: _travelling, child: _travelling ? _wearer() : _caption(o))),
+                  child: SingleChildScrollView(
+                    // Texte agrandi seulement : sinon ce bloc retenait le balayage vertical et bloquait le fil sur un petit écran.
+                    physics: MediaQuery.textScalerOf(context).scale(10) > 12 ? null : const NeverScrollableScrollPhysics(),
+                    child: Semantics(liveRegion: _travelling, child: _travelling ? _wearer() : _caption(o, tight: bounds.maxHeight < 380)),
+                  ),
                 ),
                 // Hors du texte qui défile : sur un petit écran, le bouton restait caché dessous.
                 if (_awaiting && !_travelling) Padding(
@@ -196,19 +203,20 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     );
   }
 
-  Widget _caption(Outfit o) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+  /// [tight] : petit écran, une ligne de légende et pas de second lien (il reste dans la recherche).
+  Widget _caption(Outfit o, {bool tight = false}) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         InkWell(
           key: Key('feed.author.${o.id}'),
           onTap: o.author == null ? null : () => context.push('/user/${o.author!.id}'),
           child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.bottomLeft, widthFactor: 1, child: Text('@${o.author?.handle ?? 'styliste anonyme'}', style: MuText.h2, maxLines: 1, overflow: TextOverflow.ellipsis))),
         ),
-        if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(o.caption!, style: MuText.body, maxLines: 2, overflow: TextOverflow.ellipsis)),
+        if ((o.caption ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(o.caption!, style: MuText.body, maxLines: tight ? 1 : 2, overflow: TextOverflow.ellipsis)),
         if (o.inheritedFrom != null && !_awaiting) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Garde ${o.inherited?.garment.name.toLowerCase() ?? ''} de @${o.inheritedFrom!.handle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm.copyWith(color: MuColors.ink))),
         if (_awaiting) Padding(
           padding: const EdgeInsets.only(top: MuSpace.xs),
           child: Text(_relayPiece == null ? 'Personne ne l\'a encore mutée.' : 'Cette pièce a tenu ${_relayPiece!.survivalStreak + 1} générations.', key: const Key('feed.awaiting'), style: MuText.sm),
         ),
-        if (_awaiting) InkWell(
+        if (_awaiting && !tight) InkWell(
           key: const Key('feed.awaiting.more'),
           onTap: () => context.push('/relays'),
           child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1,

@@ -77,7 +77,7 @@ void main() {
     await typeKey(t, 'login.email', '$handle@test.invalid');
     await typeKey(t, 'login.password', _password);
     await tapKey(t, 'login.submit');
-    await pumpUntil(t, key('feed.pager')); // les onglets s'affichent avant les tenues
+    await openFeed(t); // les onglets s'affichent avant les tenues
   }
 
   /// Aucune session ni réglage gardé : sur Android, le stockage sécurisé survit d'un essai à l'autre (sous Linux, non).
@@ -251,6 +251,7 @@ void main() {
 
       final root = day['rootOutfit'] as Map;
       await tapKey(t, 'nav.0');
+      await feedTab(t, 'feed.mode.0');
       await tapKey(t, 'feed.drop');
       await tapKey(t, 'drop.enter');
       final first = await play(nina, ninaToken, root);
@@ -263,6 +264,7 @@ void main() {
       await login(t, theo);
       await pumpUntil(t, find.textContaining('Drop · '));
       expect(find.text('Drop · joué ✓'), findsNothing, reason: 'l\'état du compte précédent ne passe pas');
+      await feedTab(t, 'feed.mode.0');
       await tapKey(t, 'feed.drop');
       await tapKey(t, 'drop.relay');
       await pumpUntil(t, key('relay.0'));
@@ -295,8 +297,8 @@ void main() {
       expect({for (final o in question.options) o.id}, hasLength(4));
       const letters = ['A', 'B', 'C', 'D'];
       for (final (choice, title, name) in [
-        ((answer + 1) % 4, 'NON, C\'ÉTAIT LA ${letters[answer]}.', '08-jeu-rate'),
-        (answer, 'OUI, C\'EST LA ${letters[answer]}.', '09-jeu-gagne'),
+        ((answer + 1) % 4, 'Non, c\'était la ${letters[answer]}.', '08-jeu-rate'),
+        (answer, 'Oui, c\'est la ${letters[answer]}.', '09-jeu-gagne'),
       ]) {
         await tapKey(t, 'feed.quiz.play');
         await pumpUntil(t, find.text('Laquelle est son origine ?'));
@@ -312,7 +314,7 @@ void main() {
 
       // ============ Après deux reconnexions : tout est encore là ============
       await tapKey(t, 'nav.2');
-      await pumpUntil(t, find.text('@${nina.toUpperCase()}'));
+      await pumpUntil(t, find.text('@$nina'));
       await tapKey(t, 'profile.wardrobe');
       await pumpUntil(t, find.text('Veste de Nina'));
       await goBack(t);

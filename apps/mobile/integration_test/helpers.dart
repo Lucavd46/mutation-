@@ -91,6 +91,7 @@ Future<void> goBack(WidgetTester t) async {
 /// Ouvre le fil en plein écran, tenue après tenue. L'accueil montre « À la une » ; le plein écran s'ouvre
 /// en touchant une tenue de la grille [mode] (0 : Pour toi, 1 : Abonnements).
 Future<void> openFeed(WidgetTester t, {int mode = 0}) async {
+  if (mode == 0 && find.byKey(const Key('feed.pager')).evaluate().isNotEmpty) return;
   await feedTab(t, 'feed.mode.$mode');
   final tile = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.tile.') && !(w.key as ValueKey<String>).value.startsWith('feed.tile.save.'));
   await pumpUntil(t, tile);

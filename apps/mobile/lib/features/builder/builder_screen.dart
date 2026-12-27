@@ -553,7 +553,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         context: context,
         builder: (c) => AlertDialog(
           backgroundColor: MuColors.s1,
-          shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+          shape: RoundedRectangleBorder(borderRadius: MuRadius.card, side: BorderSide(color: MuColors.line)),
           title: Text(title, style: MuText.d3),
           content: Text(text, style: MuText.body),
           actionsOverflowButtonSpacing: 8,

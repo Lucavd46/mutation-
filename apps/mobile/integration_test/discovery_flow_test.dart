@@ -62,7 +62,7 @@ void main() {
     // ============ Le fil, sans compte ============
     await t.pumpWidget(ProviderScope(retry: networkRetry, overrides: [tokenStoreProvider.overrideWithValue(TokenStore())], child: const MutationApp()));
     await tapKey(t, 'welcome.explore');
-    await pumpUntil(t, key('feed.pager'));
+    await openFeed(t);
     await pumpUntil(t, key('feed.mutate.${chain.last['id']}'));
     await pumpUntil(t, key('ribbon.previous'));
     await capture('01-fil-ruban');

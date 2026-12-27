@@ -21,7 +21,7 @@ Future<String?> _askTitle(BuildContext context, {required String heading, requir
     context: context,
     builder: (d) => AlertDialog(
       backgroundColor: MuColors.s1,
-      shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+      shape: RoundedRectangleBorder(borderRadius: MuRadius.card, side: BorderSide(color: MuColors.line)),
       title: Text(heading, style: MuText.d3),
       content: TextFormField(
         key: const Key('collection.title'), initialValue: initial, autofocus: true, maxLength: 60, style: MuText.body,
@@ -113,7 +113,7 @@ class CollectionScreen extends ConsumerWidget {
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: MuColors.s1,
-        shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+        shape: RoundedRectangleBorder(borderRadius: MuRadius.card, side: BorderSide(color: MuColors.line)),
         title: Text('Supprimer « $title » ?', style: MuText.d3),
         content: Text('La collection disparaît. Les tenues qu\'elle contient restent publiées.', style: MuText.sm),
         actions: [

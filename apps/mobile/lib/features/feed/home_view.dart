@@ -116,7 +116,7 @@ class _Cover extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Semantics(header: true, child: Text(coverTitle(o), key: const Key('home.title'), style: width < 380 ? MuText.d1.copyWith(fontSize: 34) : MuText.d1)),
+        Semantics(header: true, child: Text(coverTitle(o), key: const Key('home.title'), style: width < 380 ? MuText.d1.copyWith(fontSize: 30) : MuText.d1)),
         const SizedBox(height: MuSpace.sm),
         SizedBox(
           height: (width * 1.18).clamp(300, 620),

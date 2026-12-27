@@ -100,7 +100,6 @@ class _PieceState extends ConsumerState<PieceScreen> {
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: MuColors.s1,
-      shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
       builder: (_) => _Heirs(
         pieceId: widget.pieceId, outfitId: _steps[index].node.id,
         shown: index + 1 < _steps.length ? _steps[index + 1].node.id : null,

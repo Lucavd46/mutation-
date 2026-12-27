@@ -1,4 +1,17 @@
 # CHANGELOG
+## [Non publié] — 2026-12-27 · refonte visuelle B + C (D-072 à D-075), toujours en 0.9.0-beta.1
+
+### Ajouté
+- Thème clair, sombre ou « comme le téléphone », mémorisé. Accueil « À la une », fil en grille puis plein écran.
+- Logo : M en deux bandes de tissu, mot-symbole, icône 24 px et icône Android.
+- Monogramme en ruban et sneaker de démonstration en vraie 3D, au doigt ou avec deux boutons.
+### Changé
+- Tous les écrans : police Inter, casse naturelle, cobalt réservé à l'action principale et à la sélection.
+- Vêtements agrandis à l'affichage selon leurs contours visibles, proportions et compositions inchangées.
+- Studio : catalogue dans un panneau repliable, messages au-dessus du panneau.
+### Retiré
+- Fond noir, vert fluo, polices Anton, Inter Tight et IBM Plex Mono.
+
 ## [0.9.0-beta.1] — 2026-12-27 · première vague jouable (D-064 à D-071)
 
 ### Ajouté

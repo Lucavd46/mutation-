@@ -76,7 +76,7 @@ void main() {
     };
     expect(candidates, isNotEmpty, reason: 'aucune tenue d\'un autre utilisateur à muter');
     // le fil de l'app a été chargé avant la publication : on le rafraîchit en tirant vers le bas
-    await pumpUntil(t, find.byKey(const Key('feed.pager')));
+    await openFeed(t);
     await t.fling(find.byKey(const Key('feed.pager')), const Offset(0, 600), 1500);
     // le rafraîchissement est terminé quand ma propre tenue est en tête du fil
     await pumpUntil(t, find.byKey(Key('feed.mutate.${mine.first['id']}')));
@@ -135,6 +135,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await tapKey(t, 'nav.2');
     await pumpUntil(t, find.byKey(const Key('profile.handle')));
-    expect(find.text('@$handle'.toUpperCase()), findsOneWidget);
+    expect(find.text('@$handle'), findsOneWidget);
   });
 }

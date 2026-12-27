@@ -3,7 +3,7 @@
 Réseau social gamifié streetwear (« Create. Mutate. Influence. »). Monorepo : `apps/mobile` (Flutter), `apps/api` (NestJS + Prisma/PostgreSQL + Redis), `docs/`, `prototypes/`.
 
 ## Phase actuelle
-Application développée et testée, préparation de la bêta privée. État et prochaines étapes : `NEXT_SESSION.md`. Direction artistique choisie : D-025. Aucune fusion, aucun déploiement et aucune nouvelle fonctionnalité majeure sans l'accord de luca.
+Application développée et testée, préparation de la bêta privée. État et prochaines étapes : `NEXT_SESSION.md`. Direction artistique choisie : D-072 (remplace D-025). Aucune fusion, aucun déploiement et aucune nouvelle fonctionnalité majeure sans l'accord de luca.
 
 ## Règles
 - Lire `DECISIONS.md` avant toute chose : ses entrées font foi sur les documents de `docs/`.

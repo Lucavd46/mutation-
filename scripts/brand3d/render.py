@@ -20,3 +20,5 @@ area((-2.4,-3,3.4),1.6,190);area((3.5,-2.5,.6),3,45)
 Wd=bpy.data.worlds.new('w');S.world=Wd;Wd.use_nodes=True;Wd.node_tree.nodes['Background'].inputs[0].default_value=(1,1,1,1);Wd.node_tree.nodes['Background'].inputs[1].default_value=.55
 R=S.render;R.engine='CYCLES';S.cycles.samples=96;S.cycles.use_denoising=True;R.film_transparent=True;R.resolution_x=W;R.resolution_y=int(W*(.84 if name=='monogramme' else .7));R.filepath=out;S.view_settings.view_transform='Standard'
 bpy.ops.render.render(write_still=True)
+# Le monogramme publié (monogramme_rendu.webp) reçoit ensuite un gamma 1,35 : le reflet de Cycles éclaircissait la
+# bande anthracite, et la couleur sautait au premier geste, au passage de l'image fixe à la vraie 3D.

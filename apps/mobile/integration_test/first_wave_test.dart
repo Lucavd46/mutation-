@@ -53,6 +53,7 @@ void main() {
     await pumpUntil(t, key('feed.guide'));
     await capture(t, '01-fil-aide');
     // La première tenue peut être celle du Drop, qui impose sa pièce : on passe à la suivante.
+    await openFeed(t);
     await t.fling(key('feed.pager'), const Offset(0, -400), 1500);
     await settle(t);
     final clock = Stopwatch()..start();

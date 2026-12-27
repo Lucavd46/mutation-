@@ -800,7 +800,13 @@ void main() {
       await noSnack(); // elle recouvre les outils de l'arbre
       await tapKey(t, 'dna.piece');
       await pumpUntil(t, find.text('Introduite en G0'));
-      await t.scrollUntilVisible(find.text('Tenue supprimée').first, 200, scrollable: find.descendant(of: find.byKey(const Key('piece.scroll')), matching: find.byType(Scrollable)).first);
+      final deleted = find.text('Tenue supprimée'); // deux fois dans l'écran : scrollUntilVisible n'en veut qu'un
+      for (var i = 0; i < 40 && deleted.evaluate().isEmpty; i++) {
+        await t.drag(find.byKey(const Key('piece.scroll')), const Offset(0, -160));
+        await t.pump(const Duration(milliseconds: 150));
+      }
+      expect(deleted, findsWidgets);
+      await t.ensureVisible(deleted.first);
       await capture('81b-piece-porteur-supprime');
 
       // Serveur injoignable au démarrage : toujours connecté, puis reprise.
@@ -814,36 +820,7 @@ void main() {
       }
       await launch();
       await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
-      // Apparence sombre : mémorisée, appliquée à toute l'application, puis rendue.
-      await tapKey(t, 'nav.2');
-      await tapKey(t, 'profile.settings');
-      await tapKey(t, 'settings.theme.dark');
-      await capture('84-sombre-reglages');
-      await goBack(t);
-      await capture('85-sombre-profil');
-      await tapKey(t, 'nav.0');
-      await capture('86-sombre-accueil');
-      await feedTab(t, 'feed.mode.0');
-      await capture('87-sombre-fil');
-      await tapKey(t, 'nav.1');
-      await capture('88-sombre-studio');
-      await open('/lineage/${deepest['id']}');
-      await pumpUntil(t, find.byKey(Key('node.${deepest['id']}')));
-      await capture('89-sombre-arbre');
-      await goBack(t);
-      await tapKey(t, 'nav.2');
-      await tapKey(t, 'profile.settings');
-      await tapKey(t, 'settings.theme.light');
-      // Démonstration 3D : une vraie forme, tournée au bouton puis au doigt.
-      await tapKey(t, 'settings.demo3d');
-      await pumpUntil(t, find.byKey(const Key('demo.sneaker')));
-      await capture('90-sneaker-3d-face');
-      await tapKey(t, 'mesh.right');
-      await capture('91-sneaker-3d-tournee');
-      await t.drag(find.byKey(const Key('demo.sneaker')), const Offset(-120, 0));
-      await capture('92-sneaker-3d-au-doigt');
-      await goBack(t);
-      await goBack(t);
+      // Sombre et 3D : appearance_test.dart.
       await tapKey(t, 'nav.2');
       await tapKey(t, 'profile.settings');
       await t.pump(const Duration(milliseconds: 400));

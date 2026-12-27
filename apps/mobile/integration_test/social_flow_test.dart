@@ -88,6 +88,7 @@ void main() {
     await tapKey(t, 'register.universe.workwear', scroll: true);
     await tapKey(t, 'register.terms', scroll: true);
     await tapKey(t, 'register.submit', scroll: true);
+    await openFeed(t);
     await pumpUntil(t, find.byKey(Key('feed.like.$g0')));
     await shot(t, '01-fil-enzo');
     debugPrint('ÉTAPE 1 Enzo voit G0 $g0');
@@ -229,7 +230,7 @@ void main() {
     expect((await dio.get('/notifications/unread-count', options: as(lucaTok))).data['count'], 0, reason: 'TOUT LIRE est gardé par le serveur');
     await tapKey(t, 'nav.2');
     await pumpUntil(t, find.descendant(of: find.byKey(const Key('profile.followers')), matching: find.text('1')));
-    expect(find.text('@Luca_$run'.toUpperCase()), findsOneWidget);
+    expect(find.text('@Luca_$run'), findsOneWidget);
     await shot(t, '08-profil-apres-relance');
     debugPrint('ÉTAPE 6 persistance après relance OK');
 
@@ -240,6 +241,7 @@ void main() {
     await shot(t, '09-progression');
     await goBack(t);
     await tapKey(t, 'nav.0');
+    await feedTab(t, 'feed.mode.0');
     await tapKey(t, 'feed.drop');
     await pumpUntil(t, find.byKey(const Key('drop.enter')));
     await shot(t, '10-daily-drop');

@@ -128,7 +128,7 @@ class WardrobeScreen extends ConsumerWidget {
       animationStyle: _noAnim(context) ? AnimationStyle.noAnimation : null,
       builder: (c) => AlertDialog(
         backgroundColor: MuColors.s1,
-        shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+        shape: RoundedRectangleBorder(borderRadius: MuRadius.card, side: BorderSide(color: MuColors.line)),
         title: Text('Retirer « ${g.name} » ?', style: MuText.d3),
         content: Text('La pièce quitte ton dressing. Les tenues déjà publiées ne changent pas.', style: MuText.sm),
         actions: [
@@ -462,18 +462,21 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
           child: SizedBox(
             width: 48, height: 48,
             child: IconButton(key: Key(key), tooltip: label, onPressed: onPressed, icon: Icon(icon, color: MuColors.tx),
-                style: IconButton.styleFrom(shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)))),
+                style: IconButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: MuRadius.control, side: BorderSide(color: MuColors.line2)))),
           ),
         );
-    return Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
+    Widget row(List<Widget> buttons) => Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 6, children: buttons);
+    // Déplacer, puis taille : deux rangées courtes, jamais un bouton seul à la ligne.
+    return Column(mainAxisSize: MainAxisSize.min, spacing: 6, children: [row([
       b('crop.left', MuIcons.back, 'Déplacer le cadre à gauche', () => _move(-_step, 0)),
       b('crop.up', MuIcons.up, 'Déplacer le cadre vers le haut', () => _move(0, -_step)),
       b('crop.down', MuIcons.down, 'Déplacer le cadre vers le bas', () => _move(0, _step)),
       b('crop.right', MuIcons.forward, 'Déplacer le cadre à droite', () => _move(_step, 0)),
+    ]), row([
       b('crop.smaller', MuIcons.minus, 'Réduire le cadre', () => _scale(0.9)),
       b('crop.bigger', MuIcons.add, 'Agrandir le cadre', () => _scale(1 / 0.9)),
       b('crop.reset', MuIcons.fit, 'Cadre sur toute l\'image', () => _setCrop(const Rect.fromLTRB(0, 0, 1, 1))),
-    ]);
+    ])]);
   }
 }
 

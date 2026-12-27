@@ -1,6 +1,6 @@
-# PROGRESS — 26/12/2026
+# PROGRESS — 27/12/2026
 
-## Première vague jouable · en cours, version 0.9.0-beta.1
+## Première vague jouable · version 0.9.0-beta.1
 
 | Lot | Preuve |
 |---|---|
@@ -13,7 +13,9 @@
 | 07 Depuis ta dernière visite | `changes.e2e.spec.ts`, `changes_test.dart` |
 | 08 Rapport privé | `report.e2e.spec.ts`, chiffres attendus à la main dans `docs/MESURES.md` |
 
-Un parcours sous Linux n'est pas une preuve Android.
+| 18 Vérification Android | deux émulateurs Android 11 sans accélération : `scripts/ci/recit_local.sh`, `first_wave_test.dart`, `confirm_flow_test.dart`, `resilience_test.dart`, `screens_tour_test.dart`, `discovery_flow_test.dart`, `beta_flow_test.dart` |
+
+Tests : 165 API (2 simulations ignorées par défaut), 250 Flutter, `flutter analyze` sans remarque. Aucune migration ajoutée (7). Non vérifié : vrai téléphone, CI GitHub (branche non poussée), envoi par Brevo, vrais utilisateurs. Les durées mesurées par un essai automatique ne disent rien de la compréhension d'un débutant.
 
 ## Audit et stabilisation avant la bêta privée · version 0.8.0-beta.1
 

@@ -813,7 +813,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final available = source.asData?.value;
     final panelH = _folded ? 0.0 : (MediaQuery.sizeOf(context).height * 0.25).clamp(_toolsH, 208.0);
     final wide = adjust && _expanded && !_folded; // outils visibles, tout le reste au canvas
-    final sheetH = panelH + (wide ? 0 : 52) + (_variants != null && !wide ? 48 : 0);
+    final sheetH = panelH + (wide ? 1 : 52) + (_variants != null && !wide ? 48 : 0);
     _covered = sheetH;
     final ready = catalog.hasValue;
 
@@ -962,7 +962,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
 
   /// Où en est la tenue : génération, règles, brouillon. Une ligne au-dessus de la scène.
   Widget _statusLine(RuleCheck rc) {
-    final failing = [for (final (label, ok) in rc.lines) if (!ok) '${label[0].toLowerCase()}${label.substring(1)}'];
+    // Ce qu'il faut ajouter d'abord, le compte ensuite : sur un petit écran la fin de la ligne est écourtée.
+    final count = RegExp(r'^\d');
+    final all = [for (final (label, ok) in rc.lines) if (!ok) '${label[0].toLowerCase()}${label.substring(1)}'];
+    final failing = [...all.where((l) => !l.startsWith(count)), ...all.where((l) => l.startsWith(count))];
     final origin = _isMutation ? '${genLabel((_parent?.generation ?? 0) + 1)}${_parent?.lineageCode == null ? '' : ' · ${_parent!.lineageCode}'}' : 'Nouvelle tenue';
     final problem = _diskFull || (_saver.error != null && !_saver.saving);
     return Container(

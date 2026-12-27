@@ -130,6 +130,17 @@ void main() {
     expect(k('builder.looks').hitTestable(), findsOneWidget);
   });
 
+  testWidgets('Canvas agrandi pendant le réglage : aucun débordement', (t) async {
+    await launch(t, Disk());
+    await compose(t);
+    t.widget<Semantics>(k('canvas.boots')).properties.onTap!();
+    await settle(t);
+    await tap(t, 'tool.expand');
+    expect(t.takeException(), isNull);
+    expect(k('builder.toolbar'), findsOneWidget);
+    expect(k('builder.tab.catalog'), findsNothing);
+  });
+
   testWidgets('A et B gardent chacune pièces, places, légende et annulations ; les différences sont nommées', (t) async {
     await launch(t, Disk());
     await twoVariants(t);

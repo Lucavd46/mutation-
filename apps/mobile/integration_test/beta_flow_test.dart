@@ -442,6 +442,7 @@ void main() {
       await pumpUntil(t, key('builder.toolbar'));
       await see('25-texte-studio-piece');
       expect(key('builder.publish').hitTestable(), findsOneWidget, reason: 'PUBLIER reste touchable');
+      await tapKey(t, 'builder.tab.catalog'); // la recherche appartient au catalogue
       await tapKey(t, 'builder.search');
       await see('26-texte-recherche');
       await tapKey(t, 'search.close');

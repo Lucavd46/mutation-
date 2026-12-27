@@ -36,7 +36,7 @@ def svg(n,vb,body,bg=None):
     x,y,w,h=vb;open(f'{O}/{n}.svg','w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x} {y} {w:.2f} {h}" role="img" aria-label="Mutation">'+(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{bg}"/>' if bg else '')+body+'</svg>\n')
 for n,c in(('noir','#181818'),('blanc','#F5F5F3')):
     svg(f'symbole-{n}',(0,0,108,84),f'<path fill="{c}" d="{M}"/>')
-    svg(f'mot-symbole-{n}',(0,0,W,86),f'<path fill="{c}" d="{M}{word}"/>')
+    svg(f'mot-symbole-{n}',(0,-3,W,89),f'<path fill="{c}" d="{M}{word}"/>')
 svg('icone-24',(0,0,24,24),f'<path fill="currentColor" transform="translate(1.500 3.832) scale({21/108:.5f})" d="{M}"/>')
 # Dart
 d="// Généré par docs/brand/gen.py : ne pas modifier à la main.\nimport 'dart:ui';\n\nconst markSize = Size(108, 84);\nconst wordSize = Size(%.2f, 86);\n\nPath markPath() => Path()\n"%W

@@ -1,5 +1,30 @@
 # PROGRESS — 27/12/2026
 
+## Refonte visuelle B + C · toujours en 0.9.0-beta.1, locale
+
+| Demande de luca | Preuve |
+|---|---|
+| Thème central clair, sombre, système | `theme_test.dart`, tour de tous les écrans, `appearance_test.dart` |
+| Logo M en deux bandes, icône 24 px (D-074, **à valider par luca**) | `docs/brand/`, icône de l'APK |
+| Vêtements agrandis sans changer les compositions (D-073) | `flat_lay_frame_test.dart` ; même tenue sur petit Android : +12 % de largeur dans le fil. Grand écran : tenue déjà à la largeur utile, taille à peu près égale |
+| Studio sur petit écran | cadre +3 % panneau ouvert, +70 % panneau replié, tenue entière visible |
+| 3D interactive : monogramme et sneaker (D-075) | `mesh3d_test.dart`, tournés au doigt sur émulateur |
+| Lots 01 à 08 et 18 conservés | tests métier et six parcours réels rejoués |
+
+Android 11, émulateurs sans accélération, construction de profil, 27/12 :
+
+| Essai | Petit 720 × 1280 | Grand 1080 × 2340 |
+|---|---|---|
+| `screens_tour_test.dart` | réussi | réussi (premier lancement : émulateur sans réseau, relancé) |
+| `appearance_test.dart` (sombre, 3D au doigt, durées) | réussi | réussi |
+| Récit A → B → A, branche sœur, blocage (`scripts/ci/recit_local.sh`) | joueurs 2 et 3 : réussis | joueur 1 : réussi |
+
+Linux (jamais présenté comme Android) : `app_flow`, `social_flow`, `first_wave`, `resilience`, `discovery_flow` et `beta_flow` réussis, tour des écrans à 130 % de texte sans erreur Flutter.
+
+Durées médianes sur émulateur, dessin d'une image : 3D 98 à 125 ms, accueil qui défile 96 à 112 ms, fil 242 à 358 ms. Elles ne disent rien d'un vrai téléphone, sauf que la 3D n'y coûte pas plus que le défilement.
+
+Tests : 262 Flutter, `flutter analyze` sans remarque. API et contrats inchangés depuis 5a3aba7 : dernier résultat 165 API, 2 simulations ignorées par défaut, 7 migrations. Par rapport à la PR #9 : +31 API, +68 Flutter. Défauts trouvés et corrigés : B-090 à B-094. Non vérifié : vrai téléphone, TalkBack, clavier Samsung, appareil photo, CI GitHub, `confirm_flow_test.dart` sur Android depuis la refonte, antériorité du logo.
+
 ## Première vague jouable · version 0.9.0-beta.1
 
 | Lot | Preuve |

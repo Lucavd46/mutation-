@@ -33,7 +33,7 @@ Reprendre depuis la copie : `git fetch chemin/mutation-refonte-visuelle.bundle c
 
 ## Limites
 
-- Points ouverts : B-048, B-057, B-062, B-063, B-065, B-078, B-079, B-082.
+- Points ouverts : B-048, B-057, B-062, B-063, B-065, B-078, B-079, B-082, B-095.
 - Limites de débit en mémoire : une seule instance d'API.
 - 3D : dessinée par le processeur, sans moteur ni dépendance. Fluidité mesurée sur émulateur sans accélération seulement.
 - Fluidité, clavier Samsung, TalkBack et appareil photo non vérifiés sur un vrai téléphone.

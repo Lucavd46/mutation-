@@ -376,7 +376,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       _showVariant();
     });
     unawaited(_keepSpace());
-    _snack('Variante B prête. A ne bouge pas. Une seule sera publiée.');
+    // Après la mise en page : la rangée A / B rehausse le panneau, et le message couvrait « 3 looks ».
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _snack('Variante B prête. A ne bouge pas. Une seule sera publiée.'); });
   }
 
   void _switchTo(int i) {
@@ -970,7 +971,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       child: Row(children: [
         Expanded(child: rc.ok
             ? Text('$origin · complète, ${rc.pieces.length} pièces', key: const Key('builder.complete'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: MuColors.onSupport))
-            : Text('$origin · il manque : ${failing.join(', ')}', key: const Key('builder.rules'), maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: MuColors.onSupport))),
+            : Text('$origin · il manque : ${failing.join(', ')}', key: const Key('builder.rules'), maxLines: MediaQuery.sizeOf(context).height < 700 ? 1 : 2, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: MuColors.onSupport))),
         const SizedBox(width: MuSpace.sm),
         Flexible(flex: 0, child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.46),

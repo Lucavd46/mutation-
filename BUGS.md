@@ -93,4 +93,5 @@
 | B-090 | apps/mobile | Petit écran : sur une tenue « En attente de relais », la légende défilante retenait le balayage et le fil restait bloqué | tournée d'écrans de la refonte, 27/12 | corrigé : la légende ne défile plus à la taille de texte normale |
 | B-091 | apps/mobile | Thème clair : le voile de lecture passait devant la tenue et effaçait des baskets blanches | relecture des captures, 27/12 | corrigé : voile derrière les vêtements, plus bas |
 | B-092 | apps/mobile | Studio : un message recouvrait la rangée du catalogue | tournée d'écrans de la refonte, 27/12 | corrigé : les messages flottent au-dessus du panneau |
+| B-093 | apps/mobile | Studio : « Variante B prête » recouvrait « 3 looks » pendant trois secondes | parcours de la première vague, 27/12 | corrigé, avec test (`variants_test.dart`) |
 | B-089 | apps/mobile | Après un blocage depuis un profil, l'alerte ordinaire et les tenues déjà chargées de la personne restaient affichées jusqu'au rechargement | récit à trois joueurs, 27/12 | corrigé : fil, listes et alertes l'oublient aussitôt, même hors ligne ; entrer dans ALERTES relit la liste. `changes_test.dart`, `story_flow_test.dart` |

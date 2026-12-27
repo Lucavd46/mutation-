@@ -105,6 +105,11 @@ void main() {
     // Deux variantes privées.
     await tapKey(t, 'builder.variant');
     await tapKey(t, 'builder.looks');
+    await pumpUntil(t, key('look.0'));
+    for (var i = 0; i < 10 && key('look.1.try').hitTestable().evaluate().isEmpty; i++) {
+      await t.drag(find.ancestor(of: starts('look.'), matching: find.byType(ListView)).first, const Offset(0, -120)); // plus bas dans la liste
+      await t.pump(const Duration(milliseconds: 300));
+    }
     await tapKey(t, 'look.1.try');
     await tapKey(t, 'variant.compare');
     await pumpUntil(t, key('compare.a'));

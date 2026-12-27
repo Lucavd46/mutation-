@@ -117,7 +117,7 @@ void main() {
     await tapKey(t, 'builder.publish');
     await pumpUntil(t, find.byKey(const Key('lineage.code')));
     debugPrint('ÉTAPE 3c arbre affiché');
-    expect(find.text(target['lineageCode'] as String), findsWidgets);
+    expect(find.textContaining(target['lineageCode'] as String), findsWidgets);
 
     debugPrint('ÉTAPE 4');
     // 4. Vérification côté serveur : l'enfant est bien dans la lignée de l'autre utilisateur

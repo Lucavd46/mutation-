@@ -124,8 +124,14 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     final o = widget.outfit;
     final still = MediaQuery.disableAnimationsOf(context);
     final generation = _travelling ? _node.generation : o.generation;
-    // Place de la légende, sous la tenue.
-    final below = _awaiting && !_travelling ? 220.0 : o.inherited?.originId == null ? 100.0 : 136.0;
+    // Place de la légende sous la tenue, comptée ligne par ligne : le reste de la hauteur va aux vêtements (D-073).
+    final tight = MediaQuery.sizeOf(context).height < 700, waiting = _awaiting && !_travelling;
+    final text = o.caption ?? '';
+    final lines = 24.0 // pseudo
+        + (text.isEmpty ? 0 : tight || text.length < 34 ? 24 : 46)
+        + (waiting ? 22 : o.inheritedFrom == null ? 0 : 24)
+        + (!tight && o.descendants > 0 ? 22 : 0);
+    final below = 16 + MediaQuery.textScalerOf(context).scale(lines) + (waiting ? (tight ? 60 : 108) : 0) + (_steps.length > 1 || o.inherited?.originId != null ? 44 : 0);
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragEnd: _steps.length < 2 ? null : (d) {
@@ -137,7 +143,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
         // Voile de lecture sous la légende. Il passe derrière les vêtements : devant, il effaçait des baskets blanches.
         Align(alignment: Alignment.bottomCenter, child: SizedBox(height: below + 16, width: double.infinity, child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [MuColors.bg, MuColors.bg.withValues(alpha: 0.82), MuColors.bg.withValues(alpha: 0)], stops: const [0, .72, 1]))))),
         Padding(
-          padding: EdgeInsets.fromLTRB(MuSpace.xs, 20, 52, below),
+          padding: EdgeInsets.fromLTRB(MuSpace.xs, tight ? 6 : 12, 52, below),
           child: Stack(fit: StackFit.expand, children: [
             AnimatedSwitcher(
               duration: still ? Duration.zero : MuMotion.base,
@@ -173,7 +179,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
                   child: SingleChildScrollView(
                     // Texte agrandi seulement : sinon ce bloc retenait le balayage vertical et bloquait le fil sur un petit écran.
                     physics: MediaQuery.textScalerOf(context).scale(10) > 12 ? null : const NeverScrollableScrollPhysics(),
-                    child: Semantics(liveRegion: _travelling, child: _travelling ? _wearer() : _caption(o, tight: bounds.maxHeight < 380)),
+                    child: Semantics(liveRegion: _travelling, child: _travelling ? _wearer() : _caption(o, tight: tight)),
                   ),
                 ),
                 // Hors du texte qui défile : sur un petit écran, le bouton restait caché dessous.
@@ -203,7 +209,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
     );
   }
 
-  /// [tight] : petit écran, une ligne de légende et pas de second lien (il reste dans la recherche).
+  /// [tight] : petit écran, une ligne de légende, ni second lien (il reste dans la recherche) ni compteurs (ils sont dans l'arbre).
   Widget _caption(Outfit o, {bool tight = false}) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         InkWell(
           key: Key('feed.author.${o.id}'),
@@ -222,7 +228,7 @@ class _OutfitCardState extends ConsumerState<OutfitCard> {
           child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Align(alignment: Alignment.centerLeft, widthFactor: 1,
             child: Text('Trouver une autre pièce à reprendre', style: MuText.sm.copyWith(color: MuColors.tx, decoration: TextDecoration.underline)))),
         ),
-        if (o.descendants > 0) Padding(padding: const EdgeInsets.only(top: MuSpace.xs), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
+        if (o.descendants > 0 && !tight) Padding(padding: const EdgeInsets.only(top: MuSpace.xs), child: Text('${o.children} mutation${o.children > 1 ? 's' : ''}, ${o.descendants} descendant${o.descendants > 1 ? 's' : ''}', style: MuText.sm)),
       ]);
 
   /// Autre porteur de la pièce : qui, et ce qu'il en a fait.

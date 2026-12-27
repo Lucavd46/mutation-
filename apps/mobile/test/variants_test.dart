@@ -122,6 +122,14 @@ void main() {
     });
   });
 
+  testWidgets('Le message « Variante B prête » ne couvre pas « 3 looks »', (t) async {
+    await launch(t, Disk());
+    await compose(t);
+    await tap(t, 'builder.variant');
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(k('builder.looks').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('A et B gardent chacune pièces, places, légende et annulations ; les différences sont nommées', (t) async {
     await launch(t, Disk());
     await twoVariants(t);

@@ -43,7 +43,7 @@ class FlatLay extends ConsumerWidget {
   }
 
   /// Agrandissement maximal : une tenue de deux petites pièces ne remplit pas l'écran.
-  static const maxZoom = 1.35;
+  static const maxZoom = 1.6;
 
   /// Cadre 9:16 où dessiner la composition dans [bounds] : le cadre du studio, rapproché jusqu'à ce que la partie
   /// visible (coupée au bord du canvas, comme dans le studio) touche les marges. Jamais plus petit qu'avant.

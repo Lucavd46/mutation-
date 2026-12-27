@@ -4,9 +4,9 @@ import '../../widgets/garment_layout.dart';
 export '../../widgets/garment_layout.dart' show LayoutTemplate, autoLayout;
 
 String templateLabel(LayoutTemplate t) => switch (t) {
-      LayoutTemplate.flatLay => 'FLAT LAY',
-      LayoutTemplate.column => 'COLONNE',
-      LayoutTemplate.stacked => 'SUPERPOSÉ',
+      LayoutTemplate.flatLay => 'Flat lay',
+      LayoutTemplate.column => 'Colonne',
+      LayoutTemplate.stacked => 'Superposé',
     };
 
 /// Bornes des transforms (cohérentes avec `Placement.toItemJson`, contrat `Transform`).

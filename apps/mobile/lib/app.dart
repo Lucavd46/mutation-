@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import 'features/auth/offline_screen.dart';
 import 'features/auth/welcome_screen.dart';
 import 'features/builder/builder_screen.dart';
 import 'features/builder/first_try_screen.dart';
+import 'features/demo/sneaker_screen.dart';
 import 'features/drop/drop_screen.dart';
 import 'features/feed/feed_screen.dart';
 import 'features/feed/relays_screen.dart';
@@ -26,6 +28,7 @@ import 'features/progression/progress_screen.dart';
 import 'features/social/collections_screen.dart';
 import 'features/social/social_screens.dart';
 import 'features/wardrobe/wardrobe_screen.dart';
+import 'widgets/ui.dart';
 
 /// Messager global : les SnackBar sont retirées à chaque changement d'écran. Elles portent un Hero
 /// (tag = contenu) ; visibles sur deux routes pendant une transition, elles déclenchaient une assertion.
@@ -66,7 +69,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, _) => const Scaffold(body: Center(child: Text('MUTATION', style: MuText.d1)))),
+      GoRoute(path: '/splash', builder: (_, _) => Scaffold(body: Center(child: MuMark(height: 72)))),
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
       GoRoute(path: '/offline', builder: (_, _) => const OfflineScreen()),
       GoRoute(path: '/login', builder: (_, s) => LoginScreen(next: s.uri.queryParameters['next'])),
@@ -76,9 +79,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/account/delete', builder: (_, _) => const DeleteAccountScreen()),
       // Un état d'accueil par compte : fil, studio, alertes et profil repartent de zéro quand le compte change.
       GoRoute(path: '/', builder: (_, _) => Consumer(builder: (_, ref, _) => HomeShell(key: ValueKey(ref.watch(accountIdProvider))))),
+      GoRoute(path: '/demo/sneaker', builder: (_, _) => const SneakerDemoScreen()),
       GoRoute(path: '/drop', builder: (_, _) => const DropScreen()),
       GoRoute(path: '/drop/entries', builder: (_, _) => Scaffold(
-        appBar: AppBar(title: const Text('PARTICIPATIONS', style: MuText.mono)),
+        appBar: AppBar(title: Text('Participations', style: MuText.h2)),
         body: const SafeArea(child: FeedScreen(dailyDrop: true)),
       )),
       GoRoute(path: '/progress', builder: (_, _) => const ProgressScreen()),
@@ -118,16 +122,17 @@ final routerProvider = Provider<GoRouter>((ref) {
 class MutationApp extends ConsumerWidget {
   const MutationApp({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) => MaterialApp.router(
+  Widget build(BuildContext context, WidgetRef ref) => MuThemeScope(builder: (_, theme) => MaterialApp.router(
         title: 'MUTATION',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
+        theme: theme,
+        builder: (_, child) => AnnotatedRegion<SystemUiOverlayStyle>(value: systemBars(MuColors.palette), child: child!),
         scaffoldMessengerKey: messengerKey,
         routerConfig: ref.watch(routerProvider),
         locale: const Locale('fr'),
         supportedLocales: const [Locale('fr')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      );
+      ));
 }
 
 class HomeShell extends ConsumerStatefulWidget {
@@ -168,20 +173,20 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const FeedScreen(), const BuilderScreen(), ProfileScreen(onCreate: () => setState(() => _tab = 1)), NotificationsScreen(onFeed: () => setState(() => _tab = 0))];
+    final pages = [FeedScreen(active: _tab == 0), const BuilderScreen(), ProfileScreen(onCreate: () => setState(() => _tab = 1)), NotificationsScreen(onFeed: () => setState(() => _tab = 0))];
     final unread = ref.watch(unreadProvider);
     // Retour Android : on revient d'abord au fil, puis on quitte l'application.
     return PopScope(canPop: _tab == 0, onPopInvokedWithResult: (didPop, _) { if (!didPop) setState(() => _tab = 0); }, child: Scaffold(
       body: SafeArea(bottom: false, child: IndexedStack(index: _tab, children: pages)),
       bottomNavigationBar: Container(
-        decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
+        decoration: BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
         child: SafeArea(
           top: false,
           child: MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: SizedBox(
             height: 60,
             child: Row(children: [
-              // Ordre visuel : FIL, CRÉER, ALERTES, PROFIL (clés nav.<index de page> stables pour les tests).
-              for (final (i, label, icon) in [(0, 'FIL', Icons.view_day_outlined), (1, 'CRÉER', Icons.add_box_outlined), (3, 'ALERTES', Icons.notifications_none), (2, 'PROFIL', Icons.person_outline)])
+              // Ordre visuel : Accueil, Créer, Alertes, Profil (clés nav.<index de page> stables pour les tests).
+              for (final (i, label, icon) in [(0, 'Accueil', MuIcons.home), (1, 'Créer', MuIcons.create), (3, 'Alertes', MuIcons.alerts), (2, 'Profil', MuIcons.person)])
                 Expanded(
                   child: Semantics(button: true, selected: _tab == i, child: InkWell(
                     key: Key('nav.$i'),
@@ -200,14 +205,14 @@ class _HomeShellState extends ConsumerState<HomeShell> with WidgetsBindingObserv
                         child: Badge(
                           key: Key('nav.badge.$i'),
                           isLabelVisible: i == 3 && unread > 0,
-                          backgroundColor: MuColors.acc,
-                          textColor: MuColors.onAcc,
+                          backgroundColor: MuColors.ink,
+                          textColor: MuColors.onInk,
                           label: Text(unread > 99 ? '99+' : '$unread'),
-                          child: Icon(icon, color: _tab == i ? MuColors.acc : MuColors.tx3),
+                          child: Icon(icon, color: _tab == i ? MuColors.ink : MuColors.tx3),
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(label, style: MuText.monoSm.copyWith(color: _tab == i ? MuColors.tx : MuColors.tx3)),
+                      Text(label, style: MuText.caption.copyWith(fontWeight: _tab == i ? FontWeight.w600 : FontWeight.w500, color: _tab == i ? MuColors.tx : MuColors.tx3)),
                     ]),
                   )),
                 ),

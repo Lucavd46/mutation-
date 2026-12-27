@@ -81,7 +81,7 @@ void main() {
 
   testWidgets('liste privée, bouton d\'import ≥ 52 dp en bas, suppression par menu', (t) async {
     final (api, _) = await pumpWardrobe(t);
-    expect(find.text('PRIVÉ · visible par toi seul'), findsOneWidget);
+    expect(find.text('Privé, visible par toi seul'), findsOneWidget);
     expect(find.byKey(const Key('wardrobe.item.w-hoodie')), findsOneWidget);
     expect(find.byKey(const Key('wardrobe.item.w-cargo')), findsOneWidget);
     final btn = find.byKey(const Key('wardrobe.import'));
@@ -160,7 +160,7 @@ void main() {
     final out = img.decodeImage(Uint8List.fromList(sent.bytes))!;
     expect(out.width, inInclusiveRange(100, 112)); // ≈ 53 % de 200 px
     expect(out.height, inInclusiveRange(50, 56));
-    expect(find.text('PRIVÉ · visible par toi seul'), findsOneWidget);
+    expect(find.text('Privé, visible par toi seul'), findsOneWidget);
   });
 
   testWidgets('builder : onglet DRESSING liste les pièces importées, utilisables comme les autres', (t) async {
@@ -182,7 +182,7 @@ void main() {
     await t.tap(find.byKey(const Key('garment.w-cargo')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('canvas.w-cargo')), findsOneWidget);
-    expect(find.text('DRESSING 1'), findsOneWidget);
+    expect(find.text('Dressing 1'), findsOneWidget);
     await t.dragUntilVisible(find.byKey(const Key('tab.top')), find.byKey(const Key('tab.wardrobe')), const Offset(150, 0));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('tab.top')));

@@ -7,7 +7,6 @@ import 'package:mutation/core/theme.dart';
 import 'package:mutation/features/auth/auth_screens.dart';
 import 'package:mutation/features/builder/builder_screen.dart';
 import 'package:mutation/features/social/outfit_actions.dart';
-import 'package:mutation/widgets/flat_lay.dart';
 import 'builder_screen_test.dart' show FakeApi, loadFonts;
 
 Finder _k(String k) => find.byKey(Key(k));
@@ -52,10 +51,10 @@ void main() {
 
   testWidgets('Studio : le bouton dit ce qui manque et les familles s\'enchaînent (publication en 4 touches)', (t) async {
     await _studio(t, const Size(412, 892));
-    expect(find.text('AJOUTE UN HAUT'), findsOneWidget);
+    expect(find.text('Ajoute un haut'), findsOneWidget);
     await t.tap(_k('garment.tee'));
     await t.pumpAndSettle();
-    expect(find.text('AJOUTE UN BAS'), findsOneWidget);
+    expect(find.text('Ajoute un bas'), findsOneWidget);
     await t.tap(_k('garment.cargo')); // l'onglet BAS s'est ouvert tout seul
     await t.pumpAndSettle();
     await t.tap(_k('garment.runner'));
@@ -113,7 +112,7 @@ void main() {
       await t.tap(_k('register.universe.$u'));
       await t.pump();
     }
-    expect(find.text('TES UNIVERS · 3/3'), findsOneWidget);
+    expect(find.text('Tes univers · 3/3'), findsOneWidget);
     expect(_k('register.universeError'), findsOneWidget);
     // Un formulaire commencé n'est pas perdu sans question.
     await t.binding.handlePopRoute();
@@ -121,18 +120,22 @@ void main() {
     expect(_k('register.leave'), findsOneWidget);
     await t.tap(_k('register.stay'));
     await t.pumpAndSettle();
-    expect(find.text('TES UNIVERS · 3/3'), findsOneWidget);
+    expect(find.text('Tes univers · 3/3'), findsOneWidget);
   });
 
-  test('Contrastes : textes ≥ 4,5:1, contours ≥ 3:1', () {
-    for (final bg in [MuColors.bg, MuColors.s1, MuColors.s2, MuColors.floor]) {
-      expect(_ratio(MuColors.cobaltText, bg), greaterThanOrEqualTo(4.5), reason: '$bg');
-      expect(_ratio(MuColors.tx3, bg), greaterThanOrEqualTo(4.45), reason: '$bg');
-    }
-    for (final bg in [MuColors.bg, MuColors.s1]) { expect(_ratio(MuColors.field, bg), greaterThanOrEqualTo(3)); }
-    // Une pièce noire est cernée d'un contour lisible, où qu'elle soit posée sur le sol éclairé.
-    for (final floor in const [Color(0xFF55544F), MuColors.floorLit, Color(0xFF1A1A19)]) {
-      expect(_ratio(Color.alphaBlend(GarmentImage.softRim, floor), floor), greaterThanOrEqualTo(3));
+  test('Contrastes, clair et sombre : textes ≥ 4,5:1, contours de champ ≥ 3:1', () {
+    for (final p in [MuPalette.light, MuPalette.dark]) {
+      for (final bg in [p.bg, p.s1, p.s2, p.support]) {
+        for (final (name, c) in [('tx', p.tx), ('tx2', p.tx2), ('tx3', p.tx3), ('red', p.red)]) {
+          if (bg == p.support && c != p.tx) continue; // sur le fond des vêtements : seulement `onSupport`
+          expect(_ratio(c, bg), greaterThanOrEqualTo(4.5), reason: '$name sur $bg');
+        }
+      }
+      expect(_ratio(p.tx, p.support), greaterThanOrEqualTo(4.5), reason: 'texte secondaire sur le fond des vêtements');
+      expect(_ratio(p.onAcc, p.acc), greaterThanOrEqualTo(4.5));
+      expect(_ratio(p.bg, p.tx), greaterThanOrEqualTo(4.5));
+      for (final bg in [p.bg, p.s1, p.support]) { expect(_ratio(p.acc, bg), greaterThanOrEqualTo(3), reason: 'cadre de sélection sur $bg'); }
+      for (final bg in [p.bg, p.s1]) { expect(_ratio(p.field, bg), greaterThanOrEqualTo(3), reason: 'contour de champ sur $bg'); }
     }
   });
 }

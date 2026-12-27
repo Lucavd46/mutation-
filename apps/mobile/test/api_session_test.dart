@@ -156,7 +156,7 @@ void main() {
   test('Gain d\'XP : écart lu sur le serveur, jamais bloquant', () async {
     final api = _ProgressApi();
     final (out, gain) = await withXpGain(api, () async { api.published = true; return 'tenue'; });
-    expect((out, gain!.label), ('tenue', '+160 XP · NIVEAU 2 · BADGE PREMIER LOOK'));
+    expect((out, gain!.label), ('tenue', '+160 XP · Niveau 2 · Badge Premier look'));
     final (_, none) = await withXpGain(api, () async => 1);
     expect(none!.label, isNull);
     api.fail = true;

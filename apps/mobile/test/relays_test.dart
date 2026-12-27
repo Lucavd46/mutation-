@@ -14,12 +14,12 @@ void main() {
       await boot(t, me: 'neo', size: size, text: text);
       await tap(t, 'feed.code');
       await tap(t, 'feed.relays');
-      expect(find.text('BAS'), findsWidgets);
+      expect(find.text('Bas'), findsWidgets);
       expect(find.textContaining('Tu gardes jean'), findsOneWidget);
       expect(find.textContaining('un haut et des chaussures'), findsOneWidget);
       await expectLater(t, meetsGuideline(androidTapTargetGuideline));
       await tap(t, 'relay.o1');
-      expect(find.text('MUTATION · 2/2 COMPOSER'), findsOneWidget);
+      expect(find.text('Mutation · 2/2 composer'), findsOneWidget);
       expect(k('canvas.jean'), findsOneWidget);
       handle.dispose();
       await end(t);

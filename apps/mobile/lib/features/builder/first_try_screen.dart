@@ -49,19 +49,19 @@ class _FirstTryState extends ConsumerState<FirstTryScreen> {
         child: Scaffold(
           appBar: AppBar(
             backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-            title: Text('PREMIER ESSAI', style: MuText.mono.copyWith(color: MuColors.acc)),
+            title: Text('Premier essai', style: MuText.h2),
           ),
           body: SafeArea(top: false, child: FutureBuilder<Outfit>(
             future: _outfit,
             builder: (_, s) {
               if (s.hasError) {
-                return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                return Center(child: Padding(padding: const EdgeInsets.all(MuSpace.xl), child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('${s.error}', style: MuText.sm, textAlign: TextAlign.center),
                   const SizedBox(height: 12),
                   MuButton('Réessayer', key: const Key('try.retry'), primary: false, expand: false, onPressed: () => setState(() => _outfit = _load())),
                 ])));
               }
-              if (!s.hasData) return const Center(child: CircularProgressIndicator(color: MuColors.acc));
+              if (!s.hasData) return const Center(child: CircularProgressIndicator());
               final o = s.data!;
               if (o.myMutationId != null || !o.isOpen) return ClosedParent(o);
               final kept = _kept;
@@ -75,15 +75,15 @@ class _FirstTryState extends ConsumerState<FirstTryScreen> {
     final need = [for (final f in stillNeeded(kept)) neededLabel(f)];
     return Column(children: [
       Expanded(child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.xs, MuSpace.lg, MuSpace.md),
         child: Center(child: KeepCanvas(parent: o, kept: kept, imposed: _imposed, onKeep: (g) => setState(() => _kept = g))),
       )),
       Container(
-        decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        decoration: BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
+        padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.md, MuSpace.lg, MuSpace.md),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Semantics(liveRegion: true, child: Text.rich(TextSpan(children: [
-            TextSpan(text: _imposed == null ? '${kept.name} reste. ' : 'Drop du jour : tout le monde garde ${kept.name}. ', style: const TextStyle(color: MuColors.acc)),
+            TextSpan(text: _imposed == null ? '${kept.name} reste. ' : 'Drop du jour : tout le monde garde ${kept.name}. ', style: TextStyle(color: MuColors.ink)),
             TextSpan(text: 'À trouver : ${need.join(' et ')}.'),
           ]), key: const Key('try.needed'), style: MuText.body)),
           const SizedBox(height: 10),

@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,8 +15,11 @@ import 'ui.dart';
 /// Avec [placements] (canvas édité dans le Fit Builder), les transforms enregistrés sont appliqués
 /// (repère normalisé : x, y = centre ; scale 1 = 50 % de la largeur ; rotation en degrés ; ordre z).
 /// Sans [placements], la disposition automatique du Fit Builder est utilisée, dans le même cadre 9:16.
+///
+/// Avec [fit], la tenue entière est agrandie d'un seul tenant jusqu'à ses contours visibles (D-073) : les
+/// proportions entre pièces et la composition enregistrée ne changent pas, seul l'affichage se rapproche.
 class FlatLay extends ConsumerWidget {
-  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.marks = true, this.background = true, this.fullResolution = false, this.onInheritedTap, this.dimmed = const {}});
+  const FlatLay({super.key, required this.pieces, this.placements, this.highlightInherited = true, this.compact = false, this.background = true, this.fullResolution = false, bool? fit, this.onInheritedTap, this.dimmed = const {}}) : fit = fit ?? !fullResolution;
   final List<Piece> pieces;
 
   /// Pièces estompées (par identifiant de vêtement) : non concernées par le choix en cours.
@@ -24,7 +28,10 @@ class FlatLay extends ConsumerWidget {
   /// Touche sur la pièce héritée : ouvre sa vie.
   final VoidCallback? onInheritedTap;
   final List<Placement>? placements;
-  final bool highlightInherited, compact, marks, background;
+  final bool highlightInherited, compact, background;
+
+  /// Agrandir jusqu'aux contours visibles. Jamais pour un export : l'image garde le cadre 9:16 du studio.
+  final bool fit;
 
   /// À mettre quand le rendu est exporté en PNG plus grand que son affichage (studio, poster).
   final bool fullResolution;
@@ -33,6 +40,29 @@ class FlatLay extends ConsumerWidget {
   static Rect rectFor(Placement p, Size s) {
     final size = p.scale * 0.5 * s.width;
     return Rect.fromCenter(center: Offset(p.x * s.width, p.y * s.height), width: size, height: size);
+  }
+
+  /// Agrandissement maximal : une tenue de deux petites pièces ne remplit pas l'écran.
+  static const maxZoom = 1.35;
+
+  /// Cadre 9:16 où dessiner la composition dans [bounds] : le cadre du studio, rapproché jusqu'à ce que la partie
+  /// visible (coupée au bord du canvas, comme dans le studio) touche les marges. Jamais plus petit qu'avant.
+  static Rect frameFor(List<Placement> items, Size bounds, {bool fit = true, double margin = 0.03}) {
+    final base = applyBoxFit(BoxFit.contain, const Size(9, 16), bounds).destination;
+    final frame = Alignment.center.inscribe(base, Offset.zero & bounds);
+    if (!fit || items.isEmpty) return frame;
+    final all = items.map(visibleBounds).reduce((a, b) => a.expandToInclude(b)).intersect(const Rect.fromLTWH(0, 0, 1, 1));
+    if (all.width <= 0 || all.height <= 0) return frame;
+    final pad = bounds.shortestSide * margin;
+    final zoom = math.min((bounds.width - 2 * pad) / (all.width * base.width), (bounds.height - 2 * pad) / (all.height * base.height)).clamp(1.0, maxZoom);
+    final size = base * zoom;
+    double place(double extent, double visible, double centre, double room) {
+      // Centré sur la partie visible, sans la faire sortir.
+      final start = extent * (centre - visible / 2), end = extent * (centre + visible / 2);
+      final wanted = room / 2 - extent * centre;
+      return end - start > room ? (room - extent) / 2 : wanted;
+    }
+    return Offset(place(size.width, all.width, all.center.dx, bounds.width), place(size.height, all.height, all.center.dy, bounds.height)) & size;
   }
 
   @override
@@ -44,14 +74,11 @@ class FlatLay extends ConsumerWidget {
       // Tenue composée librement : transforms enregistrés, tels quels. Sinon : même disposition automatique
       // (et mêmes tailles réelles) que le Fit Builder.
       final pl = own != null && own.isNotEmpty ? own : autoLayout([for (final p in pieces) p.garment]);
-      // Même repère 9:16 que dans le studio, y compris dans une vignette carrée.
       final bounds = Size(w, h);
-      final fitted = applyBoxFit(BoxFit.contain, const Size(9, 16), bounds);
-      final frame = Alignment.center.inscribe(fitted.destination, Offset.zero & bounds);
+      final frame = frameFor(pl, bounds, fit: fit);
       final byId = {for (final p in pieces) p.garment.id: p};
       return Stack(clipBehavior: Clip.hardEdge, children: [
         if (background) const Positioned.fill(child: FlatLayBackground()),
-        if (marks) const Positioned.fill(child: _Marks()),
         Positioned.fromRect(
           rect: frame,
           child: ClipRect(child: Stack(children: [
@@ -80,43 +107,14 @@ class FlatLay extends ConsumerWidget {
   }
 }
 
-/// Sol photo du flat lay (dégradé radial).
+/// Fond neutre du flat lay : pierre en clair, gris moyen en sombre.
 class FlatLayBackground extends StatelessWidget {
   const FlatLayBackground({super.key});
   @override
-  Widget build(BuildContext context) => const DecoratedBox(
-      decoration: BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.1), radius: 1.2, colors: [Color(0xFF55544F), Color(0xFF363633), Color(0xFF1A1A19)], stops: [0, 0.5, 1])));
+  Widget build(BuildContext context) => ColoredBox(color: MuColors.support);
 }
 
-/// Repères d'angle du flat lay.
-class FlatLayMarks extends StatelessWidget {
-  const FlatLayMarks({super.key});
-  @override
-  Widget build(BuildContext context) => const _Marks();
-}
-
-class _Marks extends StatelessWidget {
-  const _Marks();
-  @override
-  Widget build(BuildContext context) => IgnorePointer(child: CustomPaint(painter: _P()));
-}
-
-class _P extends CustomPainter {
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Paint()..color = const Color(0x40F5F5F0)..strokeWidth = 1;
-    const m = 12.0, l = 5.0;
-    for (final o in [const Offset(m, m), Offset(s.width - m, m), Offset(m, s.height - m), Offset(s.width - m, s.height - m)]) {
-      c.drawLine(o.translate(-l, 0), o.translate(l, 0), p);
-      c.drawLine(o.translate(0, -l), o.translate(0, l), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Image d'une pièce (avec cadre « HÉRITÉE » si [highlight]).
+/// Image d'une pièce. En vignette, un filet fin entoure la pièce héritée ; en grand, son étiquette suffit.
 class FlatLayPiece extends StatelessWidget {
   const FlatLayPiece({super.key, required this.piece, required this.url, required this.highlight, required this.compact, this.fullResolution = false});
   final Piece piece;
@@ -138,19 +136,19 @@ class FlatLayPiece extends StatelessWidget {
         final side = c.maxWidth;
         final width = fullResolution ? null : decodeWidth(side, MediaQuery.devicePixelRatioOf(context));
         // Pièce retirée : une étiquette à la place de la photo.
-        final inner = piece.garment.isWithdrawn ? const Center(child: FittedBox(fit: BoxFit.scaleDown, child: MuTag('Pièce retirée'))) : GarmentImage(
-          url: url, side: side, cacheWidth: width, shadow: !compact, rim: highlight ? MuColors.acc : GarmentImage.softRim,
+        final inner = piece.garment.isWithdrawn ? Center(child: FittedBox(fit: BoxFit.scaleDown, child: MuTag('Pièce retirée'))) : GarmentImage(
+          url: url, side: side, cacheWidth: width, shadow: !compact,
           label: piece.garment.name,
-          fallback: Center(child: Text(piece.garment.name, textAlign: TextAlign.center, style: MuText.monoSm)),
+          fallback: Center(child: Text(piece.garment.name, textAlign: TextAlign.center, style: MuText.caption)),
         );
-        if (!highlight) return inner;
+        if (!highlight || !compact) return inner;
         // Le cadre épouse la partie visible du vêtement, pas le carré transparent de l'image.
-        final r = frameOf(piece.garment, side, compact ? 2 : 6);
+        final r = frameOf(piece.garment, side, 2);
         return Stack(clipBehavior: Clip.none, children: [
           Positioned.fill(child: inner),
           Positioned.fromRect(
             rect: r,
-            child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: MuColors.acc, width: 1.4)))),
+            child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: MuColors.onSupport.withValues(alpha: 0.7)), borderRadius: MuRadius.tag))),
           ),
         ]);
       });
@@ -161,7 +159,7 @@ class FlatLayPiece extends StatelessWidget {
   }
 }
 
-/// « HÉRITÉE », en bas du cadre de la pièce : le haut recouvre la ceinture.
+/// « Héritée », en bas à gauche de la pièce : le haut recouvre la ceinture.
 class _InheritedTag extends StatelessWidget {
   const _InheritedTag({required this.piece, required this.room, this.onTap});
   final Piece piece;
@@ -183,26 +181,23 @@ class _InheritedTag extends StatelessWidget {
           Positioned(
             left: r.left, bottom: c.maxWidth - r.bottom,
             child: IgnorePointer(child: Container(
-              color: MuColors.acc,
+              decoration: BoxDecoration(color: MuColors.s1, borderRadius: MuRadius.tag, border: Border.all(color: MuColors.line2)),
               constraints: BoxConstraints(maxWidth: (room - r.left).clamp(60, double.infinity)),
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-              child: FittedBox(fit: BoxFit.scaleDown, child: Text('${piece.survivalStreak > 1 ? 'HÉRITÉE · SURVIE ×${piece.survivalStreak}' : 'HÉRITÉE'}${onTap == null ? '' : ' →'}', textScaler: TextScaler.noScaling, style: MuText.monoSm.copyWith(color: MuColors.onAcc, fontSize: 11))),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+              child: FittedBox(fit: BoxFit.scaleDown, child: Text(piece.survivalStreak > 1 ? 'Héritée · survie ×${piece.survivalStreak}' : 'Héritée', textScaler: TextScaler.noScaling, style: MuText.caption.copyWith(color: MuColors.tx))),
             )),
           ),
         ]);
       });
 }
 
-/// Vêtement détouré avec un fin contour clair (et une ombre) : une pièce noire reste lisible sur le sol
-/// sombre. Le contour est la même image, teintée et décalée dans 4 directions : aucun téléchargement en plus.
+/// Vêtement détouré, posé par une ombre de contact légère. C'est une photo 2D : aucun contour, aucun faux relief.
 class GarmentImage extends StatelessWidget {
-  const GarmentImage({super.key, required this.url, this.asset, required this.side, this.cacheWidth, this.shadow = false, this.rim = softRim, this.label, this.fallback = const SizedBox.shrink()});
-  static const softRim = Color(0x8CF5F5F0);
+  const GarmentImage({super.key, required this.url, this.asset, required this.side, this.cacheWidth, this.shadow = false, this.label, this.fallback = const SizedBox.shrink()});
   final String? url, asset;
   final double side;
   final int? cacheWidth;
   final bool shadow;
-  final Color rim;
   final String? label;
   final Widget fallback;
 
@@ -212,24 +207,50 @@ class GarmentImage extends StatelessWidget {
     final source = asset != null ? AssetImage(asset!) as ImageProvider : NetworkImage(url!, headers: Api.imageHeaders(url!));
     final image = ResizeImage.resizeIfNeeded(cacheWidth, null, source);
     final photo = Image(image: image, fit: BoxFit.contain, filterQuality: FilterQuality.medium, semanticLabel: label, excludeFromSemantics: label == null, errorBuilder: (_, _, _) => fallback);
-    // Photo importée : fond opaque, un contour dessinerait son rectangle.
-    if (asset == null && !url!.contains('/static/garments/')) return photo;
-    final o = (side * 0.004).clamp(0.6, 1.2).toDouble();
-    Widget tint(Color c, double dx, double dy) => Positioned.fill(
-          child: Transform.translate(
-            offset: Offset(dx, dy),
-            child: ClipRect(clipper: const _InsideImage(), child: Image(image: image, fit: BoxFit.contain, color: c, colorBlendMode: BlendMode.srcIn, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink())),
-          ),
-        );
+    // Photo importée : fond opaque, l'ombre serait celle de son rectangle.
+    if (!shadow || asset == null && !url!.contains('/static/garments/')) return photo;
+    final d = (side * 0.012).clamp(1.0, 4.0).toDouble();
     return Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
-      if (shadow) ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5), child: Stack(clipBehavior: Clip.none, children: [tint(const Color(0x99000000), 4, 8)])),
-      tint(rim, -o, 0), tint(rim, o, 0), tint(rim, 0, -o), tint(rim, 0, o),
+      ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: d, sigmaY: d),
+        child: Transform.translate(
+          offset: Offset(0, d * 1.4),
+          child: ClipRect(clipper: const _InsideImage(), child: Image(image: image, fit: BoxFit.contain, color: MuColors.shadow, colorBlendMode: BlendMode.srcIn, excludeFromSemantics: true, errorBuilder: (_, _, _) => const SizedBox.shrink())),
+        ),
+      ),
       photo,
     ]);
   }
 }
 
-/// Coupe le bord transparent des copies teintées : certains rendus graphiques y tracent un trait d'un pixel,
+/// Un vêtement seul, cadré sur sa partie visible : les marges vides de la photo ne le rapetissent plus.
+/// Chaussures et accessoires gardent un peu d'air, pour ne pas paraître plus gros qu'une veste.
+class GarmentShot extends StatelessWidget {
+  const GarmentShot({super.key, required this.garment, required this.url, this.asset, this.shadow = false, this.label, this.padding = 0.07, this.fallback = const SizedBox.shrink()});
+  final Garment garment;
+  final String? url, asset;
+  final bool shadow;
+  final String? label;
+  /// Marge autour du vêtement, en part du petit côté.
+  final double padding;
+  final Widget fallback;
+
+  static double sizeOf(Garment g) => switch (g.family) { Family.footwear => 0.86, Family.accessory => 0.78, _ => 1 };
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        final box = garmentBox(garment), room = Size(c.maxWidth, c.maxHeight), k = sizeOf(garment) * (1 - 2 * padding);
+        final side = math.min(room.width * k / box.width, room.height * k / box.height);
+        return Stack(clipBehavior: Clip.hardEdge, children: [
+          Positioned(
+            left: room.width / 2 - box.center.dx * side, top: room.height / 2 - box.center.dy * side, width: side, height: side,
+            child: GarmentImage(url: url, asset: asset, side: side, cacheWidth: FlatLayPiece.decodeWidth(side, MediaQuery.devicePixelRatioOf(context)), shadow: shadow, label: label, fallback: fallback),
+          ),
+        ]);
+      });
+}
+
+/// Coupe le bord transparent de la copie teintée : certains rendus graphiques y tracent un trait d'un pixel,
 /// donc un rectangle autour du vêtement (B-064). Les photos du catalogue gardent au moins 4 % de marge vide
 /// (vérifié par `scripts/catalog/test_catalog.py`), la coupe ne touche jamais le vêtement.
 class _InsideImage extends CustomClipper<Rect> {

@@ -49,18 +49,15 @@ class LineageScreen extends ConsumerWidget {
         backgroundColor: MuColors.bg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        title: Text(
-          'FASHION DNA',
-          style: MuText.mono.copyWith(color: MuColors.cobaltText),
-        ),
+        title: Text('Arbre', style: MuText.h2),
       ),
       body: data.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: MuColors.cobalt),
+        loading: () => Center(
+          child: CircularProgressIndicator(color: MuColors.tx2),
         ),
         error: (e, _) => Center(
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(MuSpace.xl),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -89,7 +86,7 @@ class TreeLayout {
   double width = 0, height = 0;
 }
 
-const _nodeW = 128.0, _nodeH = 196.0, _gapX = 20.0, _gapY = 56.0;
+const _nodeW = 148.0, _nodeH = 226.0, _gapX = 20.0, _gapY = 44.0;
 
 /// Disposition « tidy » simple : feuilles en séquence, parent centré au-dessus de ses enfants.
 TreeLayout layoutTree(List<LineageNode> nodes) {
@@ -179,6 +176,8 @@ class _TreeViewState extends ConsumerState<_TreeView> {
     final s = lin.stats;
     final visible = nodes.where((n) => n.visible).toList();
     final paths = transmissions(visible);
+    final followed = paths.where((p) => p.steps.any((n) => n.id == widget.selected)).firstOrNull ?? paths.firstOrNull;
+    String plural(num n, String w) => '$n $w${n > 1 ? 's' : ''}';
     const pad = 32.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -189,56 +188,31 @@ class _TreeViewState extends ConsumerState<_TreeView> {
           ),
           child: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: const EdgeInsets.fromLTRB(MuSpace.lg, 0, MuSpace.lg, MuSpace.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            lin.code ?? 'LIGNÉE',
-                            key: const Key('lineage.code'),
-                            style: MuText.d1,
-                          ),
-                        ),
-                      ),
+                      Expanded(child: Semantics(header: true, child: Text(followed?.garment.name ?? 'Une lignée commence', style: MuText.d2))),
                       IconButton(
                         tooltip: 'Recentrer la tenue',
+                        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                         onPressed: () => setState(() => _centered = false),
-                        icon: const Icon(Icons.center_focus_strong),
+                        icon: const Icon(MuIcons.center),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      MuTag(
-                        '${s['descendants'] ?? 0} descendant${(s['descendants'] ?? 0) > 1 ? 's' : ''}',
-                        color: MuColors.cobalt,
-                      ),
-                      MuTag(
-                        'G0 → G${s['maxGeneration'] ?? 0}',
-                        color: MuColors.cobalt,
-                      ),
-                      MuTag('${s['distinctStylists'] ?? 1} styliste${(s['distinctStylists'] ?? 1) > 1 ? 's' : ''}'),
-                      MuTag('${s['branches'] ?? 1} branche${(s['branches'] ?? 1) > 1 ? 's' : ''}'),
-                    ],
+                  if (followed != null) Text(followed.story, maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.sm),
+                  const SizedBox(height: MuSpace.xs),
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: lin.code ?? 'Lignée', style: MuText.label.copyWith(color: MuColors.tx, fontWeight: FontWeight.w600)),
+                      TextSpan(text: '   G0 → G${s['maxGeneration'] ?? 0}, ${plural(s['descendants'] ?? 0, 'descendant')}, ${plural(s['distinctStylists'] ?? 1, 'styliste')}, ${plural(s['branches'] ?? 1, 'branche')}'),
+                    ]),
+                    key: const Key('lineage.code'), style: MuText.label,
                   ),
-                  if (paths.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'SURVIVOR · ${paths.first.span} · ${paths.first.garment.name.toUpperCase()}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: MuText.mono.copyWith(color: MuColors.acc),
-                    ),
-                  ],
                 ],
               ),
             ),
@@ -288,14 +262,14 @@ class _TreeViewState extends ConsumerState<_TreeView> {
                                     selected: n.id == widget.selected,
                                   )
                                 : n.ghost
-                                ? const ColoredBox(
-                                    color: MuColors.s2,
-                                    child: Center(child: Text('TENUE\nSUPPRIMÉE', textAlign: TextAlign.center, style: MuText.monoSm)),
+                                ? DecoratedBox(
+                                    decoration: BoxDecoration(color: MuColors.s2, borderRadius: MuRadius.card),
+                                    child: Center(child: Text('Tenue\nsupprimée', textAlign: TextAlign.center, style: MuText.caption)),
                                   )
-                                : const ColoredBox(
-                                    color: MuColors.s2,
+                                : DecoratedBox(
+                                    decoration: BoxDecoration(color: MuColors.s2, borderRadius: MuRadius.card),
                                     child: Icon(
-                                      Icons.lock_outline,
+                                      MuIcons.private,
                                       semanticLabel: 'Tenue masquée',
                                     ),
                                   ),
@@ -350,20 +324,25 @@ class _Edges extends CustomPainter {
       final me = lay.pos[n.id]!;
       final hot = path.contains(n.id) && path.contains(n.parentId);
       final paint = Paint()
-        ..color = hot ? MuColors.acc : MuColors.cobalt
-        ..strokeWidth = hot ? 2.2 : 1.4
+        ..color = hot ? MuColors.ink : MuColors.tx3
+        ..strokeWidth = hot ? 2 : 1.4
         ..style = PaintingStyle.stroke;
       final a = Offset(p.dx + pad + _nodeW / 2, p.dy + pad + _nodeH);
       final b = Offset(me.dx + pad + _nodeW / 2, me.dy + pad);
       final midY = (a.dy + b.dy) / 2;
-      c.drawPath(
-        Path()
-          ..moveTo(a.dx, a.dy)
-          ..lineTo(a.dx, midY)
-          ..lineTo(b.dx, midY)
-          ..lineTo(b.dx, b.dy),
-        paint,
-      );
+      final line = Path()
+        ..moveTo(a.dx, a.dy)
+        ..lineTo(a.dx, midY)
+        ..lineTo(b.dx, midY)
+        ..lineTo(b.dx, b.dy);
+      if (hot) {
+        c.drawPath(line, paint);
+        continue;
+      }
+      // Tirets hors du chemin de la tenue : la différence ne tient pas à la seule couleur.
+      for (final m in line.computeMetrics()) {
+        for (var d = 0.0; d < m.length; d += 9) { c.drawPath(m.extractPath(d, math.min(d + 5, m.length)), paint); }
+      }
     }
   }
 
@@ -382,11 +361,6 @@ class _NodeCard extends ConsumerWidget {
   final bool onPath, selected;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final color = selected
-        ? MuColors.acc
-        : onPath
-        ? MuColors.acc.withValues(alpha: 0.6)
-        : MuColors.cobalt;
     return Semantics(
       button: true,
       label:
@@ -394,52 +368,29 @@ class _NodeCard extends ConsumerWidget {
       child: InkWell(
         key: Key('node.${node.id}'),
         onTap: () => _openNode(context, ref, node, selected: selected),
-        child: Container(
-          decoration: BoxDecoration(
-            color: MuColors.s1,
-            border: Border.all(color: color, width: selected ? 2 : 1),
-          ),
-          child: Column(
-            children: [
-              Expanded(
-                child: FlatLay(
-                  placements: node.placements,
-                  pieces: node.pieces,
-                  compact: true,
-                  marks: false,
-                ),
+        borderRadius: MuRadius.card,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              // Cobalt : la tenue choisie, et elle seule.
+              decoration: BoxDecoration(borderRadius: MuRadius.card, border: selected ? Border.all(color: MuColors.acc, width: 2) : null),
+              child: DecoratedBox(
+                decoration: BoxDecoration(color: MuColors.support, borderRadius: MuRadius.card),
+                child: Padding(padding: const EdgeInsets.all(6), child: FlatLay(placements: node.placements, pieces: node.pieces, compact: true, background: false)),
               ),
-              Container(
-                color: selected ? MuColors.acc : MuColors.s2,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  children: [
-                    Text(
-                      genLabel(node.generation),
-                      style: TextStyle(
-                        fontFamily: MuFonts.display,
-                        fontSize: 15,
-                        color: selected ? MuColors.onAcc : MuColors.tx,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        node.ghost ? 'supprimée' : '@${node.author?.handle ?? 'anonyme'}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: MuText.monoSm.copyWith(
-                          fontSize: 9.5,
-                          color: selected ? MuColors.onAcc : MuColors.tx2,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+          const SizedBox(height: MuSpace.xs),
+          Row(children: [
+            Text(genLabel(node.generation), style: MuText.label.copyWith(color: MuColors.tx, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 6),
+            Expanded(child: Text(
+              node.ghost ? 'supprimée' : '@${node.author?.handle ?? 'anonyme'}',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: onPath ? MuColors.tx : MuColors.tx2),
+            )),
+          ]),
+        ]),
       ),
     );
   }
@@ -468,15 +419,11 @@ Future<void> _openNode(
   final openPiece = toPiece == null ? null : () { Navigator.pop(context); toPiece(); };
   await showModalBottomSheet<void>(
     context: context,
-    backgroundColor: MuColors.s1,
-    shape: const RoundedRectangleBorder(
-      side: BorderSide(color: MuColors.line2),
-    ),
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: SingleChildScrollView(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(MuSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,7 +432,7 @@ Future<void> _openNode(
                 children: [
                   Text(
                     genLabel(o!.generation),
-                    style: MuText.d2.copyWith(color: MuColors.acc),
+                    style: MuText.d2.copyWith(color: MuColors.ink),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -502,7 +449,7 @@ Future<void> _openNode(
                         child: Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            n.ghost ? 'Tenue supprimée' : '@${o.author?.handle ?? 'anonyme'}${o.author == null ? '' : ' →'}',
+                            n.ghost ? 'Tenue supprimée' : '@${o.author?.handle ?? 'anonyme'}',
                             style: MuText.h2,
                           ),
                         ),
@@ -518,15 +465,15 @@ Future<void> _openNode(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
                   onPressed: openPiece,
                   child: Text(
-                    'Garde : ${o.inherited!.garment.name}${o.inherited!.survivalStreak > 1 ? ' · survie ×${o.inherited!.survivalStreak}' : ''}\u00a0→',
-                    style: MuText.mono.copyWith(color: MuColors.acc),
+                    'Garde : ${o.inherited!.garment.name}${o.inherited!.survivalStreak > 1 ? ' · survie ×${o.inherited!.survivalStreak}' : ''}',
+                    style: MuText.label.copyWith(color: MuColors.ink),
                   ),
                 ),
               const SizedBox(height: 10),
-              SizedBox(height: 260, child: FlatLay(placements: o.placements, pieces: o.pieces, onInheritedTap: openPiece)),
+              SizedBox(height: 300, child: ClipRRect(borderRadius: MuRadius.card, child: FlatLay(placements: o.placements, pieces: o.pieces, onInheritedTap: openPiece))),
               if ((o.caption ?? '').isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
+                  padding: const EdgeInsets.only(top: MuSpace.sm),
                   child: Text(o.caption!, style: MuText.body),
                 ),
               if (mine) _Reactions(outfitId: o.id),
@@ -535,9 +482,9 @@ Future<void> _openNode(
                 StatefulBuilder(builder: (_, set) => Padding(
                   padding: const EdgeInsets.only(top: 14),
                   child: MuButton(
-                    o!.saved ? 'Gardée en favori' : 'Garder en favori',
+                    o!.saved ? 'Dans tes favoris' : 'Ajouter aux favoris',
                     key: const Key('sheet.save'), primary: false,
-                    icon: o.saved ? Icons.bookmark : Icons.bookmark_border,
+                    icon: o.saved ? MuIcons.saved : MuIcons.save,
                     onPressed: () async {
                       await toggleSave(context, ref, o!, () { if (ctx.mounted) set(() {}); });
                       ref.invalidate(savesProvider);
@@ -580,8 +527,8 @@ Future<void> _openNode(
                   child: TextButton.icon(
                     key: const Key('sheet.delete'),
                     style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
-                    icon: const Icon(Icons.delete_outline, color: MuColors.red),
-                    label: Text('SUPPRIMER MA TENUE', style: MuText.mono.copyWith(color: MuColors.red)),
+                    icon: Icon(MuIcons.delete, color: MuColors.red),
+                    label: Text('Supprimer ma tenue', style: MuText.label.copyWith(color: MuColors.red)),
                     onPressed: () async {
                       Navigator.pop(ctx);
                       if (!await confirmDeleteOutfit(context, ref, o!) || !context.mounted) return;
@@ -618,7 +565,7 @@ class _Reactions extends ConsumerWidget {
       key: const Key('sheet.reactions'),
       padding: const EdgeInsets.only(top: 14),
       child: data.when(
-        loading: () => const LinearProgressIndicator(color: MuColors.acc),
+        loading: () => const LinearProgressIndicator(),
         error: (_, _) => TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero),
           onPressed: () => ref.invalidate(_reactions(outfitId)),
@@ -626,19 +573,19 @@ class _Reactions extends ConsumerWidget {
         ),
         data: (r) {
           final total = (r['total'] as num?)?.toInt() ?? 0;
-          if (total == 0) return const Text('Pas encore de réaction.', style: MuText.sm);
+          if (total == 0) return Text('Pas encore de réaction.', style: MuText.sm);
           final labels = {for (final (slug, label) in kReactions) slug: label};
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$total PERSONNE${total > 1 ? 'S ONT' : ' A'} RÉAGI · ANONYME', style: MuText.mono),
+              Text('$total personne${total > 1 ? 's ont' : ' a'} réagi · anonyme', style: MuText.label),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
                   for (final t in r['tags'] as List? ?? const [])
-                    MuTag('${labels[t['slug']] ?? t['slug']} ×${t['count']}', color: MuColors.acc),
+                    MuTag('${labels[t['slug']] ?? t['slug']} ×${t['count']}'),
                 ],
               ),
             ],

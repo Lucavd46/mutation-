@@ -26,12 +26,12 @@ final wardrobePickerProvider = Provider<PickImageBytes>((ref) => (source) async 
 
 /// Catégories acceptées par l'API (slug → libellé), groupées par famille.
 const wardrobeCategories = <(String, String, String)>[
-  ('tshirt', 'T-shirt', 'HAUTS'), ('maillot', 'Maillot', 'HAUTS'), ('hoodie', 'Hoodie', 'HAUTS'), ('pull', 'Pull', 'HAUTS'),
-  ('veste', 'Veste', 'COUCHES'), ('manteau', 'Manteau', 'COUCHES'),
-  ('jean', 'Jean', 'BAS'), ('baggy', 'Baggy', 'BAS'), ('cargo', 'Cargo', 'BAS'), ('jogging', 'Jogging', 'BAS'), ('short', 'Short', 'BAS'),
-  ('chaussures', 'Chaussures', 'PIEDS'),
-  ('casquette', 'Casquette', 'ACCESSOIRES'), ('bonnet', 'Bonnet', 'ACCESSOIRES'), ('lunettes', 'Lunettes', 'ACCESSOIRES'),
-  ('sac', 'Sac', 'ACCESSOIRES'), ('bijoux', 'Bijoux', 'ACCESSOIRES'), ('accessoire', 'Accessoire', 'ACCESSOIRES'),
+  ('tshirt', 'T-shirt', 'Hauts'), ('maillot', 'Maillot', 'Hauts'), ('hoodie', 'Hoodie', 'Hauts'), ('pull', 'Pull', 'Hauts'),
+  ('veste', 'Veste', 'Couches'), ('manteau', 'Manteau', 'Couches'),
+  ('jean', 'Jean', 'Bas'), ('baggy', 'Baggy', 'Bas'), ('cargo', 'Cargo', 'Bas'), ('jogging', 'Jogging', 'Bas'), ('short', 'Short', 'Bas'),
+  ('chaussures', 'Chaussures', 'Pieds'),
+  ('casquette', 'Casquette', 'Accessoires'), ('bonnet', 'Bonnet', 'Accessoires'), ('lunettes', 'Lunettes', 'Accessoires'),
+  ('sac', 'Sac', 'Accessoires'), ('bijoux', 'Bijoux', 'Accessoires'), ('accessoire', 'Accessoire', 'Accessoires'),
 ];
 
 /// Couleurs (enum ColorName de l'OpenAPI) → libellé.
@@ -86,17 +86,16 @@ class WardrobeScreen extends ConsumerWidget {
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(),
       sheetAnimationStyle: _noAnim(context) ? AnimationStyle.noAnimation : null,
       builder: (c) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.md),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('IMPORTER DEPUIS', style: MuText.mono.copyWith(color: MuColors.tx)),
+            Text('Importer depuis', style: MuText.label.copyWith(color: MuColors.tx)),
             const SizedBox(height: 12),
-            MuButton('Galerie', key: const Key('wardrobe.source.gallery'), icon: Icons.photo_library_outlined, onPressed: () => Navigator.pop(c, ImageSource.gallery)),
+            MuButton('Galerie', key: const Key('wardrobe.source.gallery'), icon: MuIcons.gallery, onPressed: () => Navigator.pop(c, ImageSource.gallery)),
             const SizedBox(height: 8),
-            MuButton('Appareil photo', key: const Key('wardrobe.source.camera'), icon: Icons.photo_camera_outlined, primary: false, onPressed: () => Navigator.pop(c, ImageSource.camera)),
+            MuButton('Appareil photo', key: const Key('wardrobe.source.camera'), icon: MuIcons.camera, primary: false, onPressed: () => Navigator.pop(c, ImageSource.camera)),
           ]),
         ),
       ),
@@ -129,12 +128,12 @@ class WardrobeScreen extends ConsumerWidget {
       animationStyle: _noAnim(context) ? AnimationStyle.noAnimation : null,
       builder: (c) => AlertDialog(
         backgroundColor: MuColors.s1,
-        shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
-        title: Text('RETIRER « ${g.name.toUpperCase()} » ?', style: MuText.d3),
+        shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+        title: Text('Retirer « ${g.name} » ?', style: MuText.d3),
         content: Text('La pièce quitte ton dressing. Les tenues déjà publiées ne changent pas.', style: MuText.sm),
         actions: [
-          TextButton(style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(c, false), child: Text('ANNULER', style: MuText.mono.copyWith(color: MuColors.tx))),
-          TextButton(key: const Key('wardrobe.confirmDelete'), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(c, true), child: Text('RETIRER', style: MuText.mono.copyWith(color: MuColors.red))),
+          TextButton(style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(c, false), child: Text('Annuler', style: MuText.label.copyWith(color: MuColors.tx))),
+          TextButton(key: const Key('wardrobe.confirmDelete'), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(c, true), child: Text('Retirer', style: MuText.label.copyWith(color: MuColors.red))),
         ],
       ),
     );
@@ -153,29 +152,25 @@ class WardrobeScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-        title: Text('MON DRESSING', style: MuText.mono),
+        title: Text('Mon dressing', style: MuText.h2),
       ),
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Semantics(
-            container: true,
-            child: Container(
-              margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(border: Border.all(color: MuColors.line2)),
-              child: Row(children: [
-                const Icon(Icons.lock_outline, size: 16, color: MuColors.acc),
-                const SizedBox(width: 8),
-                Expanded(child: Text('PRIVÉ · visible par toi seul', key: const Key('wardrobe.private'), style: MuText.mono.copyWith(color: MuColors.tx))),
-              ]),
-            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(MuSpace.lg, 0, MuSpace.lg, MuSpace.md),
+            child: Row(children: [
+              Icon(MuIcons.private, size: 18, color: MuColors.tx2),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Privé, visible par toi seul', key: const Key('wardrobe.private'), style: MuText.sm)),
+              if (items.value case final l? when l.isNotEmpty) Text('${l.length} pièce${l.length > 1 ? 's' : ''}', style: MuText.label),
+            ]),
           ),
           Expanded(
             child: items.when(
-              loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
+              loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, _) => Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(MuSpace.xl),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     Text(e.toString(), style: MuText.sm, textAlign: TextAlign.center),
                     const SizedBox(height: 12),
@@ -186,24 +181,24 @@ class WardrobeScreen extends ConsumerWidget {
               data: (list) => list.isEmpty
                   ? Center(
                       child: Padding(
-                        padding: const EdgeInsets.all(32),
+                        padding: const EdgeInsets.all(MuSpace.xxl),
                         child: Text('Ton dressing est vide.\nImporte la photo d\'une pièce que tu possèdes pour l\'utiliser dans tes tenues.',
                             key: const Key('wardrobe.empty'), style: MuText.sm, textAlign: TextAlign.center),
                       ),
                     )
                   : GridView.builder(
                       key: const Key('wardrobe.grid'),
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.7),
+                      padding: const EdgeInsets.fromLTRB(MuSpace.md, 0, MuSpace.md, MuSpace.md),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.76),
                       itemCount: list.length,
                       itemBuilder: (_, i) => _WardrobeTile(key: Key('wardrobe.item.${list[i].id}'), garment: list[i], onRemove: () => _remove(context, ref, list[i])),
                     ),
             ),
           ),
           Container(
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: MuColors.line))),
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-            child: MuButton('Importer une pièce', key: const Key('wardrobe.import'), icon: Icons.add_a_photo_outlined, onPressed: () => _import(context, ref)),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: MuColors.line))),
+            padding: const EdgeInsets.fromLTRB(MuSpace.md, 10, MuSpace.md, MuSpace.md),
+            child: MuButton('Importer une pièce', key: const Key('wardrobe.import'), icon: MuIcons.addPhoto, onPressed: () => _import(context, ref)),
           ),
         ]),
       ),
@@ -221,29 +216,20 @@ class _WardrobeTile extends ConsumerWidget {
     final cat = wardrobeCategories.where((c) => c.$1 == garment.category).map((c) => c.$2).firstOrNull ?? garment.category;
     return Semantics(
       label: '${garment.name}, $cat, pièce privée',
-      child: Container(
-        decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(
-            child: Stack(children: [
-              Positioned.fill(
-                child: Container(
-                  color: MuColors.floorLit,
-                  padding: const EdgeInsets.all(4),
-                  child: garment.imagePath == null
-                      ? const SizedBox.shrink()
-                      : GarmentImage(url: api.imageUrl(garment.imagePath!), side: 160, cacheWidth: 600, fallback: const Center(child: Icon(Icons.broken_image_outlined, color: MuColors.tx3))),
-                ),
-              ),
-              const Positioned(left: 0, top: 0, child: MuTag('PRIVÉ')),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: ClipRRect(
+            borderRadius: MuRadius.card,
+            child: ColoredBox(color: MuColors.support, child: Stack(children: [
+              if (garment.imagePath != null)
+                Positioned.fill(child: GarmentShot(garment: garment, url: api.imageUrl(garment.imagePath!), padding: 0.05, fallback: Center(child: Icon(MuIcons.missingImage, color: MuColors.tx3)))),
               Positioned(
                 right: 0, top: 0,
                 child: PopupMenuButton<String>(
                   key: Key('wardrobe.menu.${garment.id}'),
                   tooltip: 'Actions pour ${garment.name}',
-                  icon: const Icon(Icons.more_vert, color: MuColors.tx),
-                  color: MuColors.s2,
-                  shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+                  constraints: const BoxConstraints(minWidth: 180),
+                  icon: DecoratedBox(decoration: BoxDecoration(color: MuColors.s1, borderRadius: MuRadius.pill), child: Padding(padding: const EdgeInsets.all(3), child: Icon(MuIcons.more, size: 20, color: MuColors.tx))),
                   popUpAnimationStyle: _noAnim(context) ? AnimationStyle.noAnimation : null,
                   onSelected: (v) {
                     if (v == 'remove') onRemove();
@@ -254,14 +240,17 @@ class _WardrobeTile extends ConsumerWidget {
                   ],
                 ),
               ),
-            ]),
+            ])),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-            child: Text(garment.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: MuColors.tx2, fontSize: 10.5)),
-          ),
-        ]),
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(garment.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.label.copyWith(color: MuColors.tx)),
+            Text(cat, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.caption),
+          ]),
+        ),
+      ]),
     );
   }
 }
@@ -339,30 +328,30 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-        title: Text('IMPORTER UNE PIÈCE', style: MuText.mono.copyWith(color: MuColors.acc)),
+        title: Text('Importer une pièce', style: MuText.h2),
       ),
       body: SafeArea(
         child: _error != null
-            ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Image illisible : $_error', style: MuText.sm, textAlign: TextAlign.center)))
+            ? Center(child: Padding(padding: const EdgeInsets.all(MuSpace.xl), child: Text('Image illisible : $_error', style: MuText.sm, textAlign: TextAlign.center)))
             : _img == null
-                ? const Center(child: CircularProgressIndicator(color: MuColors.acc))
+                ? const Center(child: CircularProgressIndicator())
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Expanded(
                       child: Form(
                         key: _form,
-                        child: ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(2000), padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
+                        child: ListView(scrollCacheExtent: const ScrollCacheExtent.pixels(2000), padding: const EdgeInsets.fromLTRB(MuSpace.md, 0, MuSpace.md, MuSpace.md), children: [
                           SizedBox(height: (MediaQuery.sizeOf(context).height * 0.38).clamp(200.0, 420.0), child: _cropper(_img!)),
                           const SizedBox(height: 8),
                           _cropControls(),
                           const SizedBox(height: 6),
-                          Text('Détourage automatique : bientôt', key: const Key('import.cutout'), style: MuText.monoSm),
+                          Text('Détourage automatique : bientôt', key: const Key('import.cutout'), style: MuText.caption),
                           const SizedBox(height: 16),
                           TextFormField(
                             key: const Key('import.name'),
                             controller: _name,
                             maxLength: 80,
                             textCapitalization: TextCapitalization.sentences,
-                            decoration: const InputDecoration(labelText: 'NOM DE LA PIÈCE', counterText: ''),
+                            decoration: const InputDecoration(labelText: 'Nom de la pièce', counterText: ''),
                             validator: (v) {
                               final n = (v ?? '').trim().length;
                               return n < 2 ? 'Au moins 2 caractères' : n > 80 ? '80 caractères maximum' : null;
@@ -374,7 +363,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
                             initialValue: _category,
                             dropdownColor: MuColors.s2,
                             isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'CATÉGORIE'),
+                            decoration: const InputDecoration(labelText: 'Catégorie'),
                             items: [
                               for (final (slug, label, group) in wardrobeCategories)
                                 DropdownMenuItem(value: slug, child: Text('$label · ${group.toLowerCase()}', style: MuText.body)),
@@ -388,7 +377,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
                             initialValue: _color,
                             dropdownColor: MuColors.s2,
                             isExpanded: true,
-                            decoration: const InputDecoration(labelText: 'COULEUR (FACULTATIF)'),
+                            decoration: const InputDecoration(labelText: 'Couleur (facultatif)'),
                             items: [
                               DropdownMenuItem<String?>(value: null, child: Text('Non précisée', style: MuText.body)),
                               for (final (v, label) in wardrobeColors) DropdownMenuItem<String?>(value: v, child: Text(label, style: MuText.body)),
@@ -408,17 +397,17 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
                               controlAffinity: ListTileControlAffinity.leading,
                               contentPadding: EdgeInsets.zero,
                               activeColor: MuColors.acc,
-                              checkColor: MuColors.onAcc,
+                              checkColor: MuColors.onInk,
                               title: Text('Je certifie être l\'auteur de la photo et j\'accorde la licence d\'usage dans les descendants', style: MuText.sm.copyWith(color: MuColors.tx)),
-                              subtitle: _licenseError ? Text('Obligatoire pour importer', key: const Key('import.licenseError'), style: MuText.monoSm.copyWith(color: MuColors.red)) : null,
+                              subtitle: _licenseError ? Text('Obligatoire pour importer', key: const Key('import.licenseError'), style: MuText.caption.copyWith(color: MuColors.red)) : null,
                             ),
                           ),
                         ]),
                       ),
                     ),
                     Container(
-                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: MuColors.line))),
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                      decoration: BoxDecoration(border: Border(top: BorderSide(color: MuColors.line))),
+                      padding: const EdgeInsets.fromLTRB(MuSpace.md, 10, MuSpace.md, MuSpace.md),
                       child: MuButton('Ajouter au dressing', key: const Key('import.submit'), loading: _sending, onPressed: _sending ? null : _submit),
                     ),
                   ]),
@@ -444,7 +433,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
                     key: const Key('crop.frame'),
                     behavior: HitTestBehavior.opaque,
                     onPanUpdate: (d) => _move(d.delta.dx / size.width, d.delta.dy / size.height),
-                    child: Container(decoration: BoxDecoration(border: Border.all(color: MuColors.acc, width: 2))),
+                    child: Container(decoration: BoxDecoration(border: Border.all(color: MuColors.ink, width: 2), borderRadius: MuRadius.control)),
                   ),
                 ),
               ),
@@ -457,7 +446,7 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
                     onPanUpdate: (d) => _setCrop(Rect.fromLTRB(_crop.left, _crop.top, (_crop.right + d.delta.dx / size.width).clamp(0.0, 1.0), (_crop.bottom + d.delta.dy / size.height).clamp(0.0, 1.0))),
                     child: SizedBox(
                       width: 44, height: 44,
-                      child: Center(child: Container(width: 16, height: 16, color: MuColors.acc)),
+                      child: Center(child: Container(width: 16, height: 16, color: MuColors.ink)),
                     ),
                   ),
                 ),
@@ -473,17 +462,17 @@ class _ImportState extends ConsumerState<WardrobeImportScreen> {
           child: SizedBox(
             width: 48, height: 48,
             child: IconButton(key: Key(key), tooltip: label, onPressed: onPressed, icon: Icon(icon, color: MuColors.tx),
-                style: IconButton.styleFrom(shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)))),
+                style: IconButton.styleFrom(shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)))),
           ),
         );
     return Wrap(alignment: WrapAlignment.center, spacing: 6, runSpacing: 6, children: [
-      b('crop.left', Icons.arrow_back, 'Déplacer le cadre à gauche', () => _move(-_step, 0)),
-      b('crop.up', Icons.arrow_upward, 'Déplacer le cadre vers le haut', () => _move(0, -_step)),
-      b('crop.down', Icons.arrow_downward, 'Déplacer le cadre vers le bas', () => _move(0, _step)),
-      b('crop.right', Icons.arrow_forward, 'Déplacer le cadre à droite', () => _move(_step, 0)),
-      b('crop.smaller', Icons.remove, 'Réduire le cadre', () => _scale(0.9)),
-      b('crop.bigger', Icons.add, 'Agrandir le cadre', () => _scale(1 / 0.9)),
-      b('crop.reset', Icons.crop_free, 'Cadre sur toute l\'image', () => _setCrop(const Rect.fromLTRB(0, 0, 1, 1))),
+      b('crop.left', MuIcons.back, 'Déplacer le cadre à gauche', () => _move(-_step, 0)),
+      b('crop.up', MuIcons.up, 'Déplacer le cadre vers le haut', () => _move(0, -_step)),
+      b('crop.down', MuIcons.down, 'Déplacer le cadre vers le bas', () => _move(0, _step)),
+      b('crop.right', MuIcons.forward, 'Déplacer le cadre à droite', () => _move(_step, 0)),
+      b('crop.smaller', MuIcons.minus, 'Réduire le cadre', () => _scale(0.9)),
+      b('crop.bigger', MuIcons.add, 'Agrandir le cadre', () => _scale(1 / 0.9)),
+      b('crop.reset', MuIcons.fit, 'Cadre sur toute l\'image', () => _setCrop(const Rect.fromLTRB(0, 0, 1, 1))),
     ]);
   }
 }
@@ -497,7 +486,7 @@ class _ShadePainter extends CustomPainter {
       ..fillType = PathFillType.evenOdd
       ..addRect(Offset.zero & s)
       ..addRect(r);
-    c.drawPath(p, Paint()..color = const Color(0x99080808));
+    c.drawPath(p, Paint()..color = MuColors.scrim);
   }
 
   @override

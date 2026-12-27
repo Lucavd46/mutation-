@@ -91,15 +91,15 @@ class _GuessState extends ConsumerState<GuessScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text('DEVINE L\'ANCÊTRE', style: MuText.mono.copyWith(color: MuColors.cobaltText))),
+        appBar: AppBar(title: Text('Devine l\'ancêtre', style: MuText.h2)),
         body: SafeArea(child: _q == null || _over ? _empty() : _game(_q!)),
       );
 
   Widget _empty() => Center(
         child: _loading
-            ? const CircularProgressIndicator(color: MuColors.acc)
+            ? const CircularProgressIndicator()
             : Padding(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.all(MuSpace.xl),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(_over ? (_q == null ? 'Pas encore assez de lignées pour jouer. Reviens quand elles auront grandi.' : 'Tu as vu toutes les lignées assez longues. Reviens bientôt.') : '$_error', key: const Key('guess.empty'), textAlign: TextAlign.center, style: MuText.body),
                   const SizedBox(height: 16),
@@ -112,18 +112,18 @@ class _GuessState extends ConsumerState<GuessScreen> {
   Widget _game(AncestorQuestion q) {
     final a = _answer, guest = ref.watch(sessionProvider).value == null;
     final right = a == null ? -1 : q.options.indexWhere((o) => o.id == a.rootId);
-    final title = a == null ? 'LAQUELLE EST SON ORIGINE ?' : a.correct ? 'OUI, C\'EST LA ${_letters[right]}.' : 'NON, C\'ÉTAIT LA ${_letters[right]}.';
-    return ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
+    final title = a == null ? 'Laquelle est son origine ?' : a.correct ? 'Oui, c\'est la ${_letters[right]}.' : 'Non, c\'était la ${_letters[right]}.';
+    return ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(MuSpace.lg, 0, MuSpace.lg, MuSpace.xl), children: [
       SizedBox(
         height: (MediaQuery.sizeOf(context).height * .32).clamp(180, 340),
-        child: Stack(fit: StackFit.expand, children: [
+        child: ClipRRect(borderRadius: MuRadius.card, child: Stack(fit: StackFit.expand, children: [
           Semantics(label: 'Tenue de génération ${q.outfit.generation} : ${q.outfit.pieces.map((p) => p.garment.name).join(', ')}', excludeSemantics: true, child: FlatLay(pieces: q.outfit.pieces, placements: q.outfit.placements, highlightInherited: false)),
-          Positioned(left: 10, top: 6, child: ExcludeSemantics(child: Text(genLabel(q.outfit.generation), style: MuText.d1.copyWith(color: MuColors.acc)))),
-          if (q.isDemo) Positioned(right: 10, top: 12, child: Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const ColoredBox(color: MuColors.bg, child: MuTag('Démo')))),
-        ]),
+          Positioned(left: 10, top: 6, child: ExcludeSemantics(child: Text(genLabel(q.outfit.generation), style: MuText.d2.copyWith(color: MuColors.onSupport)))),
+          if (q.isDemo) Positioned(right: 10, top: 12, child: Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const MuTag('Démo'))),
+        ])),
       ),
       const SizedBox(height: 14),
-      Semantics(header: true, liveRegion: true, child: Text(title, key: const Key('guess.title'), style: MuText.d3.copyWith(color: a?.correct == true ? MuColors.acc : MuColors.tx))),
+      Semantics(header: true, liveRegion: true, child: Text(title, key: const Key('guess.title'), style: MuText.d2)),
       const SizedBox(height: 4),
       Text(a == null ? 'Une seule de ses pièces survit à chaque mutation. Ici, il y en a eu ${q.outfit.generation}.' : 'Voici le chemin, une pièce gardée à la fois.', style: MuText.sm),
       const SizedBox(height: 14),
@@ -135,19 +135,19 @@ class _GuessState extends ConsumerState<GuessScreen> {
           const SizedBox(width: 8),
           Expanded(child: MuButton('Une autre', key: const Key('guess.next'), primary: false, loading: _loading, onPressed: _next)),
         ]),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('$_error', style: MuText.sm.copyWith(color: MuColors.red))),
+        if (_error != null) Padding(padding: const EdgeInsets.only(top: MuSpace.sm), child: Text('$_error', style: MuText.sm.copyWith(color: MuColors.red))),
         const SizedBox(height: 16),
       ],
       for (final row in [0, 2])
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: MuSpace.sm),
           child: Row(children: [
             for (var i = row; i < row + 2; i++) ...[
               if (i > row) const SizedBox(width: 8),
               Expanded(
                 child: _Option(
                   key: Key('guess.option.$i'), node: q.options[i], letter: _letters[i],
-                  waiting: _choice == q.options[i].id && a == null, verdict: a == null ? null : i == right ? 'ORIGINE' : _choice == q.options[i].id ? 'TON CHOIX' : '',
+                  waiting: _choice == q.options[i].id && a == null, verdict: a == null ? null : i == right ? 'Origine' : _choice == q.options[i].id ? 'Ton choix' : '',
                   onTap: _choice == null ? () => _choose(q.options[i]) : null,
                 ),
               ),
@@ -169,7 +169,7 @@ class _Option extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final right = verdict == 'ORIGINE', color = right ? MuColors.acc : verdict == 'TON CHOIX' ? MuColors.red : MuColors.line2;
+    final right = verdict == 'Origine', color = right ? MuColors.ink : verdict == 'Ton choix' ? MuColors.red : Colors.transparent;
     return Semantics(
       button: onTap != null, onTap: onTap, excludeSemantics: true,
       label: 'Tenue $letter : ${node.pieces.map((p) => p.garment.name).join(', ')}${(verdict ?? '').isEmpty ? '' : '. ${right ? 'C\'est l\'origine' : 'Ton choix'}'}',
@@ -179,14 +179,14 @@ class _Option extends StatelessWidget {
           aspectRatio: .8,
           child: DecoratedBox(
             position: DecorationPosition.foreground,
-            decoration: BoxDecoration(border: Border.all(color: color, width: (verdict ?? '').isEmpty ? 1 : 3)),
-            child: Stack(fit: StackFit.expand, children: [
-              FlatLay(pieces: node.pieces, placements: node.placements, compact: true, marks: false),
-              if (verdict == '') const ColoredBox(color: Color(0x99080808)),
-              Align(alignment: Alignment.topLeft, child: Container(margin: const EdgeInsets.all(8), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2), color: MuColors.bg, child: Text(letter, style: MuText.d3))),
-              if ((verdict ?? '').isNotEmpty) Align(alignment: Alignment.bottomLeft, child: Padding(padding: const EdgeInsets.all(10), child: MuTag(verdict!, color: color, filled: true))),
-              if (waiting) const Center(child: CircularProgressIndicator(color: MuColors.acc)),
-            ]),
+            decoration: BoxDecoration(border: Border.all(color: color, width: (verdict ?? '').isEmpty ? 1 : 2.5), borderRadius: MuRadius.card),
+            child: ClipRRect(borderRadius: MuRadius.card, child: Stack(fit: StackFit.expand, children: [
+              FlatLay(pieces: node.pieces, placements: node.placements, compact: true),
+              if (verdict == '') ColoredBox(color: MuColors.scrim),
+              Align(alignment: Alignment.topLeft, child: Container(margin: const EdgeInsets.all(MuSpace.sm), padding: const EdgeInsets.symmetric(horizontal: MuSpace.sm, vertical: 2), decoration: BoxDecoration(color: MuColors.bg, borderRadius: MuRadius.tag), child: Text(letter, style: MuText.h1))),
+              if ((verdict ?? '').isNotEmpty) Align(alignment: Alignment.bottomLeft, child: Padding(padding: const EdgeInsets.all(10), child: MuTag(verdict!, filled: right, icon: right ? MuIcons.check : MuIcons.close))),
+              if (waiting) const Center(child: CircularProgressIndicator()),
+            ])),
           ),
         ),
       ),
@@ -204,7 +204,7 @@ class _Path extends StatelessWidget {
         height: 150,
         child: ListView.separated(
           key: const Key('guess.path'), scrollDirection: Axis.horizontal, itemCount: nodes.length,
-          separatorBuilder: (_, _) => const Center(child: SizedBox(width: 14, height: 2, child: ColoredBox(color: MuColors.cobalt))),
+          separatorBuilder: (_, _) => Center(child: SizedBox(width: 14, height: 2, child: ColoredBox(color: MuColors.tx2))),
           itemBuilder: (_, i) {
             final n = nodes[i], open = n.visible && !n.ghost;
             return Semantics(
@@ -213,10 +213,10 @@ class _Path extends StatelessWidget {
                 onTap: open ? () => onOpen(n) : null,
                 child: SizedBox(
                   width: 92,
-                  child: Stack(fit: StackFit.expand, children: [
-                    n.visible ? FlatLay(pieces: n.pieces, placements: n.placements, compact: true, marks: false) : const ColoredBox(color: MuColors.s2, child: Icon(Icons.lock_outline, color: MuColors.tx3)),
-                    Align(alignment: Alignment.topLeft, child: ColoredBox(color: MuColors.bg, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(genLabel(n.generation), textScaler: TextScaler.noScaling, style: MuText.mono.copyWith(color: MuColors.tx))))),
-                  ]),
+                  child: ClipRRect(borderRadius: MuRadius.control, child: Stack(fit: StackFit.expand, children: [
+                    n.visible ? FlatLay(pieces: n.pieces, placements: n.placements, compact: true) : ColoredBox(color: MuColors.s2, child: Icon(MuIcons.private, color: MuColors.tx3)),
+                    Align(alignment: Alignment.topLeft, child: ColoredBox(color: MuColors.bg, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), child: Text(genLabel(n.generation), textScaler: TextScaler.noScaling, style: MuText.label.copyWith(color: MuColors.tx))))),
+                  ])),
                 ),
               ),
             );
@@ -233,20 +233,19 @@ class GuessTeaser extends StatelessWidget {
   Widget build(BuildContext context) {
     final q = question;
     return Stack(fit: StackFit.expand, children: [
-      const FlatLayBackground(),
-      const FlatLayMarks(),
+      FlatLayBackground(),
       Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(MuSpace.lg),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [Flexible(child: Text('DEVINE L\'ANCÊTRE', style: MuText.d2)), if (q.isDemo) ...[const SizedBox(width: 10), Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const MuTag('Démo'))]]),
-          Expanded(child: ExcludeSemantics(child: FlatLay(pieces: q.outfit.pieces, placements: q.outfit.placements, marks: false, background: false, highlightInherited: false))),
+          Row(children: [Flexible(child: Text('Devine l\'ancêtre', style: MuText.d2)), if (q.isDemo) ...[SizedBox(width: 10), Semantics(label: 'Données de démonstration', excludeSemantics: true, child: const MuTag('Démo'))]]),
+          Expanded(child: ExcludeSemantics(child: FlatLay(pieces: q.outfit.pieces, placements: q.outfit.placements, background: false, highlightInherited: false))),
           const SizedBox(height: 8),
           Text('Cette tenue est une G${q.outfit.generation}. Laquelle de ces quatre tenues est son origine ?', style: MuText.h2),
           const SizedBox(height: 10),
           SizedBox(
             height: 92,
             child: ExcludeSemantics(child: Row(children: [
-              for (final (i, o) in q.options.indexed) ...[if (i > 0) const SizedBox(width: 6), Expanded(child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false))],
+              for (final (i, o) in q.options.indexed) ...[if (i > 0) const SizedBox(width: 6), Expanded(child: ClipRRect(borderRadius: MuRadius.control, child: ColoredBox(color: MuColors.bg, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, background: MuColors.isDark))))],
             ])),
           ),
           const SizedBox(height: 12),

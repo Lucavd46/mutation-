@@ -66,7 +66,7 @@ class KeepCanvas extends ConsumerWidget {
                   button: true, label: 'Garder ${p.garment.name}', excludeSemantics: true, onTap: () => onKeep(p.garment),
                   child: GestureDetector(
                     key: Key('keepzone.${p.garment.id}'), behavior: HitTestBehavior.opaque, onTap: () => onKeep(p.garment),
-                    child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: kept == null ? MuColors.tx2 : Colors.transparent))),
+                    child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: kept == null ? MuColors.tx2 : Colors.transparent), borderRadius: MuRadius.control)),
                   ),
                 ),
               ),
@@ -74,7 +74,7 @@ class KeepCanvas extends ConsumerWidget {
             for (final f in stillNeeded(kept!))
               Align(
                 alignment: Alignment(0, switch (f) { Family.bottom => 0.1, Family.footwear => 0.92, _ => -0.62 }),
-                child: IgnorePointer(child: ColoredBox(color: MuColors.bg, child: MuTag('${neededLabel(f)} ?', color: MuColors.tx))),
+                child: IgnorePointer(child: ColoredBox(color: MuColors.bg, child: MuTag('${neededLabel(f)} ?'))),
               ),
         ]);
       }),
@@ -95,8 +95,8 @@ class KeepChooser extends ConsumerWidget {
     final me = ref.watch(accountIdProvider);
     final why = {for (final p in parent.pieces) p: parent.whyNotKept(p.garment, me: me)
           ?? (imposed == null || p.garment.id == imposed!.id ? null : 'Le Drop du jour impose une autre pièce.')};
-    return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('GARDE UNE PIÈCE', style: MuText.d1),
+    return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.sm, MuSpace.lg, MuSpace.xl), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Garde une pièce', style: MuText.d1),
       const SizedBox(height: 6),
       Text('Tenue de @${parent.author?.handle ?? 'anonyme'} (${genLabel(parent.generation)}, ${parent.lineageCode}). La pièce que tu gardes survit. Tu changes le reste.', style: MuText.sm),
       const SizedBox(height: 16),
@@ -104,7 +104,7 @@ class KeepChooser extends ConsumerWidget {
       const SizedBox(height: 16),
       for (final MapEntry(key: p, value: reason) in [...why.entries.where((e) => e.value == null), ...why.entries.where((e) => e.value != null)])
         Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.only(bottom: MuSpace.sm),
           child: reason == null ? _open(p) : _shut(p, reason),
         ),
     ]));
@@ -113,24 +113,24 @@ class KeepChooser extends ConsumerWidget {
   Widget _open(Piece p) => InkWell(
         key: Key('keep.${p.garment.id}'),
         onTap: () => onKeep(p.garment),
-        child: _row(p, familyLabel(p.garment.family) + (p.survivalStreak > 0 ? ' · SURVIE ×${p.survivalStreak}' : ''), Text('GARDER →', style: MuText.mono.copyWith(color: MuColors.acc))),
+        child: _row(p, familyLabel(p.garment.family) + (p.survivalStreak > 0 ? ' · Survie ×${p.survivalStreak}' : ''), Text('Garder', style: MuText.label.copyWith(color: MuColors.ink))),
       );
 
   Widget _shut(Piece p, String reason) => Semantics(
         key: Key('kept.no.${p.garment.id}'),
         label: '${p.garment.name}. $reason', excludeSemantics: true, enabled: false,
-        child: _row(p, reason, const Icon(Icons.lock_outline, size: 20, color: MuColors.tx3), dim: true),
+        child: _row(p, reason, Icon(MuIcons.private, size: 20, color: MuColors.tx3), dim: true),
       );
 
   Widget _row(Piece p, String detail, Widget end, {bool dim = false}) => Container(
         padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: dim ? MuColors.bg : MuColors.s1, border: Border.all(color: dim ? MuColors.line : MuColors.line2)),
+        decoration: BoxDecoration(color: dim ? MuColors.bg : MuColors.s1, border: Border.all(color: dim ? MuColors.line : MuColors.line2), borderRadius: MuRadius.control),
         child: Row(children: [
           Opacity(opacity: dim ? 0.35 : 1, child: SizedBox(width: 56, height: 56, child: GarmentThumb(garment: p.garment))),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(p.garment.name, style: MuText.h2.copyWith(color: dim ? MuColors.tx2 : MuColors.tx)),
-            Text(detail, style: MuText.monoSm),
+            Text(detail, style: MuText.caption),
           ])),
           const SizedBox(width: 8),
           end,
@@ -144,8 +144,8 @@ class GarmentThumb extends ConsumerWidget {
   final Garment garment;
   @override
   Widget build(BuildContext context, WidgetRef ref) => Container(
-        color: MuColors.floorLit,
-        padding: const EdgeInsets.all(4),
+        color: MuColors.support,
+        padding: const EdgeInsets.all(MuSpace.xs),
         child: garment.imagePath == null
             ? const SizedBox.shrink()
             : GarmentImage(url: ref.watch(apiProvider).imageUrl(garment.imagePath!), side: 110, cacheWidth: 360),
@@ -157,7 +157,7 @@ class GoneParent extends StatelessWidget {
   const GoneParent({super.key});
   @override
   Widget build(BuildContext context) => Center(child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(MuSpace.xl),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Cette tenue n\'est plus disponible.', style: MuText.body, textAlign: TextAlign.center),
           const SizedBox(height: 16),
@@ -174,9 +174,9 @@ class ClosedParent extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = parent.myMutationId;
     return Center(child: SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(MuSpace.xl),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(mine != null ? 'DÉJÀ MUTÉE' : 'TENUE FERMÉE', style: MuText.d2, textAlign: TextAlign.center),
+        Text(mine != null ? 'Déjà mutée' : 'Tenue fermée', style: MuText.d2, textAlign: TextAlign.center),
         const SizedBox(height: 8),
         Text(mine != null ? 'Tu as déjà publié ta mutation de cette tenue. Une seule est possible par tenue.' : 'Son auteur n\'accepte plus de mutation. Une autre tenue du fil t\'attend.',
             style: MuText.sm, textAlign: TextAlign.center),
@@ -196,36 +196,35 @@ Future<bool> showBeforeAfter(BuildContext context, {required Outfit parent, requ
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(),
       builder: (context) {
         final added = [for (final p in after) if (p.garment.id != kept.id) p.garment];
         Widget side(String key, String title, Widget look) => Expanded(child: Column(key: Key(key), crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.mono.copyWith(color: MuColors.tx)),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.label.copyWith(color: MuColors.tx)),
               const SizedBox(height: 6),
               AspectRatio(aspectRatio: 9 / 16, child: look),
             ]));
         return SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
           Flexible(child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.sm),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Center(child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).height * 0.5),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  side('compare.before', 'AVANT · ${genLabel(parent.generation)}', FlatLay(
-                    pieces: [for (final p in parent.pieces) Piece(garment: p.garment, isInherited: p.garment.id == kept.id)], placements: parent.placements, compact: true, marks: false)),
+                  side('compare.before', 'Avant · ${genLabel(parent.generation)}', FlatLay(
+                    pieces: [for (final p in parent.pieces) Piece(garment: p.garment, isInherited: p.garment.id == kept.id)], placements: parent.placements, compact: true)),
                   const SizedBox(width: 12),
-                  side('compare.after', 'APRÈS · ${genLabel(parent.generation + 1)}', FlatLay(
-                    pieces: [for (final p in after) Piece(garment: p.garment, isInherited: p.garment.id == kept.id)], placements: after, compact: true, marks: false)),
+                  side('compare.after', 'Après · ${genLabel(parent.generation + 1)}', FlatLay(
+                    pieces: [for (final p in after) Piece(garment: p.garment, isInherited: p.garment.id == kept.id)], placements: after, compact: true)),
                 ]),
               )),
               const SizedBox(height: 12),
-              Text('Tu gardes ${kept.name.toLowerCase()}.', key: const Key('compare.kept'), style: MuText.h2.copyWith(color: MuColors.acc)),
+              Text('Tu gardes ${kept.name.toLowerCase()}.', key: const Key('compare.kept'), style: MuText.h2.copyWith(color: MuColors.ink)),
               const SizedBox(height: 4),
               Text('Tu apportes ${[for (final g in added) g.name.toLowerCase()].join(', ')}.', style: MuText.sm),
             ]),
           )),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.xs, MuSpace.lg, MuSpace.md),
             child: Row(children: [
               Expanded(child: MuButton('Retoucher', key: const Key('compare.back'), primary: false, onPressed: () => Navigator.pop(context, false))),
               const SizedBox(width: 10),

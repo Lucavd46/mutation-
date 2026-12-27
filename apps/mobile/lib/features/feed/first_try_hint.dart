@@ -35,7 +35,7 @@ class FirstTryHint extends ConsumerWidget {
       onReturn?.call();
     }
     return Container(
-      decoration: const BoxDecoration(color: MuColors.s1, border: Border(bottom: BorderSide(color: MuColors.line))),
+      decoration: BoxDecoration(color: MuColors.s1, border: Border(bottom: BorderSide(color: MuColors.line))),
       child: Row(children: [
         Expanded(child: Semantics(
           button: true, label: 'Garde une pièce. Change le reste. Essayer', excludeSemantics: true, onTap: open,
@@ -45,10 +45,10 @@ class FirstTryHint extends ConsumerWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+                padding: const EdgeInsets.fromLTRB(MuSpace.lg, 6, MuSpace.sm, 6),
                 child: Align(alignment: Alignment.centerLeft, child: Text.rich(TextSpan(children: [
                   const TextSpan(text: 'Garde une pièce. Change le reste. '),
-                  TextSpan(text: 'ESSAYER →', style: MuText.mono.copyWith(color: MuColors.acc)),
+                  TextSpan(text: 'Essayer', style: MuText.label.copyWith(color: MuColors.tx, decoration: TextDecoration.underline)),
                 ]), style: MuText.sm.copyWith(color: MuColors.tx))),
               ),
             ),
@@ -56,7 +56,7 @@ class FirstTryHint extends ConsumerWidget {
         )),
         IconButton(
           key: const Key('feed.guide.close'), tooltip: 'Masquer cette aide', constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: const Icon(Icons.close, size: 20, color: MuColors.tx2), onPressed: () => ref.read(firstTryHiddenProvider.notifier).close(),
+          icon: Icon(MuIcons.close, size: 20, color: MuColors.tx2), onPressed: () => ref.read(firstTryHiddenProvider.notifier).close(),
         ),
       ]),
     );

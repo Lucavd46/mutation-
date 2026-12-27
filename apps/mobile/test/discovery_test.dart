@@ -12,6 +12,7 @@ import 'package:mutation/features/feed/feed_screen.dart';
 import 'package:mutation/features/guess/guess_screen.dart';
 import 'package:mutation/features/piece/piece_poster.dart';
 import 'builder_screen_test.dart' show loadFonts;
+import 'open_feed.dart';
 
 Map<String, dynamic> _g(String id, String family, [String? name]) => {'id': id, 'name': name ?? id, 'category': 'x', 'family': family};
 Map<String, dynamic> _user(String h) => {'id': 'u-$h', 'handle': h};
@@ -102,6 +103,7 @@ Future<void> _pump(WidgetTester t, _Api api, String route, {String? me = 'luca',
     child: MaterialApp.router(theme: buildTheme(), routerConfig: router),
   ));
   await _settle(t);
+  if (route == '/' && find.byKey(const Key('feed.mode.0')).evaluate().isNotEmpty) await openFeed(t);
 }
 
 Future<void> _settle(WidgetTester t) async { for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 200)); } }
@@ -119,7 +121,7 @@ void main() {
 
   testWidgets('En attente de relais : la pièce mise en avant, un seul bouton pour la reprendre, le constat reste neutre', (t) async {
     await _pump(t, _Api()..items = [_outfit('chaine', gen: 4, awaiting: true), _outfit('neuve', awaiting: true), _outfit('normale')], '/');
-    expect(find.text('EN ATTENTE DE RELAIS'), findsOneWidget);
+    expect(find.text('En attente de relais'), findsOneWidget);
     expect(find.text('Cette pièce a tenu 5 générations.'), findsOneWidget);
     expect(_k('feed.mutate.chaine'), findsNothing);
     await _tap(t, 'feed.relay.chaine');
@@ -134,7 +136,7 @@ void main() {
     await _settle(t);
     await _down(t);
     expect(_k('feed.mutate.normale'), findsOneWidget);
-    expect(find.text('EN ATTENTE DE RELAIS'), findsNothing);
+    expect(find.text('En attente de relais'), findsNothing);
   });
 
   testWidgets('Le jeu apparaît une fois, en neuvième carte ; une tenue déjà montrée ne revient pas', (t) async {
@@ -170,12 +172,12 @@ void main() {
   testWidgets('Devine l’ancêtre : mauvaise réponse expliquée, chemin, mutation, question suivante puis fin', (t) async {
     final api = _Api()..questions = 2;
     await _pump(t, api, '/guess');
-    expect(find.text('LAQUELLE EST SON ORIGINE ?'), findsOneWidget);
-    expect(find.text('DÉMO'), findsOneWidget);
+    expect(find.text('Laquelle est son origine ?'), findsOneWidget);
+    expect(find.text('Démo'), findsOneWidget);
     expect(_k('guess.mutate'), findsNothing);
     await _tap(t, 'guess.option.0');
-    expect(find.text('NON, C\'ÉTAIT LA C.'), findsOneWidget);
-    await t.scrollUntilVisible(find.text('ORIGINE'), 150, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Non, c\'était la C.'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Origine'), 150, scrollable: find.byType(Scrollable).first);
     await _tap(t, 'guess.option.1');
     expect(api.calls.where((c) => c.startsWith('answer')), ['answer q0 a'], reason: 'une seule réponse par question');
     await t.drag(find.byType(ListView).first, const Offset(0, 900));
@@ -188,7 +190,7 @@ void main() {
     await _tap(t, 'guess.next');
     expect(api.calls.last, 'question q0');
     await _tap(t, 'guess.option.2');
-    expect(find.text('OUI, C\'EST LA C.'), findsOneWidget);
+    expect(find.text('Oui, c\'est la C.'), findsOneWidget);
     await _tap(t, 'guess.next');
     expect(find.textContaining('Tu as vu toutes les lignées'), findsOneWidget);
   });
@@ -198,7 +200,7 @@ void main() {
     await _pump(t, api, '/guess', me: null);
     await _tap(t, 'guess.option.2');
     expect(find.text('Serveur injoignable.'), findsOneWidget);
-    expect(find.text('LAQUELLE EST SON ORIGINE ?'), findsOneWidget);
+    expect(find.text('Laquelle est son origine ?'), findsOneWidget);
     api.failAnswer = false;
     await t.pump(const Duration(seconds: 5));
     await _tap(t, 'guess.option.2');
@@ -224,7 +226,7 @@ void main() {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async { saved.add(c); return true; });
     addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
     await _pump(t, _Api(), '/piece/piece/poster');
-    expect(find.text('9 STYLISTES · MT-7K2Q'), findsOneWidget);
+    expect(find.text('9 stylistes · MT-7K2Q'), findsOneWidget);
     expect(find.textContaining('@'), findsNothing);
     expect(find.textContaining('s-n'), findsNothing);
     await t.runAsync(() async { await t.tap(_k('dna.save')); await Future<void>.delayed(const Duration(milliseconds: 100)); });

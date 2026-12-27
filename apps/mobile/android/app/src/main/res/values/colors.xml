@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Même fond clair que l'application, dont le thème par défaut est clair quel que soit le réglage du téléphone (D-072). -->
+    <color name="launch_background">#F7F7F5</color>
+</resources>

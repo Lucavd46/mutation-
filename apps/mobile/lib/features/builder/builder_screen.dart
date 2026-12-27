@@ -264,9 +264,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   /// Sélection : le canvas et les outils reviennent en haut, la pièce reste visible au-dessus d'eux (B-057).
   final _page = ScrollController();
   bool _expanded = false;
+  bool _adjust = false; // panneau « Ajuster » (sinon « Catalogue »)
+  bool _folded = false; // panneau replié : le canvas prend la place
   void _select(String? id) {
     setState(() {
       _canvas.selectedId = id;
+      _adjust = id != null;
       if (id == null) _expanded = false;
     });
     if (id != null && _page.hasClients && _page.offset > 0) _page.jumpTo(0);
@@ -401,7 +404,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
 
   Future<void> _dropVariant() async {
     final other = variantNames[1 - _active];
-    if (!await _confirm('SUPPRIMER LA VARIANTE $other ?', 'La variante ${variantNames[_active]} reste à l\'écran.', 'Garder les deux', 'Supprimer $other', keys: 'variant.drop') || !mounted) return;
+    if (!await _confirm('Supprimer la variante $other ?', 'La variante ${variantNames[_active]} reste à l\'écran.', 'Garder les deux', 'Supprimer $other', keys: 'variant.drop') || !mounted) return;
     setState(() => _variants = null);
     _attempt == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
   }
@@ -411,7 +414,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final both = _variants;
     if (both == null) return;
     final i = 1 - _active, name = variantNames[i], other = both[i];
-    final keep = await _confirm('ET LA VARIANTE $name ?', _isMutation
+    final keep = await _confirm('Et la variante $name ?', _isMutation
             ? 'Elle ne peut plus être publiée ici : une seule mutation par tenue. Tu peux la garder comme nouvelle création, sans pièce héritée ni lien avec cette lignée.'
             : 'Tu peux la garder dans tes brouillons.',
         'Supprimer $name', 'Garder en création', keys: 'variant.other');
@@ -432,18 +435,18 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             key: Key('variant.$i'), onTap: () => _switchTo(i),
             child: Container(
               alignment: Alignment.center,
-              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _active == i ? MuColors.acc : Colors.transparent, width: 3))),
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _active == i ? MuColors.ink : Colors.transparent, width: 2))),
               child: Text(_active == i ? '● ${variantNames[i]}' : variantNames[i], style: MuText.h2.copyWith(color: _active == i ? MuColors.tx : MuColors.tx3)),
             ),
           ),
         ));
     return Container(
-      key: const Key('builder.variants'), height: 48, color: MuColors.s1,
+      key: const Key('builder.variants'), height: 48, color: MuColors.bg,
       child: Row(children: [
         choice(0), choice(1),
         InkWell(key: const Key('variant.compare'), onTap: _compareVariants, child: Container(
-          alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 14), child: Text('COMPARER', style: MuText.mono.copyWith(color: MuColors.acc)))),
-        _ToolBtn(Icons.close, 'Supprimer l\'autre variante', key: const Key('variant.drop'), onPressed: _busy ? null : _dropVariant),
+          alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 14), child: Text('Comparer', style: MuText.label.copyWith(color: MuColors.ink)))),
+        _ToolBtn(MuIcons.close, 'Supprimer l\'autre variante', key: const Key('variant.drop'), onPressed: _busy ? null : _dropVariant),
       ]),
     );
   }
@@ -510,7 +513,6 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final picked = await showModalBottomSheet<Draft>(
       context: context,
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(),
       isScrollControlled: true,
       builder: (_) => _DraftsSheet(api: ref.read(apiProvider), parentId: widget.parentId, currentId: _saver.id, saving: saving, onDelete: _deleteDraft),
     );
@@ -522,7 +524,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
     await _saver.done; // la tenue en cours d'abord : elle garde son propre brouillon
     if (!mounted || (picked.id == _saver.id && _canvas.items.isNotEmpty)) return;
-    if (_dirty && _canvas.items.isNotEmpty && !await _confirm('TENUE NON ENREGISTRÉE', 'La tenue à l\'écran n\'a pas pu être enregistrée. Ouvrir ce brouillon la remplacera.', 'Rester', 'Ouvrir')) return;
+    if (_dirty && _canvas.items.isNotEmpty && !await _confirm('Tenue non enregistrée', 'La tenue à l\'écran n\'a pas pu être enregistrée. Ouvrir ce brouillon la remplacera.', 'Rester', 'Ouvrir')) return;
     if (mounted) _applyDraft(picked);
   }
 
@@ -551,7 +553,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         context: context,
         builder: (c) => AlertDialog(
           backgroundColor: MuColors.s1,
-          shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+          shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
           title: Text(title, style: MuText.d3),
           content: Text(text, style: MuText.body),
           actionsOverflowButtonSpacing: 8,
@@ -581,7 +583,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     if (_canvas.items.isEmpty) return;
     try {
       await ref.read(apiProvider).saveDraft(parentOutfitId: widget.parentId, payload: _payload());
-      if (mounted) _snack('Copie enregistrée dans BROUILLONS.');
+      if (mounted) _snack('Copie enregistrée dans tes brouillons.');
     } catch (e) {
       if (mounted) _error(draftErrorMessage(e));
     }
@@ -607,8 +609,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
   }
 
-  /// Au-dessus de la barre légende + PUBLIER, qui reste utilisable pendant le message.
-  static const _overBar = 92.0;
+  double _covered = 0; // hauteur du panneau, mesurée à la mise en page
+
+  /// Au-dessus de la barre légende + Publier et du panneau : le catalogue et les outils restent utilisables pendant
+  /// le message. Clavier ouvert, la place manque : au-dessus de la barre seulement.
+  double get _overBar => 84 + (MediaQuery.viewInsetsOf(context).bottom > 0 ? 8 : _covered);
   void _snack(String m) => showNote(context, m, bottom: _overBar);
   void _error(Object e) => showError(context, e, bottom: _overBar);
 
@@ -685,7 +690,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       // le brouillon reste, la version en ligne est à une touche.
       _attempt = null;
       _variants == null ? unawaited(_space?.clear()) : unawaited(_keepSpace());
-      final open = await _confirm('DÉJÀ MUTÉE', code == 'IDEMPOTENCY_KEY_REUSED'
+      final open = await _confirm('Déjà mutée', code == 'IDEMPOTENCY_KEY_REUSED'
               ? 'Ton envoi précédent était bien passé : ta mutation de cette tenue est en ligne. Une seule est possible par tenue. Celle-ci reste privée.'
               : 'Tu as publié une mutation de cette tenue depuis un autre écran. Une seule est possible par tenue. Celle-ci reste en brouillon, visible par toi seul.',
           'Rester ici', 'Voir ma version', keys: 'mutation.exists');
@@ -699,7 +704,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       return;
     }
     if (_isMutation && (code == 'MUTATION_NOT_ALLOWED' || code == 'OUTFIT_NOT_FOUND')) {
-      final other = await _confirm('TENUE FERMÉE', 'Son auteur n\'accepte plus de mutation, ou l\'a retirée. Ta composition reste en brouillon, visible par toi seul. Elle ne sera pas rattachée à une autre tenue.',
+      final other = await _confirm('Tenue fermée', 'Son auteur n\'accepte plus de mutation, ou l\'a retirée. Ta composition reste en brouillon, visible par toi seul. Elle ne sera pas rattachée à une autre tenue.',
           'Garder mon brouillon', 'Choisir une autre tenue', keys: 'parent.closed');
       if (!other || !mounted) return;
       await _flushDraft();
@@ -730,7 +735,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       }
     }
     if (code == 'DAILY_DROP_CLOSED' && _dropId != null) {
-      final free = await _confirm('LE DROP EST TERMINÉ', 'Ta tenue n\'entre plus dans le défi. Tu peux la publier comme une mutation normale.',
+      final free = await _confirm('Le drop est terminé', 'Ta tenue n\'entre plus dans le défi. Tu peux la publier comme une mutation normale.',
           'Garder en brouillon', 'Publier hors défi', keys: 'drop.closed');
       if (!free || !mounted) return;
       setState(() => _dropId = _imposedId = null);
@@ -765,7 +770,6 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(),
       builder: (_) => _GarmentSearch(source: source, wardrobe: _wardrobeTab, rules: rc),
     );
     if (!mounted) return;
@@ -781,7 +785,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final rc = RuleCheck(_selected, parent: _parent, kept: _kept);
     final body = _isMutation && _parent == null
         ? _loadError is ApiError && (_loadError! as ApiError).status == 404 ? const GoneParent()
-        : _loadError != null ? _LoadError(_loadError!, retryKey: 'builder.retryParent', onRetry: _loadParent) : const Center(child: CircularProgressIndicator(color: MuColors.acc))
+        : _loadError != null ? _LoadError(_loadError!, retryKey: 'builder.retryParent', onRetry: _loadParent) : const Center(child: CircularProgressIndicator())
         : _closed
         ? ClosedParent(_parent!)
         : _isMutation && _kept == null
@@ -791,152 +795,142 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       appBar: _isMutation
           ? AppBar(
               backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-              title: Text(_dropId != null ? 'DAILY DROP · COMPOSER' :
-                _kept == null ? 'MUTATION · 1/2 GARDER' : 'MUTATION · 2/2 COMPOSER', style: MuText.mono.copyWith(color: MuColors.acc)),
+              title: Text(_dropId != null ? 'Daily Drop · composer' :
+                _kept == null ? 'Mutation · 1/2 garder' : 'Mutation · 2/2 composer', style: MuText.h2),
             )
           : null,
       body: SafeArea(top: !_isMutation, child: body),
     ));
   }
 
+  /// Studio en deux zones : la scène (canvas 9:16 exact, le plus grand possible) et un panneau repliable à portée
+  /// du pouce. « Catalogue » et « Ajuster » ont la même hauteur : toucher une pièce ne déplace pas le canvas.
   Widget _compose(AsyncValue<List<Garment>> catalog, RuleCheck rc) => LayoutBuilder(builder: (_, room) {
-    final screenH = MediaQuery.sizeOf(context).height;
     final sel = _canvas.selected;
-    final normalH = (screenH * 0.40).clamp(150.0, 400.0);
-    // Agrandi : toute la place au-dessus des outils et de la barre du bas.
-    final regionH = sel != null && _expanded ? math.max(normalH, room.maxHeight - _toolsH - 76) : normalH;
+    final adjust = _adjust && sel != null;
     final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
     final available = source.asData?.value;
-    final studio = Column(children: [
-      SizedBox(
-        height: regionH,
-        child: Column(children: [
-          SizedBox(
-            height: 22,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(children: [
-                Flexible(
-                  flex: 0,
-                  child: Text(_isMutation ? '${genLabel((_parent?.generation ?? 0) + 1)} · ${_parent?.lineageCode ?? ''}' : 'NOUVELLE RACINE · G0',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: _isMutation ? MuColors.acc : MuColors.tx)),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _diskFull ? 'STOCKAGE PLEIN · VARIANTES À L\'ÉCRAN SEULEMENT' : _saver.saving ? 'BROUILLON…' : _saver.error != null ? draftErrorLabel(_saver.error!) : _saver.saved ? 'BROUILLON ENREGISTRÉ' : templateLabel(_canvas.template),
-                    key: const Key('builder.draftStatus'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: MuText.monoSm.copyWith(color: _diskFull || (_saver.error != null && !_saver.saving) ? MuColors.red : MuColors.tx3, fontSize: 10),
-                  ),
-                ),
-              ]),
+    final panelH = _folded ? 0.0 : (MediaQuery.sizeOf(context).height * 0.25).clamp(_toolsH, 208.0);
+    final wide = adjust && _expanded && !_folded; // outils visibles, tout le reste au canvas
+    final sheetH = panelH + (wide ? 0 : 52) + (_variants != null && !wide ? 48 : 0);
+    _covered = sheetH;
+    final ready = catalog.hasValue;
+
+    final sheet = Container(
+      height: sheetH,
+      decoration: BoxDecoration(color: MuColors.bg, borderRadius: MuRadius.sheet, border: Border(top: BorderSide(color: MuColors.line))),
+      child: Column(children: [
+        if (!wide) SizedBox(height: 51, child: Padding(
+          padding: const EdgeInsets.only(left: MuSpace.md),
+          child: Row(children: [
+            _Segments(adjust: adjust, onCatalog: () => setState(() { _adjust = false; _folded = false; _expanded = false; }), onAdjust: sel == null
+                ? () => _snack('Touche une pièce de la tenue pour l\'ajuster.')
+                : () => setState(() { _adjust = true; _folded = false; })),
+            const Spacer(),
+            if (_variants == null) _textAction('builder.variant', 'A/B', 'Essayer une variante', _selected.isEmpty || _busy ? null : _tryVariant),
+            _textAction('builder.looks', '3 looks', 'Proposer trois looks', ready ? () => _openLooks(catalog.value!) : null),
+            _ToolBtn(_folded ? MuIcons.fold : MuIcons.unfold, _folded ? 'Déplier le panneau' : 'Replier le panneau : canvas plus grand', key: const Key('builder.fold'),
+                onPressed: () => setState(() => _folded = !_folded)),
+          ]),
+        )),
+        if (_variants != null && !wide) _variantBar(),
+        if (!_folded) SizedBox(height: panelH, child: adjust ? _pieceToolbar(sel) : Column(children: [
+          Row(children: [
+            Expanded(child: _FamilyTabs(
+              value: _wardrobeTab ? null : _tab,
+              onChanged: (f) => setState(() {
+                _tab = f;
+                _wardrobeTab = false;
+              }),
+              counts: {for (final f in Family.values) f: _selected.where((g) => g.family == f && !g.isPrivate).length},
+              wardrobeCount: _selected.where((g) => g.isPrivate).length,
+              onWardrobe: () => setState(() => _wardrobeTab = true),
+            )),
+            _ToolBtn(MuIcons.search, _wardrobeTab ? 'Rechercher dans mon dressing' : 'Rechercher dans le catalogue',
+                key: const Key('builder.search'),
+                onPressed: available == null || available.isEmpty ? null : () => _search(available, rc)),
+          ]),
+          Expanded(
+            child: source.when(
+              skipLoadingOnRefresh: false,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => _LoadError(e, retryKey: 'builder.retryCatalog', onRetry: () => _wardrobeTab ? ref.invalidate(wardrobeProvider) : ref.invalidate(catalogProvider)),
+              data: (all) {
+                final list = _wardrobeTab ? all : all.where((g) => g.family == _tab).toList();
+                if (_wardrobeTab && list.isEmpty) {
+                  return Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: MuSpace.xl), child: Text('Ton dressing est vide. Importe tes pièces depuis ton profil.', key: const Key('builder.wardrobeEmpty'), style: MuText.sm, textAlign: TextAlign.center)));
+                }
+                // Une liste par onglet : sans cela, le défilement d'un onglet reste appliqué au suivant (B-085).
+                return KeyedSubtree(key: ValueKey(_wardrobeTab ? null : _tab), child: ListView.separated(
+                  key: const Key('builder.grid'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(MuSpace.md, 2, MuSpace.md, MuSpace.sm),
+                  separatorBuilder: (_, _) => const SizedBox(width: MuSpace.sm),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final g = list[i];
+                    return _GarmentTile(
+                      key: Key('garment.${g.id}'), garment: g, width: (panelH * 0.62).clamp(88, 116),
+                      selected: _canvas.contains(g.id), kept: g.id == _kept?.id, forbidden: rc.forbidden.contains(g.id),
+                      onTap: () => _toggle(g, rc),
+                    );
+                  },
+                ));
+              },
             ),
           ),
-          Expanded(
+        ])),
+      ]),
+    );
+
+    final stage = ColoredBox(
+      color: MuColors.support,
+      child: Column(children: [
+        _statusLine(rc),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: MuSpace.xs),
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(child: _SideTools(children: [
-                _ToolBtn(Icons.undo, 'Annuler', key: const Key('builder.undo'), onPressed: _canvas.canUndo ? () => _edit(() => _canvas.undo()) : null),
-                _ToolBtn(Icons.redo, 'Rétablir', key: const Key('builder.redo'), onPressed: _canvas.canRedo ? () => _edit(() => _canvas.redo()) : null),
-                _ToolBtn(Icons.crop_free, 'Recadrer : disposition automatique', key: const Key('builder.reframe'),
+                _ToolBtn(MuIcons.undo, 'Annuler', key: const Key('builder.undo'), onPressed: _canvas.canUndo ? () => _edit(() => _canvas.undo()) : null),
+                _ToolBtn(MuIcons.redo, 'Rétablir', key: const Key('builder.redo'), onPressed: _canvas.canRedo ? () => _edit(() => _canvas.redo()) : null),
+                _ToolBtn(MuIcons.fit, 'Recadrer : disposition automatique', key: const Key('builder.reframe'),
                     onPressed: _selected.isEmpty ? null : () => _edit(() => _canvas.applyTemplate(_canvas.template))),
-                _ToolBtn(Icons.dashboard_customize_outlined, 'Modèle suivant (actuel : ${templateLabel(_canvas.template)})', key: const Key('builder.template'),
+                _ToolBtn(MuIcons.templates, 'Modèle suivant (actuel : ${templateLabel(_canvas.template)})', key: const Key('builder.template'),
                     onPressed: _selected.isEmpty ? null : () => _edit(() => _canvas.applyTemplate(LayoutTemplate.values[(_canvas.template.index + 1) % LayoutTemplate.values.length]))),
               ])),
-              AspectRatio(aspectRatio: 9 / 16, child: _editableCanvas()),
+              // Le cadre 9:16 reste exact : ce qu'on y voit est ce qui est publié et exporté.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: math.max(120, room.maxWidth - 2 * 50)),
+                child: Center(widthFactor: 1, child: AspectRatio(aspectRatio: 9 / 16, child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(border: Border.all(color: MuColors.onSupport.withValues(alpha: 0.22))),
+                  child: _editableCanvas(),
+                ))),
+              ),
               Expanded(child: _SideTools(children: [
-                _ToolBtn(Icons.inventory_2_outlined, 'Brouillons', key: const Key('builder.drafts'), onPressed: _openDrafts),
-                _ToolBtn(Icons.copy_all, 'Dupliquer la tenue en brouillon', key: const Key('builder.duplicate'), onPressed: _selected.isEmpty ? null : _duplicate),
+                _ToolBtn(MuIcons.box, 'Brouillons', key: const Key('builder.drafts'), onPressed: _openDrafts),
+                _ToolBtn(MuIcons.duplicate, 'Dupliquer la tenue en brouillon', key: const Key('builder.duplicate'), onPressed: _selected.isEmpty ? null : _duplicate),
                 if (_isMutation)
-                  _ToolBtn(Icons.compare, 'Comparer avant et après', key: const Key('builder.compare'), onPressed: rc.ok && !_busy ? _preview : null),
-                _ToolBtn(Icons.image_outlined, 'Exporter en PNG', key: const Key('builder.export'), onPressed: _selected.isEmpty ? null : _exportPng),
+                  _ToolBtn(MuIcons.compare, 'Comparer avant et après', key: const Key('builder.compare'), onPressed: rc.ok && !_busy ? _preview : null),
+                _ToolBtn(MuIcons.image, 'Exporter en PNG', key: const Key('builder.export'), onPressed: _selected.isEmpty ? null : _exportPng),
               ])),
             ]),
           ),
-        ]),
-      ),
-      if (_variants != null && sel == null) _variantBar(), // une pièce sélectionnée : la place va à ses commandes
-      if (sel != null) _pieceToolbar(sel),
-      Container(
-        color: MuColors.s1,
-        child: Row(children: [
-          Expanded(child: _RulesBar(rc: rc)),
-          if (_variants == null) Semantics(button: true, label: 'Essayer une variante', excludeSemantics: true, onTap: _selected.isEmpty || _busy ? null : _tryVariant, child: InkWell(
-            key: const Key('builder.variant'),
-            onTap: _selected.isEmpty || _busy ? null : _tryVariant,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48, minWidth: 48), alignment: Alignment.center,
-              child: Text('A/B', style: MuText.mono.copyWith(color: _selected.isEmpty ? MuColors.tx3 : MuColors.acc)),
-            ),
-          )),
-          Semantics(button: true, label: 'Proposer trois looks', excludeSemantics: true, onTap: catalog.hasValue ? () => _openLooks(catalog.value!) : null, child: InkWell(
-            key: const Key('builder.looks'),
-            onTap: catalog.hasValue ? () => _openLooks(catalog.value!) : null,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 48), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.auto_awesome_outlined, size: 18, color: catalog.hasValue ? MuColors.acc : MuColors.tx3),
-                const SizedBox(width: 6),
-                Text('3 LOOKS', style: MuText.mono.copyWith(color: catalog.hasValue ? MuColors.acc : MuColors.tx3)),
-              ]),
-            ),
-          )),
-        ]),
-      ),
-      Row(children: [
-        Expanded(child: _FamilyTabs(
-          value: _wardrobeTab ? null : _tab,
-          onChanged: (f) => setState(() {
-            _tab = f;
-            _wardrobeTab = false;
-          }),
-          counts: {for (final f in Family.values) f: _selected.where((g) => g.family == f && !g.isPrivate).length},
-          wardrobeCount: _selected.where((g) => g.isPrivate).length,
-          onWardrobe: () => setState(() => _wardrobeTab = true),
-        )),
-        _ToolBtn(Icons.search, _wardrobeTab ? 'Rechercher dans mon dressing' : 'Rechercher dans le catalogue',
-            key: const Key('builder.search'),
-            onPressed: available == null || available.isEmpty ? null : () => _search(available, rc)),
-      ]),
-      Expanded(
-        child: source.when(
-          skipLoadingOnRefresh: false,
-          loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
-          error: (e, _) => _LoadError(e, retryKey: 'builder.retryCatalog', onRetry: () => _wardrobeTab ? ref.invalidate(wardrobeProvider) : ref.invalidate(catalogProvider)),
-          data: (all) {
-            final list = _wardrobeTab ? all : all.where((g) => g.family == _tab).toList();
-            if (_wardrobeTab && list.isEmpty) {
-              return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Ton dressing est vide. Importe tes pièces depuis ton profil.', key: const Key('builder.wardrobeEmpty'), style: MuText.sm, textAlign: TextAlign.center)));
-            }
-            // Une liste par onglet : sans cela, le défilement d'un onglet reste appliqué au suivant (B-085).
-            return KeyedSubtree(key: ValueKey(_wardrobeTab ? null : _tab), child: GridView.builder(
-              key: const Key('builder.grid'),
-              padding: const EdgeInsets.all(12),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.78),
-              itemCount: list.length,
-              itemBuilder: (_, i) {
-                final g = list[i];
-                return _GarmentTile(
-                  key: Key('garment.${g.id}'), garment: g,
-                  selected: _canvas.contains(g.id), kept: g.id == _kept?.id, forbidden: rc.forbidden.contains(g.id),
-                  onTap: () => _toggle(g, rc),
-                );
-              },
-            ));
-          },
         ),
-      ),
-    ]);
+      ]),
+    );
+
     final missing = rc.missingFamily;
     // Barre toujours visible, hors du défilement : le clavier ne la cache pas.
     final bar = Container(
-        decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        decoration: BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
+        padding: const EdgeInsets.fromLTRB(MuSpace.md, MuSpace.sm, MuSpace.md, MuSpace.sm),
         child: Row(children: [
           Expanded(
             child: TextField(
               key: const Key('builder.caption'), controller: _caption, maxLength: 200, style: MuText.body,
-              decoration: const InputDecoration(labelText: 'LÉGENDE', counterText: '', isDense: true),
+              decoration: const InputDecoration(labelText: 'Légende', counterText: '', isDense: true),
             ),
           ),
           const SizedBox(width: 10),
@@ -945,7 +939,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             // Incomplète : le bouton dit ce qui manque et y conduit.
             child: missing != null && !_busy
                 ? MuButton(switch (missing) { Family.bottom => 'Ajoute un bas', Family.footwear => 'Ajoute des chaussures', _ => 'Ajoute un haut' },
-                    key: const Key('builder.missing'), primary: false, onPressed: () => setState(() { _tab = missing; _wardrobeTab = false; }))
+                    key: const Key('builder.missing'), primary: false, onPressed: () => setState(() { _tab = missing; _wardrobeTab = false; _adjust = false; _folded = false; _expanded = false; }))
                 : widget.guided && rc.ok && !_busy
                 ? MuButton('Avant / après', key: const Key('builder.preview'), onPressed: _preview)
                 : MuButton('${_isMutation ? 'Muter' : 'Publier'}${_variants == null ? '' : ' ${variantNames[_active]}'}', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
@@ -958,12 +952,52 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       Expanded(
         child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
           controller: _page,
-          child: SizedBox(height: math.max(bounds.maxHeight, regionH + (sel != null ? _toolsH : _variants != null ? 48 : 0) + 300), child: studio),
+          child: SizedBox(height: math.max(bounds.maxHeight, sheetH + 224), child: Column(children: [Expanded(child: stage), sheet])),
         )),
       ),
-      bar,
+      Offstage(offstage: wide, child: bar),
     ]);
   });
+
+  /// Où en est la tenue : génération, règles, brouillon. Une ligne au-dessus de la scène.
+  Widget _statusLine(RuleCheck rc) {
+    final failing = [for (final (label, ok) in rc.lines) if (!ok) '${label[0].toLowerCase()}${label.substring(1)}'];
+    final origin = _isMutation ? '${genLabel((_parent?.generation ?? 0) + 1)}${_parent?.lineageCode == null ? '' : ' · ${_parent!.lineageCode}'}' : 'Nouvelle tenue';
+    final problem = _diskFull || (_saver.error != null && !_saver.saving);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: MuSpace.md, vertical: MuSpace.xs),
+      child: Row(children: [
+        Expanded(child: rc.ok
+            ? Text('$origin · complète, ${rc.pieces.length} pièces', key: const Key('builder.complete'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: MuColors.onSupport))
+            : Text('$origin · il manque : ${failing.join(', ')}', key: const Key('builder.rules'), maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: MuColors.onSupport))),
+        const SizedBox(width: MuSpace.sm),
+        Flexible(flex: 0, child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.46),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (problem) Padding(padding: const EdgeInsets.only(right: MuSpace.xs), child: Icon(MuIcons.warning, size: 14, color: MuColors.onSupport)),
+            Flexible(child: Text(
+              _diskFull ? 'Stockage plein · variantes à l\'écran seulement' : _saver.saving ? 'Brouillon…' : _saver.error != null ? draftErrorLabel(_saver.error!) : _saver.saved ? 'Brouillon enregistré' : templateLabel(_canvas.template),
+              key: const Key('builder.draftStatus'),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: MuText.caption.copyWith(color: MuColors.onSupport, fontWeight: problem ? FontWeight.w700 : FontWeight.w400),
+            )),
+          ]),
+        )),
+      ]),
+    );
+  }
+
+  Widget _textAction(String key, String text, String label, VoidCallback? onTap) => Semantics(
+        button: true, enabled: onTap != null, label: label, excludeSemantics: true, onTap: onTap,
+        child: InkWell(
+          key: Key(key), onTap: onTap, borderRadius: MuRadius.control,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 44), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(text, maxLines: 1, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: MuText.label.copyWith(color: onTap == null ? MuColors.tx3 : MuColors.tx)),
+          ),
+        ),
+      );
 
   /// Canvas 9:16 : un doigt déplace la pièce, deux doigts règlent taille et rotation.
   /// Chaque geste a son équivalent dans la barre d'outils et dans les actions TalkBack.
@@ -986,7 +1020,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _select(null)),
           ),
         ),
-        if (_selected.isEmpty) Center(child: Text('CHOISIS TES PIÈCES ↓', style: MuText.mono.copyWith(color: MuColors.tx))),
+        if (_selected.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(MuSpace.md), child: Text('Choisis tes pièces en bas', textAlign: TextAlign.center, style: MuText.sm.copyWith(color: MuColors.onSupport)))),
         for (final p in _canvas.byZ) _pieceHandle(p, size, pieces[p.garment.id]!, reduce),
       ]));
     });
@@ -1029,7 +1063,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
               _gY = p.y;
               _gScale = p.scale;
               _gRot = p.rotation;
-              setState(() => _canvas.selectedId = _gId);
+              setState(() { _canvas.selectedId = _gId; _adjust = true; });
             }
             ..onUpdate = (d) {
               final id = _gId;
@@ -1097,12 +1131,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
                 if (!_wardrobeTab && !piece.isInherited && !p.garment.isPrivate) setState(() => _tab = p.garment.family);
               },
               child: AnimatedContainer(
-                duration: reduce ? Duration.zero : const Duration(milliseconds: 140),
-                // Liseré clair doublé de sombre et coins pleins : lisible sur une photo très sombre comme sur un haut blanc.
-                decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.bg : Colors.transparent, width: 3)),
+                duration: reduce ? Duration.zero : MuMotion.quick,
                 foregroundDecoration: selected ? const _SelectionFrame() : null,
                 child: p.locked && selected
-                    ? const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 14, color: MuColors.tx))
+                    ? Align(alignment: Alignment.topRight, child: Icon(MuIcons.private, size: 16, color: MuColors.onSupport))
                     : null,
               ),
             ),
@@ -1112,7 +1144,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     );
   }
 
-  static const _toolsH = 146.0;
+  static const _toolsH = 148.0;
 
   /// Commandes de la pièce sélectionnée, toutes visibles : une touche, un pas ; un appui long répète.
   /// Tout ce que font un ou deux doigts sur le canvas se fait ici sans glisser.
@@ -1127,42 +1159,42 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         Expanded(child: Center(child: _ToolBtn(icon, label, key: Key('tool.$key'), onPressed: onPressed)));
     return Container(
       key: const Key('builder.toolbar'),
-      height: _toolsH,
-      decoration: const BoxDecoration(color: MuColors.s2, border: Border(top: BorderSide(color: MuColors.line2), bottom: BorderSide(color: MuColors.line2))),
-      child: FocusTraversalGroup(child: Column(children: [
+      color: MuColors.bg,
+      alignment: Alignment.center,
+      child: FocusTraversalGroup(child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(height: 48, child: Row(children: [
           const SizedBox(width: 12),
           Expanded(child: Semantics(
             liveRegion: true,
-            child: Text('${p.garment.name}${isKept ? ' · HÉRITÉE' : ''}${p.locked ? ' · VERROUILLÉE' : ''}', key: const Key('tool.name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.h2),
+            child: Text('${p.garment.name}${isKept ? ', héritée' : ''}${p.locked ? ', verrouillée' : ''}', key: const Key('tool.name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.h2),
           )),
-          _ToolBtn(_expanded ? Icons.close_fullscreen : Icons.open_in_full, _expanded ? 'Réduire le canvas' : 'Agrandir le canvas', key: const Key('tool.expand'),
+          _ToolBtn(_expanded ? MuIcons.shrink : MuIcons.expand, _expanded ? 'Réduire le canvas' : 'Agrandir le canvas', key: const Key('tool.expand'),
               onPressed: () => setState(() => _expanded = !_expanded)),
-          _ToolBtn(Icons.close, 'Fermer les outils', key: const Key('tool.close'), onPressed: () => _select(null)),
+          _ToolBtn(MuIcons.close, 'Fermer les outils', key: const Key('tool.close'), onPressed: () => _select(null)),
         ])),
         SizedBox(height: 48, child: Row(children: [
-          step('left', Icons.arrow_back, 'Déplacer à gauche', (i) => _canvas.moveBy(i, -n, 0)),
-          step('up', Icons.arrow_upward, 'Déplacer vers le haut', (i) => _canvas.moveBy(i, 0, -n)),
-          step('down', Icons.arrow_downward, 'Déplacer vers le bas', (i) => _canvas.moveBy(i, 0, n)),
-          step('right', Icons.arrow_forward, 'Déplacer à droite', (i) => _canvas.moveBy(i, n, 0)),
-          step('smaller', Icons.remove, 'Réduire', (i) => _canvas.scaleBy(i, 1 / CanvasBounds.scaleStep)),
-          step('bigger', Icons.add, 'Agrandir', (i) => _canvas.scaleBy(i, CanvasBounds.scaleStep)),
+          step('left', MuIcons.back, 'Déplacer à gauche', (i) => _canvas.moveBy(i, -n, 0)),
+          step('up', MuIcons.up, 'Déplacer vers le haut', (i) => _canvas.moveBy(i, 0, -n)),
+          step('down', MuIcons.down, 'Déplacer vers le bas', (i) => _canvas.moveBy(i, 0, n)),
+          step('right', MuIcons.forward, 'Déplacer à droite', (i) => _canvas.moveBy(i, n, 0)),
+          step('smaller', MuIcons.minus, 'Réduire', (i) => _canvas.scaleBy(i, 1 / CanvasBounds.scaleStep)),
+          step('bigger', MuIcons.add, 'Agrandir', (i) => _canvas.scaleBy(i, CanvasBounds.scaleStep)),
         ])),
         SizedBox(height: 48, child: Row(children: [
-          step('rotL', Icons.rotate_left, 'Pivoter de −15°', (i) => _canvas.rotateBy(i, -CanvasBounds.rotateStep)),
-          step('rotR', Icons.rotate_right, 'Pivoter de +15°', (i) => _canvas.rotateBy(i, CanvasBounds.rotateStep)),
-          once('center', Icons.align_horizontal_center, 'Recentrer la pièce', free ? () => _tool(_canvas.center) : null),
-          once('back', Icons.flip_to_back, 'Calque vers l\'arrière', free ? () => _tool((i) => _canvas.shiftLayer(i, -1)) : null),
-          once('front', Icons.flip_to_front, 'Calque vers l\'avant', free ? () => _tool((i) => _canvas.shiftLayer(i, 1)) : null),
-          once('lock', p.locked ? Icons.lock : Icons.lock_open, p.locked ? 'Déverrouiller' : 'Verrouiller', () => _edit(() => _canvas.toggleLock(id))),
-          once('remove', Icons.delete_outline, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', isKept ? null : () => _edit(() => _canvas.remove(id))),
+          step('rotL', MuIcons.rotateLeft, 'Pivoter de −15°', (i) => _canvas.rotateBy(i, -CanvasBounds.rotateStep)),
+          step('rotR', MuIcons.rotateRight, 'Pivoter de +15°', (i) => _canvas.rotateBy(i, CanvasBounds.rotateStep)),
+          once('center', MuIcons.alignCenter, 'Recentrer la pièce', free ? () => _tool(_canvas.center) : null),
+          once('back', MuIcons.toBack, 'Calque vers l\'arrière', free ? () => _tool((i) => _canvas.shiftLayer(i, -1)) : null),
+          once('front', MuIcons.toFront, 'Calque vers l\'avant', free ? () => _tool((i) => _canvas.shiftLayer(i, 1)) : null),
+          once('lock', p.locked ? MuIcons.private : MuIcons.unlock, p.locked ? 'Déverrouiller' : 'Verrouiller', () => _edit(() => _canvas.toggleLock(id))),
+          once('remove', MuIcons.delete, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', isKept ? null : () => _edit(() => _canvas.remove(id))),
         ])),
       ])),
     );
   }
 }
 
-/// Cadre de sélection : liseré clair et coins épais, au-dessus d'un liseré sombre.
+/// Cadre de sélection : trait cobalt fin, doublé d'un filet clair (sombre en thème sombre) pour rester lisible sur toute photo.
 class _SelectionFrame extends Decoration {
   const _SelectionFrame();
   @override
@@ -1172,12 +1204,9 @@ class _SelectionFrame extends Decoration {
 class _SelectionPainter extends BoxPainter {
   @override
   void paint(Canvas c, Offset offset, ImageConfiguration configuration) {
-    final r = (offset & configuration.size!).deflate(1);
-    c.drawRect(r, Paint()..color = MuColors.tx..style = PaintingStyle.stroke..strokeWidth = 1.5);
-    final corner = Paint()..color = MuColors.tx;
-    for (final o in [r.topLeft, r.topRight, r.bottomLeft, r.bottomRight]) {
-      c.drawRect(Rect.fromCenter(center: o, width: 7, height: 7), corner);
-    }
+    final r = RRect.fromRectAndRadius((offset & configuration.size!).inflate(2), const Radius.circular(4));
+    c.drawRRect(r, Paint()..color = MuColors.onAcc..style = PaintingStyle.stroke..strokeWidth = 4);
+    c.drawRRect(r, Paint()..color = MuColors.acc..style = PaintingStyle.stroke..strokeWidth = 2);
   }
 }
 
@@ -1245,7 +1274,7 @@ class _CanvasGesture extends ScaleGestureRecognizer {
   }
 }
 
-/// Bouton d'outil carré (angles vifs), cible 52 dp, libellé lu par TalkBack et affiché en infobulle.
+/// Bouton d'outil, cible 48 dp, libellé lu par TalkBack et affiché en infobulle.
 class _ToolBtn extends StatelessWidget {
   const _ToolBtn(this.icon, this.label, {super.key, this.onPressed});
   final IconData icon;
@@ -1257,8 +1286,8 @@ class _ToolBtn extends StatelessWidget {
         tooltip: label,
         onPressed: onPressed,
         style: IconButton.styleFrom(
-          shape: const RoundedRectangleBorder(),
-          fixedSize: const Size(52, 52),
+          shape: const RoundedRectangleBorder(borderRadius: MuRadius.control),
+          fixedSize: const Size(48, 48), tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           minimumSize: const Size(48, 48),
           foregroundColor: MuColors.tx,
           disabledForegroundColor: MuColors.tx3.withValues(alpha: 0.45),
@@ -1320,17 +1349,17 @@ class _DraftsSheetState extends State<_DraftsSheet> {
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * 0.6,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('BROUILLONS', style: MuText.d3)),
+            Padding(padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.sm), child: Text('Brouillons', style: MuText.d3)),
             Expanded(
               child: FutureBuilder<List<Draft>>(
                 future: _f,
                 builder: (context, s) {
-                  if (s.hasError) return Padding(padding: const EdgeInsets.all(16), child: Text('Brouillons indisponibles : ${s.error}', style: MuText.sm));
-                  if (!s.hasData) return const Center(child: CircularProgressIndicator(color: MuColors.acc));
+                  if (s.hasError) return Padding(padding: const EdgeInsets.all(MuSpace.lg), child: Text('Brouillons indisponibles : ${s.error}', style: MuText.sm));
+                  if (!s.hasData) return const Center(child: CircularProgressIndicator());
                   final list = s.data!;
-                  if (list.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('Aucun brouillon. Ton canvas est enregistré automatiquement.', style: MuText.sm));
+                  if (list.isEmpty) return Padding(padding: EdgeInsets.all(MuSpace.lg), child: Text('Aucun brouillon. Ton canvas est enregistré automatiquement.', style: MuText.sm));
                   return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(MuSpace.md, 0, MuSpace.md, MuSpace.md),
                     itemCount: list.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, i) {
@@ -1340,7 +1369,7 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                       final label = p.caption.isEmpty ? '${p.items.length} pièces' : p.caption;
                       return Container(
                         key: Key('draft.${d.id}'),
-                        decoration: BoxDecoration(color: MuColors.bg, border: Border.all(color: d.id == widget.currentId ? MuColors.tx2 : MuColors.line2)),
+                        decoration: BoxDecoration(color: MuColors.bg, border: Border.all(color: d.id == widget.currentId ? MuColors.tx2 : MuColors.line2), borderRadius: MuRadius.control),
                         child: Row(children: [
                           Expanded(
                             child: Semantics(
@@ -1350,21 +1379,21 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                               child: InkWell(
                                 onTap: () => Navigator.of(context).pop(d),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.all(MuSpace.sm),
                                   child: Row(children: [
-                                    SizedBox(width: 54, height: 96, child: FlatLay(pieces: [for (final x in p.items) Piece(garment: x.garment, isInherited: x.garment.id == p.keptGarmentId)], placements: p.items, compact: true, marks: false)),
+                                    SizedBox(width: 54, height: 96, child: FlatLay(pieces: [for (final x in p.items) Piece(garment: x.garment, isInherited: x.garment.id == p.keptGarmentId)], placements: p.items, compact: true)),
                                     const SizedBox(width: 12),
                                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                       Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.body),
                                       const SizedBox(height: 4),
-                                      Text('${d.parentOutfitId == null ? '' : 'MUTATION · '}${p.items.length} PIÈCES · ${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}', style: MuText.monoSm),
+                                      Text('${d.parentOutfitId == null ? '' : 'Mutation · '}${p.items.length} pièces · ${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}', style: MuText.caption),
                                     ])),
                                   ]),
                                 ),
                               ),
                             ),
                           ),
-                          _ToolBtn(Icons.delete_outline, 'Supprimer le brouillon', key: Key('draft.delete.${d.id}'), onPressed: () => _delete(d)),
+                          _ToolBtn(MuIcons.delete, 'Supprimer le brouillon', key: Key('draft.delete.${d.id}'), onPressed: () => _delete(d)),
                         ]),
                       );
                     },
@@ -1386,7 +1415,7 @@ class _LoadError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(MuSpace.xl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('$error', style: MuText.sm, textAlign: TextAlign.center),
             const SizedBox(height: 12),
@@ -1396,20 +1425,31 @@ class _LoadError extends StatelessWidget {
       );
 }
 
-class _RulesBar extends StatelessWidget {
-  const _RulesBar({required this.rc});
-  final RuleCheck rc;
+/// « Catalogue | Ajuster » : le contenu du panneau.
+class _Segments extends StatelessWidget {
+  const _Segments({required this.adjust, required this.onCatalog, required this.onAdjust});
+  final bool adjust;
+  final VoidCallback onCatalog, onAdjust;
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        color: MuColors.s1,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Wrap(spacing: 12, runSpacing: 4, children: [
-          if (rc.ok) Text('✓ TENUE COMPLÈTE · ${rc.pieces.length} PIÈCES', key: const Key('builder.complete'), style: MuText.monoSm.copyWith(color: MuColors.acc)),
-          for (final (label, ok) in rc.lines)
-            if (!ok) Text('· ${label.toUpperCase()}', style: MuText.monoSm.copyWith(color: MuColors.tx2)),
-        ]),
-      );
+  Widget build(BuildContext context) {
+    Widget part(String key, String label, bool on, VoidCallback tap) => Semantics(
+          button: true, selected: on, label: label, excludeSemantics: true, onTap: tap,
+          child: InkWell(
+            key: Key(key), onTap: tap, borderRadius: MuRadius.control,
+            child: SizedBox(height: 48, child: Center(child: Container(
+              height: 36, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 9),
+              decoration: BoxDecoration(color: on ? MuColors.s1 : Colors.transparent, borderRadius: const BorderRadius.all(Radius.circular(8))),
+              child: Text(label, maxLines: 1, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1), style: MuText.label.copyWith(fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? MuColors.tx : MuColors.tx2)),
+            ))),
+          ),
+        );
+    return Stack(alignment: Alignment.center, children: [
+      Positioned.fill(top: 4, bottom: 4, child: DecoratedBox(decoration: BoxDecoration(color: MuColors.s3, borderRadius: MuRadius.control))),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Row(mainAxisSize: MainAxisSize.min, children: [
+        part('builder.tab.catalog', 'Catalogue', !adjust, onCatalog), part('builder.tab.adjust', 'Ajuster', adjust, onAdjust),
+      ])),
+    ]);
+  }
 }
 
 class _GarmentSearch extends StatefulWidget {
@@ -1456,8 +1496,9 @@ class _GarmentSearchState extends State<_GarmentSearch> {
         child: FractionallySizedBox(
           heightFactor: 0.9,
           child: Column(children: [
+            const SizedBox(height: MuSpace.md),
             Row(children: [
-              _ToolBtn(Icons.arrow_back, 'Fermer la recherche', key: const Key('search.close'),
+              _ToolBtn(MuIcons.back, 'Fermer la recherche', key: const Key('search.close'),
                   onPressed: () => Navigator.pop(context)),
               Expanded(child: TextField(
                 key: const Key('search.query'),
@@ -1473,12 +1514,12 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                   isDense: true,
                 ),
               )),
-              _ToolBtn(Icons.clear, 'Effacer la recherche', key: const Key('search.clear'),
+              _ToolBtn(MuIcons.close, 'Effacer la recherche', key: const Key('search.clear'),
                   onPressed: _text.text.isEmpty ? null : () => setState(_text.clear)),
             ]),
             const SizedBox(height: 8),
             Expanded(child: matches.isEmpty
-                ? const Center(child: Text('Aucune pièce trouvée', style: MuText.body))
+                ? Center(child: Text('Aucune pièce trouvée', style: MuText.body))
                 : ListView.builder(
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     itemCount: matches.length,
@@ -1493,7 +1534,7 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                         leading: SizedBox.square(dimension: 52, child: _Thumb(garment: g)),
                         title: Text(g.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text(kept ? 'Héritée' : blocked ? 'Déjà dans la tenue d’origine' : familyLabel(g.family)),
-                        trailing: Icon(kept || blocked ? Icons.lock_outline : selected ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                        trailing: Icon(kept || blocked ? MuIcons.private : selected ? MuIcons.removeCircle : MuIcons.addCircle,
                             semanticLabel: kept || blocked ? 'Verrouillée' : selected ? 'Retirer' : 'Ajouter'),
                         onTap: kept || blocked ? null : () => Navigator.pop(context, g),
                       );
@@ -1513,14 +1554,15 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                       onTap: () => setState(() => _universe = _universe == u.key ? null : u.key)),
               ]),
             if (_colors.isNotEmpty || _universes.isNotEmpty)
-              Row(children: [
+              Padding(padding: const EdgeInsets.fromLTRB(MuSpace.md, MuSpace.xs, MuSpace.md, MuSpace.sm), child: Row(children: [
                 if (_colors.isNotEmpty)
                   Expanded(child: _FilterChip('Couleur${_color == null ? '' : ' : ${_colors.firstWhere((c) => c.$1 == _color).$2}'}',
                       key: const Key('search.filter.color'), selected: _color != null, open: _open == true, onTap: () => _toggleFilter(true))),
+                if (_colors.isNotEmpty && _universes.isNotEmpty) const SizedBox(width: MuSpace.sm),
                 if (_universes.isNotEmpty)
                   Expanded(child: _FilterChip('Univers${_universe == null ? '' : ' : ${universeLabels[_universe]}'}',
                       key: const Key('search.filter.universe'), selected: _universe != null, open: _open == false, onTap: () => _toggleFilter(false))),
-              ]),
+              ])),
           ]),
         ),
       ),
@@ -1534,7 +1576,7 @@ class _FilterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 48,
-        child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: children)),
+        child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: MuSpace.md), child: Row(children: [for (final c in children) Padding(padding: const EdgeInsets.only(right: MuSpace.sm), child: c)])),
       );
 }
 
@@ -1553,16 +1595,16 @@ class _FilterChip extends StatelessWidget {
           onTap: onTap,
           child: Container(
             height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: MuColors.s2, border: Border.all(color: selected ? MuColors.acc : MuColors.line2)),
+            padding: const EdgeInsets.symmetric(horizontal: MuSpace.md),
+            decoration: BoxDecoration(color: selected ? MuColors.ink : MuColors.s1, border: Border.all(color: selected ? MuColors.ink : MuColors.line2), borderRadius: MuRadius.pill),
             child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               if (swatch != null) ...[
-                Container(width: 14, height: 14, decoration: BoxDecoration(color: swatch, border: Border.all(color: MuColors.tx3))),
+                Container(width: 14, height: 14, decoration: BoxDecoration(color: swatch, border: Border.all(color: selected ? MuColors.onInk : MuColors.tx3), shape: BoxShape.circle)),
                 const SizedBox(width: 8),
               ],
-              Flexible(child: Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: MuText.mono.copyWith(color: selected ? MuColors.acc : MuColors.tx2))),
-              if (open != null) Icon(open! ? Icons.expand_more : Icons.expand_less, size: 18, color: MuColors.tx2),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: MuText.label.copyWith(color: selected ? MuColors.onInk : MuColors.tx))),
+              if (open != null) Icon(open! ? MuIcons.unfold : MuIcons.fold, size: 18, color: selected ? MuColors.onInk : MuColors.tx),
             ]),
           ),
         ),
@@ -1579,33 +1621,10 @@ class _FamilyTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 48,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.only(left: MuSpace.md), children: [
           for (final f in Family.values)
-            Semantics(button: true, selected: f == value, child: InkWell(
-              key: Key('tab.${f.name}'),
-              onTap: () => onChanged(f),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: f == value ? MuColors.acc : Colors.transparent, width: 2))),
-                child: Text('${familyLabel(f)}${counts[f]! > 0 ? ' ${counts[f]}' : ''}', style: MuText.mono.copyWith(color: f == value ? MuColors.tx : MuColors.tx3)),
-              ),
-            )),
-          Semantics(
-            button: true, selected: value == null, label: 'Mon dressing, pièces importées privées',
-            child: InkWell(
-              key: const Key('tab.wardrobe'),
-              onTap: onWardrobe,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: value == null ? MuColors.acc : Colors.transparent, width: 2))),
-                child: ExcludeSemantics(
-                  child: Text('DRESSING${wardrobeCount > 0 ? ' $wardrobeCount' : ''}', style: MuText.mono.copyWith(color: value == null ? MuColors.tx : MuColors.tx3)),
-                ),
-              ),
-            ),
-          ),
+            Padding(padding: const EdgeInsets.only(right: 6), child: MuChip('${familyLabel(f)}${counts[f]! > 0 ? ' ${counts[f]}' : ''}', key: Key('tab.${f.name}'), selected: f == value, onTap: () => onChanged(f))),
+          Padding(padding: const EdgeInsets.only(right: 6), child: MuChip('Dressing${wardrobeCount > 0 ? ' $wardrobeCount' : ''}', key: const Key('tab.wardrobe'), semantic: 'Mon dressing, pièces importées privées', selected: value == null, onTap: onWardrobe)),
         ]),
       );
 }
@@ -1614,18 +1633,16 @@ class _Thumb extends ConsumerWidget {
   const _Thumb({required this.garment});
   final Garment garment;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Container(
-        color: MuColors.floorLit,
-        padding: const EdgeInsets.all(4),
-        child: garment.imagePath == null
-            ? const SizedBox.shrink()
-            : GarmentImage(url: ref.watch(apiProvider).imageUrl(garment.imagePath!), side: 110, cacheWidth: 360),
+  Widget build(BuildContext context, WidgetRef ref) => ColoredBox(
+        color: MuColors.support,
+        child: garment.imagePath == null ? const SizedBox.expand() : GarmentShot(garment: garment, url: ref.watch(apiProvider).imageUrl(garment.imagePath!), padding: 0.06),
       );
 }
 
 class _GarmentTile extends StatelessWidget {
-  const _GarmentTile({super.key, required this.garment, required this.selected, required this.kept, required this.forbidden, required this.onTap});
+  const _GarmentTile({super.key, required this.garment, required this.width, required this.selected, required this.kept, required this.forbidden, required this.onTap});
   final Garment garment;
+  final double width;
   final bool selected, kept, forbidden;
   final VoidCallback onTap;
   @override
@@ -1633,22 +1650,21 @@ class _GarmentTile extends StatelessWidget {
         button: true, selected: selected, excludeSemantics: true, onTap: onTap,
         label: '${garment.name}${kept ? ', pièce héritée' : forbidden ? ', indisponible : déjà dans la tenue d\'origine' : ''}',
         child: InkWell(
-          onTap: onTap,
-          child: Container(
-              decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: selected ? MuColors.acc : MuColors.line, width: selected ? 2 : 1)),
-              child: Column(children: [
-                Expanded(child: Stack(children: [
-                  Positioned.fill(child: Opacity(opacity: forbidden ? 0.35 : 1, child: _Thumb(garment: garment))),
-                  if (kept) const Positioned(left: 0, top: 0, child: MuTag('HÉRITÉE', color: MuColors.acc, filled: true)),
-                  if (selected && !kept) const Positioned(right: 4, top: 4, child: Icon(Icons.check_box, color: MuColors.acc, size: 18)),
-                  if (forbidden) const Positioned(left: 0, top: 0, child: MuTag('PARENT', color: MuColors.tx3)),
-                ])),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-                  child: Text(garment.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: MuColors.tx2, fontSize: 10.5)),
-                ),
-              ]),
-            ),
+          onTap: onTap, borderRadius: MuRadius.control,
+          child: SizedBox(width: width, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(borderRadius: MuRadius.control, border: selected && !kept ? Border.all(color: MuColors.acc, width: 2) : null),
+              child: ClipRRect(borderRadius: MuRadius.control, child: Stack(children: [
+                Positioned.fill(child: Opacity(opacity: forbidden ? 0.35 : 1, child: _Thumb(garment: garment))),
+                if (kept) const Positioned(left: 4, top: 4, child: MuTag('Héritée', filled: true)),
+                if (selected && !kept) Positioned(right: 5, top: 5, child: DecoratedBox(decoration: BoxDecoration(color: MuColors.onAcc, shape: BoxShape.circle), child: Icon(MuIcons.selected, color: MuColors.acc, size: 20))),
+                if (forbidden) const Positioned(left: 4, top: 4, child: MuTag('Parent')),
+              ])),
+            )),
+            const SizedBox(height: 3),
+            Text(garment.name, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3), style: MuText.caption.copyWith(color: selected ? MuColors.tx : MuColors.tx2)),
+          ])),
         ),
       );
 }

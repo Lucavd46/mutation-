@@ -52,11 +52,11 @@ List<String> variantDifferences(Variant a, Variant b) {
 
 /// A et B côte à côte. Rend la variante à garder à l'écran, ou null.
 Future<int?> compareVariants(BuildContext context, List<Variant> both, int active) => showModalBottomSheet<int>(
-      context: context, useSafeArea: true, isScrollControlled: true, backgroundColor: MuColors.s1, shape: const RoundedRectangleBorder(),
+      context: context, useSafeArea: true, isScrollControlled: true, backgroundColor: MuColors.s1,
       builder: (context) {
         final diff = variantDifferences(both[0], both[1]);
         return SafeArea(child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(MuSpace.lg),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Center(child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).height * 0.5),
@@ -64,10 +64,10 @@ Future<int?> compareVariants(BuildContext context, List<Variant> both, int activ
                 for (final (i, v) in both.indexed) ...[
                   if (i == 1) const SizedBox(width: 12),
                   Expanded(child: Column(key: Key('compare.${variantNames[i].toLowerCase()}'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Text('VARIANTE ${variantNames[i]}${i == active ? ' ●' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.mono.copyWith(color: MuColors.tx)),
+                    Text('Variante ${variantNames[i]}${i == active ? ' ●' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.label.copyWith(color: MuColors.tx)),
                     const SizedBox(height: 6),
                     AspectRatio(aspectRatio: 9 / 16, child: FlatLay(
-                      pieces: [for (final g in v.canvas.garments) Piece(garment: g, isInherited: g.id == v.kept?.id)], placements: v.canvas.items, compact: true, marks: false)),
+                      pieces: [for (final g in v.canvas.garments) Piece(garment: g, isInherited: g.id == v.kept?.id)], placements: v.canvas.items, compact: true)),
                     const SizedBox(height: 8),
                     MuButton('Garder ${variantNames[i]}', key: Key('compare.keep.$i'), primary: false, onPressed: () => Navigator.pop(context, i)),
                   ])),
@@ -75,7 +75,7 @@ Future<int?> compareVariants(BuildContext context, List<Variant> both, int activ
               ]),
             )),
             const SizedBox(height: 12),
-            Text(diff.isEmpty ? 'A et B sont identiques pour l\'instant.' : 'CE QUI CHANGE DE A À B', style: MuText.mono.copyWith(color: MuColors.acc)),
+            Text(diff.isEmpty ? 'A et B sont identiques pour l\'instant.' : 'Ce qui change de A à B', style: MuText.label.copyWith(color: MuColors.ink)),
             for (final d in diff) Padding(padding: const EdgeInsets.only(top: 6), child: Text(d, style: MuText.sm.copyWith(color: MuColors.tx))),
           ]),
         ));

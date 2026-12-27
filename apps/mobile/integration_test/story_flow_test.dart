@@ -170,7 +170,7 @@ void main() {
         for (final o in [g0, g1, g2]) { await pumpUntil(t, key('node.${o['id']}')); }
         await capture('arbre-g0-g1-g2');
         go('/piece/$origin');
-        await pumpUntil(t, find.text('2 GÉNÉRATIONS · 2 STYLISTES'));
+        await pumpUntil(t, find.text('2 générations · 2 stylistes'));
         await capture('vie-de-mon-haut');
         // Le jean s'est arrêté chez B : A a gardé le haut.
         final jeanOrigin = (g0['items'] as List).firstWhere((i) => i['garment']['id'] == jean['id'])['originItemId'];

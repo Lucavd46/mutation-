@@ -79,13 +79,13 @@ class _ForgotState extends ConsumerState<ForgotPasswordScreen> {
         appBar: AppBar(),
         body: SafeArea(
           // Pas de ListView : clavier ouvert, les boutons sous le bord ne seraient pas construits (TalkBack, tests).
-          child: AutofillGroup(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const AuthHeader('MOT DE PASSE OUBLIÉ', 'NOUVEAU\nDÉPART'),
+          child: AutofillGroup(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(MuSpace.xl, 0, MuSpace.xl, MuSpace.xxl), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const AuthHeader('Mot de passe oublié', 'Nouveau\ndépart'),
             const SizedBox(height: 16),
             if (!_sent) ...[
-              const Text('Donne l\'e-mail de ton compte. Tu recevras un code, valable 15 minutes.', style: MuText.body),
+              Text('Donne l\'e-mail de ton compte. Tu recevras un code, valable 15 minutes.', style: MuText.body),
               const SizedBox(height: 20),
-              TextField(key: const Key('forgot.email'), controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.email], style: MuText.body, decoration: const InputDecoration(labelText: 'E-MAIL'), onSubmitted: (_) => _send()),
+              TextField(key: const Key('forgot.email'), controller: _email, keyboardType: TextInputType.emailAddress, autocorrect: false, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.email], style: MuText.body, decoration: const InputDecoration(labelText: 'E-mail'), onSubmitted: (_) => _send()),
               _error(_problem, 'forgot.error'),
               const SizedBox(height: 24),
               MuButton('Recevoir un code', key: const Key('forgot.send'), loading: _busy, onPressed: _send),
@@ -93,13 +93,13 @@ class _ForgotState extends ConsumerState<ForgotPasswordScreen> {
               // Même message que le compte existe ou non.
               Semantics(liveRegion: true, child: Text('Si un compte existe avec ${_email.text.trim()}, un code vient de partir. Regarde aussi dans les indésirables.', key: const Key('forgot.sent'), style: MuText.body)),
               const SizedBox(height: 20),
-              TextField(key: const Key('forgot.code'), controller: _code, autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.characters, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.oneTimeCode], style: MuText.h1.copyWith(fontFamily: MuFonts.mono, letterSpacing: 3), decoration: const InputDecoration(labelText: 'CODE REÇU')),
+              TextField(key: const Key('forgot.code'), controller: _code, autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.characters, textInputAction: TextInputAction.next, autofillHints: const [AutofillHints.oneTimeCode], style: MuText.h1.copyWith(fontFeatures: MuFonts.figures, letterSpacing: 3), decoration: const InputDecoration(labelText: 'Code reçu')),
               const SizedBox(height: 12),
               TextField(key: const Key('forgot.password'), controller: _pwd, obscureText: !_showPwd, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.newPassword], style: MuText.body,
-                  decoration: InputDecoration(labelText: 'NOUVEAU MOT DE PASSE (10 CARACTÈRES MIN.)', suffixIcon: PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), onSubmitted: (_) => _reset()),
+                  decoration: InputDecoration(labelText: 'Nouveau mot de passe (10 caractères min.)', suffixIcon: PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd))), onSubmitted: (_) => _reset()),
               _error(_problem, 'forgot.error'),
               const SizedBox(height: 12),
-              const Text('Tes autres appareils seront déconnectés.', style: MuText.sm),
+              Text('Tes autres appareils seront déconnectés.', style: MuText.sm),
               const SizedBox(height: 20),
               MuButton('Changer le mot de passe', key: const Key('forgot.reset'), loading: _busy, onPressed: _reset),
               const SizedBox(height: 12),
@@ -145,10 +145,10 @@ class _DeleteAccountState extends ConsumerState<DeleteAccountScreen> {
   }
 
   static const _facts = [
-    (Icons.visibility_off_outlined, 'Tout de suite', 'Ton profil et tes tenues disparaissent pour les autres, et toutes tes sessions se ferment.'),
-    (Icons.history, 'Pendant 30 jours', 'Tu peux tout récupérer : reconnecte-toi et choisis « Rétablir mon compte ».'),
-    (Icons.delete_outline, 'Ensuite, sans retour', 'Compte, tenues, photos du dressing, favoris, collections et progression sont effacés.'),
-    (Icons.account_tree_outlined, 'Ce qui reste', 'Si d\'autres stylistes ont muté tes tenues, leur place dans la lignée reste, anonyme et sans ta photo.'),
+    (MuIcons.hide, 'Tout de suite', 'Ton profil et tes tenues disparaissent pour les autres, et toutes tes sessions se ferment.'),
+    (MuIcons.history, 'Pendant 30 jours', 'Tu peux tout récupérer : reconnecte-toi et choisis « Rétablir mon compte ».'),
+    (MuIcons.delete, 'Ensuite, sans retour', 'Compte, tenues, photos du dressing, favoris, collections et progression sont effacés.'),
+    (MuIcons.tree, 'Ce qui reste', 'Si d\'autres stylistes ont muté tes tenues, leur place dans la lignée reste, anonyme et sans ta photo.'),
   ];
 
   @override
@@ -156,12 +156,12 @@ class _DeleteAccountState extends ConsumerState<DeleteAccountScreen> {
         appBar: AppBar(),
         body: SafeArea(
           // Pas de ListView : sur un petit écran, le champ sous le bord ne serait pas encore construit (TalkBack, tests).
-          child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const AuthHeader('RÉGLAGES', 'SUPPRIMER\nTON COMPTE'),
+          child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(MuSpace.xl, 0, MuSpace.xl, MuSpace.xxl), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const AuthHeader('Réglages', 'Supprimer\nton compte'),
             const SizedBox(height: 20),
             for (final (icon, title, text) in _facts)
               Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.only(bottom: MuSpace.lg),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Icon(icon, size: 22, color: MuColors.tx2),
                   const SizedBox(width: 12),
@@ -170,7 +170,7 @@ class _DeleteAccountState extends ConsumerState<DeleteAccountScreen> {
               ),
             const SizedBox(height: 4),
             TextField(key: const Key('delete.password'), controller: _pwd, obscureText: !_showPwd, textInputAction: TextInputAction.done, autofillHints: const [AutofillHints.password], style: MuText.body,
-                decoration: InputDecoration(labelText: 'TON MOT DE PASSE', suffixIcon: PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd)))),
+                decoration: InputDecoration(labelText: 'Ton mot de passe', suffixIcon: PwdEye(_showPwd, () => setState(() => _showPwd = !_showPwd)))),
             _error(_problem, 'delete.error'),
             const SizedBox(height: 20),
             MuButton('Garder mon compte', key: const Key('delete.keep'), onPressed: _busy ? null : () => context.canPop() ? context.pop() : context.go('/')),

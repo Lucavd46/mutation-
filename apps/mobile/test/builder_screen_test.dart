@@ -52,9 +52,7 @@ Future<void> pickThree(WidgetTester t) async {
 /// Polices réelles de l'app (la police de test Ahem, bien plus large, fausserait les débordements).
 Future<void> loadFonts() async {
   for (final (family, files) in [
-    ('Anton', ['Anton-Regular.ttf']),
-    ('InterTight', ['InterTight-Variable.ttf']),
-    ('IBMPlexMono', ['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf']),
+    ('Inter', ['Inter-Variable.ttf']),
   ]) {
     final l = FontLoader(family);
     for (final f in files) {
@@ -78,7 +76,7 @@ void main() {
     await t.pumpAndSettle();
     expect(api.saved, isNotEmpty);
     expect((api.saved.last['items'] as List).length, 3);
-    expect(find.text('BROUILLON ENREGISTRÉ'), findsOneWidget);
+    expect(find.text('Brouillon enregistré'), findsOneWidget);
   });
 
   testWidgets('sélection → barre d\'outils ; verrou désactive les transforms ; annuler retire la dernière pièce', (t) async {
@@ -92,7 +90,7 @@ void main() {
     await t.tap(find.byKey(const Key('tool.lock')));
     await t.pumpAndSettle();
     expect(btn('tool.bigger').onPressed, isNull);
-    expect(find.bySemanticsLabel(RegExp('cargo, verrouillée')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('cargo, verrouillée')), findsWidgets);
     await t.tap(find.byKey(const Key('tool.close')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('builder.toolbar')), findsNothing);
@@ -127,7 +125,7 @@ void main() {
     await pickThree(t);
     await t.pump(const Duration(seconds: 2));
     await t.pumpAndSettle();
-    expect(find.text('HORS LIGNE · GARDÉ ICI'), findsOneWidget);
+    expect(find.text('Hors ligne · gardé ici'), findsOneWidget);
     expect(find.byKey(const Key('canvas.runner')), findsOneWidget);
   });
 

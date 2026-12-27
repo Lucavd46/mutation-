@@ -167,6 +167,8 @@ void main() {
     await pump(t, const Size(411.4, 891.4));
     await t.tap(k('canvas.cargo'));
     await t.pumpAndSettle();
+    await t.tap(k('builder.tab.catalog'));
+    await t.pumpAndSettle();
     await t.ensureVisible(k('garment.jogger'));
     await t.pumpAndSettle();
     await t.tap(k('garment.jogger'));

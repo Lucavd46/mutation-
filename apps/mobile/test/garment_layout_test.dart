@@ -85,6 +85,7 @@ void main() {
 
   Future<Map<String, Rect>> render(WidgetTester t, List<Garment> gs, List<Placement>? placements) async {
     await t.pumpWidget(ProviderScope(child: MaterialApp(home: Center(child: SizedBox(width: 270, height: 480, child: FlatLay(
+      fit: false,
       pieces: [for (final g in gs) Piece(garment: g, isInherited: false)], placements: placements,
     ))))));
     final origin = t.getTopLeft(find.byType(FlatLay));

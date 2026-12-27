@@ -55,19 +55,19 @@ class _PosterState extends State<Poster> {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(MuSpace.md),
         child: Column(children: [
           Expanded(
             child: FittedBox(
               child: RepaintBoundary(
                 key: _boundary,
                 child: MediaQuery.withNoTextScaling(
-                  child: SizedBox(width: 360, height: 640, child: ColoredBox(color: MuColors.s1, child: Padding(padding: const EdgeInsets.all(16), child: widget.child))),
+                  child: SizedBox(width: 360, height: 640, child: ColoredBox(color: MuColors.s1, child: Padding(padding: const EdgeInsets.all(MuSpace.lg), child: widget.child))),
                 ),
               ),
             ),
           ),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('PNG · 1080 × 1920 · sans pseudo', style: MuText.sm)),
+          Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('PNG · 1080 × 1920 · sans pseudo', style: MuText.sm)),
           MuButton('Enregistrer', key: const Key('dna.save'), loading: _busy, onPressed: _save),
         ]),
       );

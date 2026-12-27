@@ -26,7 +26,7 @@ class _RelaysState extends ConsumerState<RelaysScreen> {
   Object? _error;
   int _read = 0;
 
-  static const _names = {Family.top: 'HAUT', Family.outerwear: 'COUCHE', Family.bottom: 'BAS', Family.footwear: 'CHAUSSURES'};
+  static const _names = {Family.top: 'Haut', Family.outerwear: 'Couche', Family.bottom: 'Bas', Family.footwear: 'Chaussures'};
 
   @override
   void initState() {
@@ -76,21 +76,21 @@ class _RelaysState extends ConsumerState<RelaysScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-          title: Text('UNE PIÈCE À REPRENDRE', style: MuText.mono.copyWith(color: MuColors.acc)),
+          title: Text('Une pièce à reprendre', style: MuText.h2),
         ),
         body: SafeArea(top: false, child: Column(children: [
           SizedBox(
             height: 52,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: MuSpace.lg), children: [
               for (final MapEntry(key: f, value: label) in _names.entries)
-                Padding(padding: const EdgeInsets.only(right: 8), child: Semantics(
+                Padding(padding: const EdgeInsets.only(right: MuSpace.sm), child: Semantics(
                   button: true, selected: f == _family,
                   child: InkWell(
                     key: Key('relays.${f.name}'), onTap: () => _choose(f),
                     child: Container(
                       constraints: const BoxConstraints(minHeight: 48, minWidth: 64), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(color: f == _family ? MuColors.acc : null, border: Border.all(color: f == _family ? MuColors.acc : MuColors.line2)),
-                      child: Text(label, style: MuText.mono.copyWith(color: f == _family ? MuColors.onAcc : MuColors.tx)),
+                      decoration: BoxDecoration(color: f == _family ? MuColors.ink : null, border: Border.all(color: f == _family ? MuColors.ink : MuColors.line2), borderRadius: MuRadius.control),
+                      child: Text(label, style: MuText.label.copyWith(color: f == _family ? MuColors.onInk : MuColors.tx)),
                     ),
                   ),
                 )),
@@ -103,12 +103,12 @@ class _RelaysState extends ConsumerState<RelaysScreen> {
   Widget _body() {
     if (_cards.isEmpty) {
       return Center(child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: _loading ? const CircularProgressIndicator(color: MuColors.acc) : _error != null ? _retry() : Column(key: const Key('relays.empty'), mainAxisSize: MainAxisSize.min, children: [
-          const Text('Rien à reprendre ici aujourd\'hui.', style: MuText.body, textAlign: TextAlign.center),
+        padding: const EdgeInsets.all(MuSpace.xl),
+        child: _loading ? const CircularProgressIndicator() : _error != null ? _retry() : Column(key: const Key('relays.empty'), mainAxisSize: MainAxisSize.min, children: [
+          Text('Rien à reprendre ici aujourd\'hui.', style: MuText.body, textAlign: TextAlign.center),
           const SizedBox(height: 16),
           for (final f in _alternatives)
-            Padding(padding: const EdgeInsets.only(bottom: 8), child: MuButton('Voir : ${_names[f]!.toLowerCase()}', key: Key('relays.alt.${f.name}'), primary: false, onPressed: () => _choose(f))),
+            Padding(padding: const EdgeInsets.only(bottom: MuSpace.sm), child: MuButton('Voir : ${_names[f]!.toLowerCase()}', key: Key('relays.alt.${f.name}'), primary: false, onPressed: () => _choose(f))),
           MuButton('Jouer le Daily Drop', key: const Key('relays.drop'), onPressed: () => context.push('/drop')),
         ]),
       ));
@@ -119,10 +119,10 @@ class _RelaysState extends ConsumerState<RelaysScreen> {
         return false;
       },
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.md, MuSpace.lg, MuSpace.xl),
         itemCount: _cards.length + (_done ? 0 : 1),
         itemBuilder: (_, i) => i < _cards.length ? _card(_cards[i])
-            : Padding(padding: const EdgeInsets.all(24), child: Center(child: _error == null ? const CircularProgressIndicator(color: MuColors.acc) : _retry())),
+            : Padding(padding: const EdgeInsets.all(MuSpace.xl), child: Center(child: _error == null ? const CircularProgressIndicator() : _retry())),
       ),
     );
   }
@@ -137,18 +137,18 @@ class _RelaysState extends ConsumerState<RelaysScreen> {
     final o = c.outfit, piece = o.pieces.firstWhere((p) => p.garment.id == c.garmentId), g = piece.garment;
     final need = [for (final f in stillNeeded(g)) neededLabel(f)].join(' et ');
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: MuSpace.md),
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2)),
+      decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2), borderRadius: MuRadius.control),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         PieceInOutfit(outfit: o, garmentId: g.id, width: 124),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(g.name, style: MuText.h2),
           const SizedBox(height: 2),
-          Text('${_names[g.family]} · ${genLabel(o.generation)}${piece.survivalStreak > 0 ? ' · TIENT DEPUIS ${piece.survivalStreak + 1} GÉNÉRATIONS' : ''}', style: MuText.monoSm),
+          Text('${_names[g.family]} · ${genLabel(o.generation)}${piece.survivalStreak > 0 ? ' · tient depuis ${piece.survivalStreak + 1} générations' : ''}', style: MuText.caption),
           Text('@${o.author?.handle ?? 'anonyme'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm),
-          if (o.isDemo) const Padding(padding: EdgeInsets.only(top: 4), child: MuTag('Démo')),
+          if (o.isDemo) Padding(padding: EdgeInsets.only(top: MuSpace.xs), child: MuTag('Démo')),
           const SizedBox(height: 8),
           Text('Tu gardes ${g.name.toLowerCase()}. Tu choisis $need.', style: MuText.sm.copyWith(color: MuColors.tx)),
           const SizedBox(height: 10),

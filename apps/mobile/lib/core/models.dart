@@ -12,11 +12,11 @@ Family familyOf(String s) => switch (s) {
 String familyCode(Family f) => switch (f) { Family.top => 'TOP', Family.outerwear => 'OUTERWEAR', Family.bottom => 'BOTTOM', Family.footwear => 'FOOTWEAR', Family.accessory => 'ACCESSORY' };
 
 String familyLabel(Family f) => switch (f) {
-      Family.top => 'HAUTS',
-      Family.outerwear => 'COUCHES',
-      Family.bottom => 'BAS',
-      Family.footwear => 'CHAUSSURES',
-      Family.accessory => 'ACCESSOIRES',
+      Family.top => 'Hauts',
+      Family.outerwear => 'Couches',
+      Family.bottom => 'Bas',
+      Family.footwear => 'Chaussures',
+      Family.accessory => 'Accessoires',
     };
 
 double? _aspect(Map? image) {

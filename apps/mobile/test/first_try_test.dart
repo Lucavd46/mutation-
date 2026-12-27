@@ -142,7 +142,7 @@ void main() {
       await t.enterText(k('login.email'), 'neo');
       await t.enterText(k('login.password'), 'mot-de-passe');
       await tap(t, 'login.submit');
-      expect(find.text('MUTATION · 2/2 COMPOSER'), findsOneWidget);
+      expect(find.text('Mutation · 2/2 composer'), findsOneWidget);
       expect(k('canvas.jean'), findsOneWidget);
       await compose(t);
       await tap(t, 'builder.preview');
@@ -216,7 +216,7 @@ void main() {
     await t.enterText(k('login.email'), 'neo');
     await t.enterText(k('login.password'), 'mot-de-passe');
     await tap(t, 'login.submit');
-    expect(find.text('MUTATION · 1/2 GARDER'), findsOneWidget);
+    expect(find.text('Mutation · 1/2 garder'), findsOneWidget);
     expect(find.textContaining('ne peut plus être gardée'), findsOneWidget);
     await end(t);
   });
@@ -259,7 +259,7 @@ void main() {
     await tap(t, 'builder.preview');
     await tap(t, 'compare.publish');
     await tap(t, 'parent.closed.yes');
-    expect(k('feed.pager'), findsOneWidget);
+    expect(k('home.title'), findsOneWidget);
     expect({for (final s in api.sent) s.$1}, {'o1'});
     await end(t);
   });

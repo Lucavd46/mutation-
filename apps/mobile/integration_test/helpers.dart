@@ -88,6 +88,23 @@ Future<void> goBack(WidgetTester t) async {
   await t.pump(const Duration(milliseconds: 600));
 }
 
+/// Ouvre le fil en plein écran, tenue après tenue. L'accueil montre « À la une » ; le plein écran s'ouvre
+/// en touchant une tenue de la grille [mode] (0 : Pour toi, 1 : Abonnements).
+Future<void> openFeed(WidgetTester t, {int mode = 0}) async {
+  await feedTab(t, 'feed.mode.$mode');
+  final tile = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.tile.') && !(w.key as ValueKey<String>).value.startsWith('feed.tile.save.'));
+  await pumpUntil(t, tile);
+  await t.tap(tile.first);
+  await pumpUntil(t, find.byKey(const Key('feed.pager')));
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+/// Touche un onglet du fil (`feed.home`, `feed.mode.0`, `feed.mode.1`), en quittant d'abord le plein écran.
+Future<void> feedTab(WidgetTester t, String key) async {
+  if (find.byKey(const Key('feed.back')).evaluate().isNotEmpty) await tapKey(t, 'feed.back');
+  await tapKey(t, key);
+}
+
 /// Ouvre un onglet du studio, même sorti de la rangée défilante (liste paresseuse : hors écran, il n'existe pas).
 Future<void> tapTab(WidgetTester t, String name) async {
   final tab = find.byKey(Key('tab.$name'));
@@ -109,11 +126,9 @@ Future<void> tapTab(WidgetTester t, String name) async {
 Future<void> pickGarment(WidgetTester t, Map g) async {
   await tapTab(t, (g['family'] as String).toLowerCase());
   final tile = find.byKey(Key('garment.${g['id']}'));
-  // Petit écran : la page du studio défile aussi, la grille peut être sous la barre « Publier ».
-  await Scrollable.ensureVisible(t.element(find.byKey(const Key('builder.grid'))), alignment: 0);
-  await t.pump(const Duration(milliseconds: 300));
+  await pumpUntil(t, find.byKey(const Key('builder.grid')));
   await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
-  // centre la tuile (sinon elle peut rester sous la barre « Publier »)
+  // centre la tuile, sinon elle peut n'être visible qu'en partie
   await Scrollable.ensureVisible(t.element(tile), alignment: 0.5);
   await t.pump(const Duration(milliseconds: 300));
   await t.tap(tile);

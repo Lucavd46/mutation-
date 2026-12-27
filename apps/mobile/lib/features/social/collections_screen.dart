@@ -21,16 +21,16 @@ Future<String?> _askTitle(BuildContext context, {required String heading, requir
     context: context,
     builder: (d) => AlertDialog(
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+      shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
       title: Text(heading, style: MuText.d3),
       content: TextFormField(
         key: const Key('collection.title'), initialValue: initial, autofocus: true, maxLength: 60, style: MuText.body,
-        decoration: const InputDecoration(labelText: 'NOM'),
+        decoration: const InputDecoration(labelText: 'Nom'),
         onChanged: (v) => title = v, onFieldSubmitted: (_) => Navigator.pop(d, true),
       ),
       actions: [
-        TextButton(style: _action, onPressed: () => Navigator.pop(d, false), child: Text('ANNULER', style: MuText.mono.copyWith(color: MuColors.tx))),
-        TextButton(key: const Key('collection.title.ok'), style: _action, onPressed: () => Navigator.pop(d, true), child: Text(action, style: MuText.mono.copyWith(color: MuColors.acc))),
+        TextButton(style: _action, onPressed: () => Navigator.pop(d, false), child: Text('Annuler', style: MuText.label.copyWith(color: MuColors.tx))),
+        TextButton(key: const Key('collection.title.ok'), style: _action, onPressed: () => Navigator.pop(d, true), child: Text(action, style: MuText.label.copyWith(color: MuColors.ink))),
       ],
     ),
   );
@@ -45,7 +45,7 @@ class CollectionsScreen extends ConsumerWidget {
   const CollectionsScreen({super.key});
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
-    final title = await _askTitle(context, heading: 'NOUVELLE COLLECTION', action: 'CRÉER');
+    final title = await _askTitle(context, heading: 'Nouvelle collection', action: 'Créer');
     if (title == null || !context.mounted) return;
     try {
       await ref.read(apiProvider).createCollection(title);
@@ -59,15 +59,15 @@ class CollectionsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
         appBar: AppBar(
           backgroundColor: MuColors.bg,
-          title: const Text('COLLECTIONS', style: MuText.mono),
-          actions: [IconButton(key: const Key('collections.new'), tooltip: 'Nouvelle collection', icon: const Icon(Icons.add), onPressed: () => _create(context, ref))],
+          title: Text('Collections', style: MuText.h2),
+          actions: [IconButton(key: const Key('collections.new'), tooltip: 'Nouvelle collection', icon: const Icon(MuIcons.add), onPressed: () => _create(context, ref))],
         ),
         body: SafeArea(
           child: ref.watch(collectionsProvider).when(
-                loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => RetryMessage(e, onRetry: () => ref.invalidate(collectionsProvider)),
                 data: (list) => list.isEmpty
-                    ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Aucune collection. Dans le fil, touche PLUS puis « Ajouter à une collection ».', style: MuText.sm, textAlign: TextAlign.center)))
+                    ? Center(child: Padding(padding: EdgeInsets.all(MuSpace.xl), child: Text('Aucune collection. Dans le fil, touche Plus puis « Ajouter à une collection ».', style: MuText.sm, textAlign: TextAlign.center)))
                     : ListView.separated(
                         itemCount: list.length,
                         separatorBuilder: (_, _) => const Divider(height: 1),
@@ -76,10 +76,10 @@ class CollectionsScreen extends ConsumerWidget {
                           return ListTile(
                             key: Key('collections.item.${c.id}'),
                             minTileHeight: 64,
-                            leading: const Icon(Icons.folder_outlined, color: MuColors.tx2),
+                            leading: Icon(MuIcons.folder, color: MuColors.tx2),
                             title: Text(c.title, style: MuText.h2, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            subtitle: Text('${c.itemsCount} TENUE${c.itemsCount > 1 ? 'S' : ''} · ${c.isPublic ? 'PUBLIQUE' : 'PRIVÉE'}', style: MuText.monoSm),
-                            trailing: const Icon(Icons.chevron_right, color: MuColors.tx3),
+                            subtitle: Text('${c.itemsCount} tenue${c.itemsCount > 1 ? 's' : ''} · ${c.isPublic ? 'publique' : 'privée'}', style: MuText.caption),
+                            trailing: Icon(MuIcons.next, color: MuColors.tx3),
                             onTap: () async {
                               await context.push('/collections/${c.id}');
                               if (context.mounted) ref.invalidate(collectionsProvider);
@@ -98,7 +98,7 @@ class CollectionScreen extends ConsumerWidget {
   final String id;
 
   Future<void> _rename(BuildContext context, WidgetRef ref, String current) async {
-    final title = await _askTitle(context, heading: 'RENOMMER', action: 'ENREGISTRER', initial: current);
+    final title = await _askTitle(context, heading: 'Renommer', action: 'Enregistrer', initial: current);
     if (title == null || !context.mounted) return;
     try {
       await ref.read(apiProvider).renameCollection(id, title);
@@ -113,12 +113,12 @@ class CollectionScreen extends ConsumerWidget {
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: MuColors.s1,
-        shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
-        title: Text('SUPPRIMER « ${title.toUpperCase()} » ?', style: MuText.d3),
-        content: const Text('La collection disparaît. Les tenues qu\'elle contient restent publiées.', style: MuText.sm),
+        shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+        title: Text('Supprimer « $title » ?', style: MuText.d3),
+        content: Text('La collection disparaît. Les tenues qu\'elle contient restent publiées.', style: MuText.sm),
         actions: [
-          TextButton(style: _action, onPressed: () => Navigator.pop(d, false), child: Text('ANNULER', style: MuText.mono.copyWith(color: MuColors.tx))),
-          TextButton(key: const Key('collection.delete.confirm'), style: _action, onPressed: () => Navigator.pop(d, true), child: Text('SUPPRIMER', style: MuText.mono.copyWith(color: MuColors.red))),
+          TextButton(style: _action, onPressed: () => Navigator.pop(d, false), child: Text('Annuler', style: MuText.label.copyWith(color: MuColors.tx))),
+          TextButton(key: const Key('collection.delete.confirm'), style: _action, onPressed: () => Navigator.pop(d, true), child: Text('Supprimer', style: MuText.label.copyWith(color: MuColors.red))),
         ],
       ),
     );
@@ -139,7 +139,7 @@ class CollectionScreen extends ConsumerWidget {
       list.remove(o.id);
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Tenue retirée de la collection', style: MuText.body)));
+        ..showSnackBar(SnackBar(content: Text('Tenue retirée de la collection', style: MuText.body)));
     } catch (e) {
       if (context.mounted) showError(context, e);
     }
@@ -152,7 +152,7 @@ class CollectionScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: MuColors.bg,
-        title: Text(title ?? 'COLLECTION', key: const Key('collection.heading'), style: MuText.h2),
+        title: Text(title ?? 'Collection', key: const Key('collection.heading'), style: MuText.h2),
         actions: [
           if (title != null)
             PopupMenuButton<String>(
@@ -170,7 +170,7 @@ class CollectionScreen extends ConsumerWidget {
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
         OutfitGrid(
           pages: ref.watch(_collectionOutfits(id)), keyPrefix: 'collection.outfit',
-          empty: 'Collection vide. Ajoute des tenues depuis le fil : PLUS, puis « Ajouter à une collection ».',
+          empty: 'Collection vide. Ajoute des tenues depuis le fil : Plus, puis « Ajouter à une collection ».',
           onMore: () => ref.read(_collectionOutfits(id).notifier).more(),
           onRetry: () => ref.invalidate(_collectionOutfits(id)),
           onRemove: (o) => _remove(context, ref, o),
@@ -203,15 +203,15 @@ class BlockedScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-        appBar: AppBar(backgroundColor: MuColors.bg, title: const Text('COMPTES BLOQUÉS', style: MuText.mono)),
+        appBar: AppBar(backgroundColor: MuColors.bg, title: Text('Comptes bloqués', style: MuText.h2)),
         body: SafeArea(
           child: ref.watch(blockedProvider).when(
-                loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
+                loading: () => const Center(child: CircularProgressIndicator()),
                 error: (e, _) => RetryMessage(e, onRetry: () => ref.invalidate(blockedProvider)),
                 data: (list) => list.isEmpty
-                    ? const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Tu n\'as bloqué personne.', style: MuText.sm, textAlign: TextAlign.center)))
+                    ? Center(child: Padding(padding: EdgeInsets.all(MuSpace.xl), child: Text('Tu n\'as bloqué personne.', style: MuText.sm, textAlign: TextAlign.center)))
                     : ListView.separated(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: MuSpace.lg, vertical: MuSpace.sm),
                         itemCount: list.length,
                         separatorBuilder: (_, _) => const Divider(height: 1),
                         itemBuilder: (_, i) => Padding(
@@ -236,7 +236,7 @@ class RetryMessage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(MuSpace.xl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('$error', style: MuText.sm, textAlign: TextAlign.center),
             const SizedBox(height: 16),

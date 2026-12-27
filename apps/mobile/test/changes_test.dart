@@ -65,9 +65,9 @@ void main() {
     testWidgets('Deux branches : phrase prouvée, avant et maintenant, étapes, branche exacte · ${size.width}×${size.height} ×$text', (t) async {
       final handle = t.ensureSemantics();
       final api = await _boot(t, _Api()..cards = [_change([_branch(_long), _branch(_short, stopped: true)])], size: size, text: text);
-      expect(find.text('DEPUIS TA DERNIÈRE VISITE'), findsOneWidget);
+      expect(find.text('Depuis ta dernière visite'), findsOneWidget);
       expect(find.text('Ta pièce « Jean baggy brut » a été reprise dans quatre styles.'), findsOneWidget);
-      expect(find.text('+ 1 AUTRE BRANCHE'), findsOneWidget);
+      expect(find.text('+ 1 autre branche'), findsOneWidget);
       expect(find.textContaining('a muté ta tenue'), findsNothing); // déjà racontée par la carte
       expect(find.textContaining('a aimé ta tenue'), findsOneWidget);
       expect(api.seen, isEmpty, reason: 'rien n\'est vu avant d\'être déroulé');
@@ -86,7 +86,7 @@ void main() {
   testWidgets('Une seule reprise : jamais « deux styles », même si le serveur annonce plus', (t) async {
     await _boot(t, _Api()..cards = [_change([_branch(_short)])]);
     expect(find.text('Ta pièce « Jean baggy brut » a été reprise par @lou.'), findsOneWidget);
-    expect(find.textContaining('AUTRE BRANCHE'), findsNothing);
+    expect(find.textContaining('Autre branche'), findsNothing);
     await end(t);
   });
 
@@ -154,7 +154,7 @@ void main() {
     api.cards = [];
     await tap(t, 'nav.0');
     await tap(t, 'nav.3');
-    expect(find.text('DEPUIS TA DERNIÈRE VISITE'), findsNothing);
+    expect(find.text('Depuis ta dernière visite'), findsNothing);
     await end(t);
   });
 }

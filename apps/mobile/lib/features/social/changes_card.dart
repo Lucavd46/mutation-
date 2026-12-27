@@ -26,9 +26,9 @@ class ChangesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.sm, MuSpace.lg, MuSpace.lg),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('DEPUIS TA DERNIÈRE VISITE', style: MuText.mono.copyWith(color: MuColors.acc)),
+          Text('Depuis ta dernière visite', style: MuText.label.copyWith(color: MuColors.ink)),
           for (final c in changes) _Card(
             key: ValueKey(c), change: c, newer: newer.where((x) => x.originId == c.originId).firstOrNull, open: reading.contains(c.originId),
             onRead: onRead, onNewer: onNewer, onSeen: onSeen, onOpen: onOpen,
@@ -112,20 +112,20 @@ class _CardState extends State<_Card> with AutomaticKeepAliveClientMixin {
     super.build(context);
     final c = widget.change, id = c.originId, more = c.branches.length - 1;
     return Container(
-      margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2)),
+      margin: const EdgeInsets.only(top: MuSpace.sm), padding: const EdgeInsets.all(MuSpace.md),
+      decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2), borderRadius: MuRadius.control),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text(changeText(c), style: MuText.h2),
         const SizedBox(height: 10),
         if (!widget.open) ...[
           _pair(c.branches.first),
-          if (more > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text('+ $more AUTRE${more > 1 ? 'S' : ''} BRANCHE${more > 1 ? 'S' : ''}', style: MuText.monoSm)),
+          if (more > 0) Padding(padding: const EdgeInsets.only(top: MuSpace.sm), child: Text('+ $more autre${more > 1 ? 's' : ''} branche${more > 1 ? 's' : ''}', style: MuText.caption)),
           const SizedBox(height: 12),
           MuButton('Voir ce qui a changé', key: Key('changes.$id.open'), onPressed: () => widget.onRead(id)),
         ] else ...[
           for (final (i, b) in c.branches.indexed) ...[
-            if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Divider(height: 1)),
-            if (more > 0) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('BRANCHE ${i + 1} SUR ${c.branches.length} · JUSQU\'EN ${genLabel(b.latest.generation)}', style: MuText.mono)),
+            if (i > 0) const Padding(padding: EdgeInsets.symmetric(vertical: MuSpace.md), child: Divider(height: 1)),
+            if (more > 0) Padding(padding: const EdgeInsets.only(bottom: MuSpace.sm), child: Text('Branche ${i + 1} sur ${c.branches.length} · jusqu\'en ${genLabel(b.latest.generation)}', style: MuText.label)),
             _pair(b),
             const SizedBox(height: 8),
             for (final s in b.steps)
@@ -135,17 +135,17 @@ class _CardState extends State<_Card> with AutomaticKeepAliveClientMixin {
                 child: ConstrainedBox(
                   key: _steps[s.outfitId], constraints: const BoxConstraints(minHeight: 48),
                   child: Row(children: [
-                    Text(genLabel(s.generation), style: MuText.mono.copyWith(color: MuColors.acc)),
+                    Text(genLabel(s.generation), style: MuText.label.copyWith(color: MuColors.ink)),
                     const SizedBox(width: 12),
                     Expanded(child: Text('Gardée par @${s.handle}', style: MuText.body)),
-                    const Icon(Icons.arrow_forward, size: 18, color: MuColors.tx2),
+                    Icon(MuIcons.forward, size: 18, color: MuColors.tx2),
                   ]),
                 ),
               ),
-            if (b.stopped) const Text('La tenue suivante a gardé une autre pièce : cette branche s\'arrête ici.', style: MuText.sm),
+            if (b.stopped) Text('La tenue suivante a gardé une autre pièce : cette branche s\'arrête ici.', style: MuText.sm),
           ],
           if (widget.newer != null) Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: MuSpace.md),
             child: MuButton('Afficher la suite', key: Key('changes.$id.more'), primary: false, onPressed: () => widget.onNewer(widget.newer!)),
           ),
         ],
@@ -155,10 +155,10 @@ class _CardState extends State<_Card> with AutomaticKeepAliveClientMixin {
 
   Widget _pair(ChangeBranch b) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (b.before != null) ...[
-          Expanded(child: _side('AVANT', b.before!)),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 8, vertical: 60), child: Icon(Icons.arrow_forward, color: MuColors.acc)),
+          Expanded(child: _side('Avant', b.before!)),
+          Padding(padding: EdgeInsets.symmetric(horizontal: MuSpace.sm, vertical: 60), child: Icon(MuIcons.forward, color: MuColors.ink)),
         ],
-        Expanded(child: _side('MAINTENANT', b.latest)),
+        Expanded(child: _side('Maintenant', b.latest)),
         if (b.before == null) const Expanded(child: SizedBox()),
       ]);
 
@@ -167,7 +167,7 @@ class _CardState extends State<_Card> with AutomaticKeepAliveClientMixin {
     return Column(children: [
       PieceInOutfit(outfit: o, garmentId: piece?.garment.id ?? '', width: 92),
       const SizedBox(height: 6),
-      FittedBox(fit: BoxFit.scaleDown, child: Text('$label · ${genLabel(o.generation)}', style: MuText.monoSm)),
+      FittedBox(fit: BoxFit.scaleDown, child: Text('$label · ${genLabel(o.generation)}', style: MuText.caption)),
       Text('@${o.author?.handle ?? 'anonyme'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm),
     ]);
   }

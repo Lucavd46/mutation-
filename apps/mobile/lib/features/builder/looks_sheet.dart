@@ -9,7 +9,7 @@ import 'looks.dart';
 Future<Look?> showLooks(BuildContext context, {
   required LooksResult Function(int seed) propose, required Look? Function(Look look, Family family, int seed) again, Garment? kept,
 }) => showModalBottomSheet<Look>(
-      context: context, useSafeArea: true, isScrollControlled: true, backgroundColor: MuColors.s1, shape: const RoundedRectangleBorder(),
+      context: context, useSafeArea: true, isScrollControlled: true, backgroundColor: MuColors.s1,
       builder: (_) => _LooksSheet(propose: propose, again: again, kept: kept),
     );
 
@@ -34,17 +34,17 @@ class _LooksSheetState extends State<_LooksSheet> {
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+            padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.sm, MuSpace.xs, 0),
             child: Row(children: [
-              Expanded(child: Text(switch (_looks.length) { 0 => 'AUCUN LOOK POSSIBLE', 1 => 'UN LOOK', 2 => 'DEUX LOOKS', _ => 'TROIS LOOKS' }, style: MuText.d3)),
-              IconButton(key: const Key('looks.close'), tooltip: 'Fermer', constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+              Expanded(child: Text(switch (_looks.length) { 0 => 'Aucun look possible', 1 => 'Un look', 2 => 'Deux looks', _ => 'Trois looks' }, style: MuText.d3)),
+              IconButton(key: const Key('looks.close'), tooltip: 'Fermer', constraints: const BoxConstraints(minWidth: 48, minHeight: 48), icon: const Icon(MuIcons.close), onPressed: () => Navigator.pop(context)),
             ]),
           ),
           if (_looks.isEmpty)
-            Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), child: Text(_result.obstacle ?? 'Compose toi-même.', key: const Key('looks.obstacle'), style: MuText.body))
+            Padding(padding: const EdgeInsets.fromLTRB(MuSpace.lg, 0, MuSpace.lg, MuSpace.xl), child: Text(_result.obstacle ?? 'Compose toi-même.', key: const Key('looks.obstacle'), style: MuText.body))
           else
             Flexible(child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.xs, MuSpace.lg, MuSpace.lg),
               children: [
                 for (final (i, look) in _looks.indexed) _card(i, look),
                 MuButton('D\'autres idées', key: const Key('looks.more'), primary: false, onPressed: () => setState(() {
@@ -58,20 +58,20 @@ class _LooksSheetState extends State<_LooksSheet> {
 
   Widget _card(int i, Look look) => Container(
         key: Key('look.$i'),
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(color: MuColors.bg, border: Border.all(color: MuColors.line2)),
+        margin: const EdgeInsets.only(bottom: MuSpace.md),
+        decoration: BoxDecoration(color: MuColors.bg, border: Border.all(color: MuColors.line2), borderRadius: MuRadius.control),
         padding: const EdgeInsets.all(10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 118, child: AspectRatio(aspectRatio: 9 / 16, child: Semantics(
             label: 'Look ${look.title} : ${look.pieces.map((g) => g.name).join(', ')}', excludeSemantics: true,
             child: GestureDetector(
               onTap: () => Navigator.pop(context, look),
-              child: FlatLay(pieces: [for (final g in look.pieces) Piece(garment: g, isInherited: g.id == widget.kept?.id)], compact: true, marks: false),
+              child: FlatLay(pieces: [for (final g in look.pieces) Piece(garment: g, isInherited: g.id == widget.kept?.id)], compact: true),
             ),
           ))),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(look.title.toUpperCase(), style: MuText.h2.copyWith(color: MuColors.acc)),
+            Text(look.title, style: MuText.h2.copyWith(color: MuColors.ink)),
             const SizedBox(height: 4),
             Text(look.reason, key: Key('look.$i.reason'), style: MuText.sm.copyWith(color: MuColors.tx)),
             const SizedBox(height: 6),
@@ -84,7 +84,7 @@ class _LooksSheetState extends State<_LooksSheet> {
                   setState(() => _looks[i] = next);
                 },
                 child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Row(children: [
-                  const Icon(Icons.refresh, size: 18, color: MuColors.tx2),
+                  Icon(MuIcons.refresh, size: 18, color: MuColors.tx2),
                   const SizedBox(width: 6),
                   Flexible(child: Text(_other[f]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.sm)),
                 ])),

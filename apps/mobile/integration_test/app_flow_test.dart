@@ -95,13 +95,13 @@ void main() {
     await t.pump(const Duration(seconds: 1)); // fin de l'animation de page
     await t.tap(mutateBtn);
     await t.pump(const Duration(milliseconds: 500));
-    if (find.text('GARDE UNE PIÈCE').evaluate().isEmpty) {
+    if (find.text('Garde une pièce').evaluate().isEmpty) {
       debugPrint('après tap MUTATE : snack=${find.byType(SnackBar).evaluate().map((e) => (e.widget as SnackBar).content).toList()}');
     }
 
     final parentMains = [for (final i in target['items'] as List) if (i['role'] == 'principal') i['garment'] as Map];
     final kept = parentMains.first;
-    await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+    await pumpUntil(t, find.text('Garde une pièce'));
     await tapKey(t, 'keep.${kept['id']}', scroll: true);
     final forbidden = {for (final g in parentMains) g['id'] as String};
     final keptFam = kept['family'] as String;

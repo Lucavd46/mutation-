@@ -256,13 +256,13 @@ void main() {
       final first = await play(nina, ninaToken, root);
       await capture(t, '05-drop-joue');
       await goBack(t);
-      await pumpUntil(t, find.text('DROP · JOUÉ ✓'));
+      await pumpUntil(t, find.text('Drop · joué ✓'));
       debugPrint('ÉTAPE 3 Daily Drop joué dans l\'application');
 
       await logout(t);
       await login(t, theo);
-      await pumpUntil(t, find.textContaining('DROP · '));
-      expect(find.text('DROP · JOUÉ ✓'), findsNothing, reason: 'l\'état du compte précédent ne passe pas');
+      await pumpUntil(t, find.textContaining('Drop · '));
+      expect(find.text('Drop · joué ✓'), findsNothing, reason: 'l\'état du compte précédent ne passe pas');
       await tapKey(t, 'feed.drop');
       await tapKey(t, 'drop.relay');
       await pumpUntil(t, key('relay.0'));
@@ -299,7 +299,7 @@ void main() {
         (answer, 'OUI, C\'EST LA ${letters[answer]}.', '09-jeu-gagne'),
       ]) {
         await tapKey(t, 'feed.quiz.play');
-        await pumpUntil(t, find.text('LAQUELLE EST SON ORIGINE ?'));
+        await pumpUntil(t, find.text('Laquelle est son origine ?'));
         await tapKey(t, 'guess.option.$choice', scroll: true);
         await pumpUntil(t, key('guess.next'));
         await t.drag(find.byType(ListView).first, const Offset(0, 2000));
@@ -459,11 +459,11 @@ void main() {
       await visit('/drop', key('drop.chain'), '30-texte-drop');
       await visit('/guess', key('guess.title'), '31-texte-jeu');
       await visit('/lineage/${g0.data['id']}', key('lineage.code'), '32-texte-arbre');
-      await visit('/mutate/${g1.data['id']}', find.text('GARDE UNE PIÈCE'), '33-texte-garder');
+      await visit('/mutate/${g1.data['id']}', find.text('Garde une pièce'), '33-texte-garder');
       await visit('/piece/$piece', key('piece.name'), '34-texte-piece');
       await visit('/piece/$piece/poster', key('poster.stats'), '35-texte-affiche');
       await visit('/wardrobe', key('wardrobe.empty'), '36-texte-dressing');
-      await visit('/progress', find.text('MISSIONS'), '37-texte-progression');
+      await visit('/progress', find.text('Missions'), '37-texte-progression');
       await visit('/user/$otherId', key('user.follow'), '38-texte-profil-autre');
       await visit('/account/delete', key('delete.confirm'), '39-texte-suppression');
     });

@@ -21,7 +21,7 @@ class GenerationRibbon extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
         height: 48,
         child: Row(children: [
-          _arrow('ribbon.previous', 'Génération précédente de cette pièce', Icons.chevron_left, onPrevious),
+          _arrow('ribbon.previous', 'Génération précédente de cette pièce', MuIcons.previous, onPrevious),
           Expanded(
             child: Semantics(
               label: 'Génération ${generations[at]}, étape ${at + 1} sur ${generations.length} de cette pièce',
@@ -31,17 +31,17 @@ class GenerationRibbon extends StatelessWidget {
                 final from = (at - count ~/ 2).clamp(0, generations.length - count);
                 return Row(children: [
                   for (var i = from; i < from + count; i++) ...[
-                    if (i > from) const Expanded(child: Divider(color: MuColors.cobalt, thickness: 2)),
+                    if (i > from) Expanded(child: Divider(color: MuColors.tx2, thickness: 2)),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: Text('${genLabel(generations[i])}${i == own ? ' ●' : ''}', maxLines: 1, softWrap: false, style: MuText.mono.copyWith(letterSpacing: 0, color: i == at ? MuColors.acc : MuColors.tx2, fontWeight: i == at ? FontWeight.w700 : null)),
+                      child: Text('${genLabel(generations[i])}${i == own ? ' ●' : ''}', maxLines: 1, softWrap: false, style: MuText.label.copyWith(letterSpacing: 0, color: i == at ? MuColors.ink : MuColors.tx2, fontWeight: i == at ? FontWeight.w700 : null)),
                     ),
                   ],
                 ]);
               }),
             ),
           ),
-          _arrow('ribbon.next', 'Génération suivante de cette pièce', Icons.chevron_right, onNext),
+          _arrow('ribbon.next', 'Génération suivante de cette pièce', MuIcons.next, onNext),
         ]),
       );
 }

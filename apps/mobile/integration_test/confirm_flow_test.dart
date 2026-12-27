@@ -54,7 +54,7 @@ void main() {
       final first = codeIn(await mailTo(email, subject));
       await submit(first == '2222-2222' ? '3333-3333' : '2222-2222', 'Code faux');
       await capture('code-02-code-faux');
-      await pumpUntil(t, find.text('RENVOYER UN CODE'), timeout: const Duration(minutes: 2));
+      await pumpUntil(t, find.text('Renvoyer un code'), timeout: const Duration(minutes: 2));
       await tapKey(t, 'confirm.resend');
       await pumpUntil(t, find.textContaining('Nouveau code demandé'));
       await capture('code-03-renvoye');

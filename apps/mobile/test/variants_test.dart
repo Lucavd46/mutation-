@@ -233,7 +233,7 @@ void main() {
     disk.full = true;
     await twoVariants(t);
     await t.pump(const Duration(seconds: 2));
-    expect(find.textContaining('STOCKAGE PLEIN'), findsOneWidget);
+    expect(find.textContaining('Stockage plein'), findsOneWidget);
     await tap(t, 'variant.0');
     expect(on(t), {'jean', 'boots', 'hood'});
     await end(t);

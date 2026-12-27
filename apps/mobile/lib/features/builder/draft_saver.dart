@@ -151,10 +151,10 @@ class StudioStore {
 
 /// Statut court affiché au-dessus du canvas. Le travail reste toujours à l'écran.
 String draftErrorLabel(Object e) => switch (e) {
-      ApiError(code: 'DRAFT_LIMIT') => '50 BROUILLONS MAX',
-      ApiError(code: 'NETWORK') => 'HORS LIGNE · GARDÉ ICI',
-      ApiError(status: 401) => 'RECONNECTE-TOI · GARDÉ ICI',
-      _ => 'NON ENREGISTRÉ · GARDÉ ICI',
+      ApiError(code: 'DRAFT_LIMIT') => '50 brouillons max',
+      ApiError(code: 'NETWORK') => 'Hors ligne · gardé ici',
+      ApiError(status: 401) => 'Reconnecte-toi · gardé ici',
+      _ => 'Non enregistré · gardé ici',
     };
 
 String draftErrorMessage(Object e) => switch (e) {

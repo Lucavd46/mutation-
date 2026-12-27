@@ -45,22 +45,22 @@ class _OpenCodeState extends ConsumerState<_OpenCode> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         scrollable: true,
-        title: const Text('CHERCHER', style: MuText.d3),
+        title: Text('Chercher', style: MuText.d3),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           MuButton('Trouver une pièce à reprendre', key: const Key('feed.relays'), primary: false, onPressed: () => Navigator.pop(context, '/relays')),
           const SizedBox(height: 20),
-          const Text('OUVRIR UNE LIGNÉE', style: MuText.h2),
+          Text('Ouvrir une lignée', style: MuText.h2),
           const SizedBox(height: 4),
-          const Text('Tape le code lu sur une affiche, un poster ou une tenue.', style: MuText.body),
+          Text('Tape le code lu sur une affiche, un poster ou une tenue.', style: MuText.body),
           const SizedBox(height: 16),
           TextField(
             key: const Key('code.field'), controller: _code, autocorrect: false, enableSuggestions: false,
             textCapitalization: TextCapitalization.characters, textInputAction: TextInputAction.go,
             inputFormatters: [LengthLimitingTextInputFormatter(11)],
-            style: MuText.h1.copyWith(fontFamily: MuFonts.mono, letterSpacing: 2),
-            decoration: const InputDecoration(labelText: 'CODE', prefixText: 'MT-'), onSubmitted: (_) => _open(),
+            style: MuText.h1.copyWith(fontFeatures: MuFonts.figures, letterSpacing: 2),
+            decoration: const InputDecoration(labelText: 'Code', prefixText: 'MT-'), onSubmitted: (_) => _open(),
           ),
-          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Semantics(liveRegion: true, child: Text(_problem!, key: const Key('code.error'), style: MuText.sm.copyWith(color: MuColors.red)))),
+          if (_problem != null) Padding(padding: const EdgeInsets.only(top: MuSpace.sm), child: Semantics(liveRegion: true, child: Text(_problem!, key: const Key('code.error'), style: MuText.sm.copyWith(color: MuColors.red)))),
         ]),
         actions: [
           MuButton('Annuler', primary: false, expand: false, onPressed: () => Navigator.pop(context)),

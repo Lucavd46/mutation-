@@ -13,7 +13,7 @@ class PieceInOutfit extends StatelessWidget {
         label: 'Tenue de @${outfit.author?.handle ?? 'anonyme'}', image: true, excludeSemantics: true,
         child: FlatLay(
           pieces: [for (final p in outfit.pieces) Piece(garment: p.garment, isInherited: p.garment.id == garmentId)], placements: outfit.placements,
-          compact: true, marks: false, dimmed: {for (final p in outfit.pieces) if (p.garment.id != garmentId) p.garment.id},
+          compact: true, dimmed: {for (final p in outfit.pieces) if (p.garment.id != garmentId) p.garment.id},
         ),
       )));
 }

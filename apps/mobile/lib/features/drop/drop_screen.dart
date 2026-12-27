@@ -74,7 +74,9 @@ class DailyDrop {
 
 /// Entrée du Drop dans le fil : pièce du jour, temps restant réel ou « JOUÉ ✓ ».
 class DropEntryButton extends ConsumerStatefulWidget {
-  const DropEntryButton({super.key});
+  const DropEntryButton({super.key, this.block = false});
+  /// Grand bloc de l'accueil ; sinon, bouton discret d'une barre.
+  final bool block;
   @override
   ConsumerState<DropEntryButton> createState() => _DropEntryState();
 }
@@ -102,40 +104,67 @@ class _DropEntryState extends ConsumerState<DropEntryButton> {
   Widget build(BuildContext context) {
     final d = ref.watch(_currentDrop).value;
     final left = d?.remaining ?? Duration.zero;
-    final span = left.inHours > 0 ? '${left.inHours} H' : '${left.inMinutes + 1} MIN';
+    final span = left.inHours > 0 ? '${left.inHours} h' : '${left.inMinutes + 1} min';
     final state = d == null
         ? null
         : d.entry != null
-        ? 'JOUÉ ✓'
+        ? 'joué ✓'
         : d.live
         ? span
         : d.status == 'scheduled' && left > Duration.zero
-        ? 'DANS $span'
-        : 'TERMINÉ';
+        ? 'dans $span'
+        : 'terminé';
     return Semantics(
       button: true,
       excludeSemantics: true,
       label: d == null ? 'Daily Drop' : 'Daily Drop. Pièce du jour : ${d.garment.name}. $state',
       onTap: () => context.push('/drop'),
-      child: TextButton(
+      child: widget.block ? _block(context, d, state) : TextButton(
         style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(48, 48)),
         onPressed: () => context.push('/drop'),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(state == null ? 'DAILY DROP' : 'DROP · $state', style: MuText.mono.copyWith(color: MuColors.acc)),
-              ),
-            ),
-            if (d != null)
-              Flexible(child: Text(d.garment.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: MuColors.tx))),
-          ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 132),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(state == null ? 'Daily Drop' : 'Drop · $state', style: MuText.label.copyWith(color: MuColors.tx)))),
+              if (d != null) Flexible(child: Text(d.garment.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.caption)),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// Bloc à l'encre : la pièce que tout le monde garde aujourd'hui.
+  Widget _block(BuildContext context, DailyDrop? d, String? state) => Material(
+        color: MuColors.ink, borderRadius: MuRadius.card, clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/drop'),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 132),
+            child: Padding(
+              padding: const EdgeInsets.all(MuSpace.lg),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(state == null ? 'Daily Drop' : 'Drop · $state', style: MuText.label.copyWith(color: MuColors.onInk)),
+                  const SizedBox(height: MuSpace.xs),
+                  Text(d?.garment.name ?? 'La pièce du jour', style: MuText.d3.copyWith(color: MuColors.onInk)),
+                  const SizedBox(height: MuSpace.xs),
+                  Text('Tout le monde garde la même pièce.', style: MuText.sm.copyWith(color: MuColors.onInk)),
+                ])),
+                if (d?.garment.imagePath != null) ...[
+                  const SizedBox(width: MuSpace.md),
+                  SizedBox(width: 92, height: 100, child: DecoratedBox(
+                    decoration: BoxDecoration(color: MuColors.support, borderRadius: MuRadius.control),
+                    child: GarmentShot(garment: d!.garment, url: ref.watch(apiProvider).imageUrl(d.garment.imagePath!)),
+                  )),
+                ],
+              ]),
+            ),
+          ),
+        ),
+      );
 }
 
 class DropScreen extends ConsumerStatefulWidget {
@@ -163,21 +192,20 @@ class _DropScreenState extends ConsumerState<DropScreen> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('DAILY DROP', style: MuText.mono),
+        title: Text('Daily Drop', style: MuText.h2),
         actions: [
           IconButton(
             tooltip: 'Actualiser',
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(MuIcons.refresh),
             onPressed: refresh,
           ),
           IconButton(
             tooltip: 'Archives des Drops',
-            icon: const Icon(Icons.history),
+            icon: const Icon(MuIcons.history),
             onPressed: () => showModalBottomSheet<void>(
               context: context,
               useSafeArea: true,
               backgroundColor: MuColors.s1,
-              shape: const RoundedRectangleBorder(),
               builder: (_) => const _Archives(),
             ),
           ),
@@ -189,7 +217,7 @@ class _DropScreenState extends ConsumerState<DropScreen> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(
             child: Padding(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(MuSpace.xl),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -202,8 +230,8 @@ class _DropScreenState extends ConsumerState<DropScreen> {
           ),
           data: (d) => d == null
               ? ListView(
-                  padding: const EdgeInsets.all(24),
-                  children: const [
+                  padding: const EdgeInsets.all(MuSpace.xl),
+                  children: [
                     Text(
                       'Pas de Drop en cours. Rendez-vous à 19 h, heure de Paris.',
                       style: MuText.body,
@@ -274,8 +302,8 @@ class _ClockState extends State<_Clock> with WidgetsBindingObserver {
       label:
           '${pending ? 'Début' : 'Fin'} dans ${left.inHours} heures et ${left.inMinutes % 60} minutes',
       child: Text(
-        '${pending ? 'DÉBUT' : 'FIN'} DANS $time',
-        style: MuText.mono.copyWith(color: MuColors.acc),
+        '${pending ? 'Début' : 'Fin'} dans $time',
+        style: MuText.label.copyWith(color: MuColors.ink),
       ),
     );
   }
@@ -289,7 +317,7 @@ class _Challenge extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = drop;
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+      padding: const EdgeInsets.fromLTRB(20, MuSpace.sm, 20, 28),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -305,7 +333,7 @@ class _Challenge extends StatelessWidget {
           const SizedBox(height: 14),
           Semantics(
             header: true,
-            child: Text(d.title.toUpperCase(), style: MuText.d2),
+            child: Text(d.title, style: MuText.d2),
           ),
           const SizedBox(height: 16),
           Row(
@@ -338,11 +366,11 @@ class _Challenge extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const MuTag('À garder', color: MuColors.acc, filled: true),
+                    MuTag('À garder', filled: true),
                     const SizedBox(height: 10),
                     Text(d.garment.name, style: MuText.h1),
                     const SizedBox(height: 10),
-                    const Text(
+                    Text(
                       'Garde cette pièce et change le reste. Une participation par personne.',
                       style: MuText.sm,
                     ),
@@ -350,9 +378,9 @@ class _Challenge extends StatelessWidget {
                     Text(
                       d.maxGeneration == 0
                           ? 'Personne n\'a encore gardé la pièce.'
-                          : 'CHAÎNE LA PLUS LONGUE\u00a0:\u00a0G${d.maxGeneration}\n${d.stylists} STYLISTE${d.stylists > 1 ? 'S' : ''}',
+                          : 'Chaîne la plus longue\u00a0:\u00a0G${d.maxGeneration}\n${d.stylists} styliste${d.stylists > 1 ? 's' : ''}',
                       key: const Key('drop.chain'),
-                      style: d.maxGeneration == 0 ? MuText.sm : MuText.mono.copyWith(color: MuColors.acc, height: 1.6),
+                      style: d.maxGeneration == 0 ? MuText.sm : MuText.label.copyWith(color: MuColors.ink, height: 1.6),
                     ),
                   ],
                 ),
@@ -364,7 +392,7 @@ class _Challenge extends StatelessWidget {
             MuButton(
               'Ma tenue',
               key: const Key('drop.mine'),
-              icon: Icons.check,
+              icon: MuIcons.check,
               onPressed: () => context.push('/lineage/${d.entry}'),
             )
           else if (d.live) ...[
@@ -377,11 +405,11 @@ class _Challenge extends StatelessWidget {
                   useSafeArea: true,
                   isScrollControlled: true,
                   backgroundColor: MuColors.s1,
-                  shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+                  shape: RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
                   builder: (_) => _Relays(drop: d, onEnd: onEnd),
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(top: 6, bottom: 14),
                 child: Text('Continue la chaîne d\'un autre styliste.', style: MuText.sm, textAlign: TextAlign.center),
               ),
@@ -399,7 +427,7 @@ class _Challenge extends StatelessWidget {
                 }
               },
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text('Ouvre ta propre branche.', style: MuText.sm, textAlign: TextAlign.center),
             ),
@@ -415,7 +443,7 @@ class _Challenge extends StatelessWidget {
           const SizedBox(height: 8),
           TextButton(
             onPressed: () => context.push('/lineage/${d.root.id}'),
-            child: const Text('VOIR LA LIGNÉE', style: MuText.mono),
+            child: Text('Voir la lignée', style: MuText.label),
           ),
           const _LastRecap(),
         ],
@@ -447,15 +475,15 @@ class _Relays extends ConsumerWidget {
     return SafeArea(
       child: ListView(
         shrinkWrap: true,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(MuSpace.lg),
         children: [
-          const Text('PRENDRE LE RELAIS', style: MuText.d3),
+          Text('Prendre le relais', style: MuText.d3),
           const SizedBox(height: 4),
           Text('Garde « ${drop.garment.name} » et change le reste.', style: MuText.sm),
           const SizedBox(height: 12),
           ...switch (relays) {
             AsyncData(:final value) when value.isEmpty => [
-              const Text('Aucune chaîne à reprendre pour toi en ce moment.', key: Key('relays.empty'), style: MuText.body),
+              Text('Aucune chaîne à reprendre pour toi en ce moment.', key: Key('relays.empty'), style: MuText.body),
               const SizedBox(height: 12),
               if (!drop.coolingDown) MuButton('Partir de la racine', onPressed: () => go(drop.builderRoute)),
             ],
@@ -476,7 +504,7 @@ class _Relays extends ConsumerWidget {
               const SizedBox(height: 12),
               MuButton('Réessayer', onPressed: () => ref.invalidate(_relaysProvider(drop.id))),
             ],
-            _ => const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))],
+            _ => const [Padding(padding: EdgeInsets.all(MuSpace.xl), child: Center(child: CircularProgressIndicator()))],
           },
         ],
       ),
@@ -513,7 +541,7 @@ class _RelayCard extends StatelessWidget {
               SizedBox(
                 width: 84,
                 height: 132,
-                child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false),
+                child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true),
               ),
               const SizedBox(width: 14),
               Expanded(
@@ -522,7 +550,7 @@ class _RelayCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(genLabel(o.generation), style: MuText.d2.copyWith(color: MuColors.acc)),
+                      Text(genLabel(o.generation), style: MuText.d2.copyWith(color: MuColors.ink)),
                       Text(who, maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.h2),
                       const SizedBox(height: 4),
                       Text(why, style: MuText.sm),
@@ -530,7 +558,7 @@ class _RelayCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.arrow_forward)),
+              const Padding(padding: EdgeInsets.all(MuSpace.md), child: Icon(MuIcons.forward)),
             ],
           ),
         ),
@@ -555,21 +583,21 @@ class _LastRecap extends ConsumerWidget {
     final d = ref.watch(_lastProvider).value;
     if (d == null) return const SizedBox.shrink(); // aucun Drop passé, ou archives injoignables (bouton Archives)
     // Un Drop s'ouvre à 19 h : il est d'« hier » tant qu'il s'est terminé il y a moins de 24 h.
-    final when = -d.duration.inHours < 24 ? 'HIER' : 'LE ${_day(d.date)}';
+    final when = -d.duration.inHours < 24 ? 'Hier' : 'Le ${_day(d.date)}';
     final held = d.maxGeneration > 0;
     return Padding(
-      padding: const EdgeInsets.only(top: 24),
+      padding: const EdgeInsets.only(top: MuSpace.xl),
       child: Container(
         key: const Key('drop.recap'),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2)),
+        padding: const EdgeInsets.all(MuSpace.lg),
+        decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2), borderRadius: MuRadius.control),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('$when · ${d.title.toUpperCase()}', style: MuText.mono),
+            Text('$when · ${d.title}', style: MuText.label),
             const SizedBox(height: 8),
             Text(
-              held ? 'LA PIÈCE A TENU ${d.generations} GÉNÉRATIONS' : 'PERSONNE N\'A GARDÉ LA PIÈCE',
+              held ? 'La pièce a tenu ${d.generations} générations' : 'Personne n\'a gardé la pièce',
               key: const Key('drop.recap.title'),
               style: MuText.d3,
             ),
@@ -582,7 +610,7 @@ class _LastRecap extends ConsumerWidget {
                   'Revoir la chaîne',
                   key: const Key('drop.recap.replay'),
                   primary: false,
-                  icon: Icons.play_arrow,
+                  icon: MuIcons.play,
                   // Arrêtée au résultat : une mutation faite après 19 h n'y entre pas.
                   onPressed: () => context.push(Uri(
                     path: '/piece/${d.pieceId}/replay',
@@ -643,9 +671,9 @@ class _ArchivesState extends ConsumerState<_Archives> {
     return SafeArea(
       child: ListView(
         key: ValueKey(cursor),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(MuSpace.lg),
         children: [
-          const Text('ARCHIVES', style: MuText.d3),
+          Text('Archives', style: MuText.d3),
           if (cursor != null)
             TextButton(
               onPressed: () => setState(() {
@@ -664,7 +692,7 @@ class _ArchivesState extends ConsumerState<_Archives> {
             ],
             data: (p) => [
               if (p.items.isEmpty)
-                const Text('Aucun Drop passé.', style: MuText.sm),
+                Text('Aucun Drop passé.', style: MuText.sm),
               for (final item in p.items)
                 ListTile(
                   title: Text(item.title, style: MuText.h2),
@@ -672,7 +700,7 @@ class _ArchivesState extends ConsumerState<_Archives> {
                     '${_day(item.date)} · ${item.count} participation${item.count > 1 ? 's' : ''}${item.generations > 1 ? ' · ${item.generations} générations' : ''}',
                     style: MuText.sm,
                   ),
-                  trailing: const Icon(Icons.arrow_forward),
+                  trailing: const Icon(MuIcons.forward),
                   onTap: () {
                     final router = GoRouter.of(context);
                     Navigator.pop(context);

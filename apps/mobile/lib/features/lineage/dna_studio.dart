@@ -7,6 +7,7 @@ import '../../core/models.dart';
 import '../../core/theme.dart';
 import '../../widgets/flat_lay.dart';
 import '../../widgets/poster.dart';
+import '../../widgets/ui.dart';
 import '../piece/piece_screen.dart' show pieceRoute;
 import 'transmission.dart';
 
@@ -40,7 +41,7 @@ class DnaTools extends StatelessWidget {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (ctx) => Scaffold(
-            appBar: AppBar(title: Text(title.toUpperCase(), style: MuText.mono)),
+            appBar: AppBar(title: Text(title, style: MuText.h2)),
             body: SafeArea(child: child),
           ),
         ),
@@ -82,7 +83,7 @@ class DnaTools extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   label,
-                  style: MuText.mono.copyWith(color: MuColors.tx),
+                  style: MuText.label.copyWith(color: MuColors.tx),
                 ),
               ),
             ],
@@ -94,8 +95,8 @@ class DnaTools extends StatelessWidget {
     return Column(
       children: [
         if (options.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(8),
+          Padding(
+            padding: EdgeInsets.all(MuSpace.sm),
             child: Text(
               'La vie de la pièce et le replay se débloquent dès la première transmission visible.',
               style: MuText.sm,
@@ -108,9 +109,9 @@ class DnaTools extends StatelessWidget {
               action(
                 'compare',
                 'Comparer',
-                Icons.compare,
+                MuIcons.compare,
                 () => open(
-                  'AVANT / APRÈS',
+                  'Avant / après',
                   _Journey(
                     paths: options,
                     selected: selected,
@@ -118,16 +119,16 @@ class DnaTools extends StatelessWidget {
                 ),
               ),
               if (pieces.isNotEmpty) ...[
-                action('piece', 'Pièce', Icons.checkroom, () => openPiece(false)),
-                action('replay', 'Replay', Icons.play_circle_outline, () => openPiece(true)),
+                action('piece', 'Pièce', MuIcons.garment, () => openPiece(false)),
+                action('replay', 'Replay', MuIcons.playCircle, () => openPiece(true)),
               ],
             ],
             if (current != null && current.exportable)
               action(
                 'poster',
                 'Poster',
-                Icons.download_outlined,
-                () => open('POSTER 9:16', _Poster(node: current, code: code)),
+                MuIcons.download,
+                () => open('Poster 9:16', _Poster(node: current, code: code)),
               ),
           ],
         ),
@@ -140,14 +141,12 @@ Future<String?> _pickPiece(BuildContext context, Map<String, Transmission> piece
       context: context,
       useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
       builder: (ctx) => SafeArea(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.sm),
           children: [
-            const Text('QUELLE PIÈCE ?', style: MuText.d3),
+            Text('Quelle pièce ?', style: MuText.d3),
             const SizedBox(height: 8),
             for (final MapEntry(key: id, value: p) in pieces.entries)
               ListTile(
@@ -156,7 +155,7 @@ Future<String?> _pickPiece(BuildContext context, Map<String, Transmission> piece
                 minTileHeight: 56,
                 title: Text(p.garment.name, style: MuText.h2),
                 subtitle: Text(p.span, style: MuText.sm),
-                trailing: const Icon(Icons.arrow_forward),
+                trailing: const Icon(MuIcons.forward),
                 onTap: () => Navigator.pop(ctx, id),
               ),
           ],
@@ -181,10 +180,10 @@ class _JourneyState extends State<_Journey> {
   Widget build(BuildContext context) {
     final path = widget.paths[index];
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(MuSpace.lg),
       children: [
-        Text(familyLabel(path.garment.family), style: MuText.mono),
-        Text(path.garment.name.toUpperCase(), style: MuText.d2),
+        Text(familyLabel(path.garment.family), style: MuText.label),
+        Text(path.garment.name, style: MuText.d2),
         const SizedBox(height: 8),
         if (widget.paths.length > 1)
           DropdownButton<int>(
@@ -205,8 +204,8 @@ class _JourneyState extends State<_Journey> {
             },
           ),
         Text(
-          '${path.span}   /   ${path.steps.length} GÉNÉRATIONS VISIBLES',
-          style: MuText.mono.copyWith(color: MuColors.acc),
+          '${path.span}, ${path.steps.length} générations visibles',
+          style: MuText.label.copyWith(color: MuColors.ink),
         ),
         const SizedBox(height: 16),
         _Compare(
@@ -283,7 +282,7 @@ class _CompareState extends State<_Compare> {
         Row(
           children: [
             choose(true),
-            const Icon(Icons.arrow_forward),
+            const Icon(MuIcons.forward),
             choose(false),
           ],
         ),
@@ -297,7 +296,7 @@ class _CompareState extends State<_Compare> {
                       .clamp(0, 1)
                       .toDouble(),
                 ),
-                child: Stack(
+                child: ClipRRect(borderRadius: MuRadius.card, child: Stack(
                   fit: StackFit.expand,
                   children: [
                     look(b),
@@ -322,10 +321,10 @@ class _CompareState extends State<_Compare> {
                       bottom: 0,
                       left: c.maxWidth * ratio - 1,
                       width: 2,
-                      child: const ColoredBox(color: MuColors.tx),
+                      child: ColoredBox(color: MuColors.tx),
                     ),
                   ],
-                ),
+                )),
               );
             },
           ),
@@ -338,8 +337,8 @@ class _CompareState extends State<_Compare> {
               '${(100 * v).round()} pour cent avant',
         ),
         Text(
-          'PIÈCE TRANSMISE · ${widget.path.garment.name}',
-          style: MuText.mono.copyWith(color: MuColors.acc),
+          'Pièce transmise · ${widget.path.garment.name}',
+          style: MuText.label.copyWith(color: MuColors.ink),
         ),
         const SizedBox(height: 12),
         for (final p in b.pieces)
@@ -364,17 +363,17 @@ class _Poster extends StatelessWidget {
     return Poster(
       filename: 'mutation-g${node.generation}.png',
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('MUTATION   /   FASHION DNA', style: MuText.mono.copyWith(color: MuColors.tx)),
+        const Align(alignment: Alignment.centerLeft, child: MuMark(word: true, height: 20)),
         const SizedBox(height: 12),
-        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(code ?? 'ORIGINAL', style: MuText.d1)),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(code ?? 'Original', style: MuText.d1)),
         const SizedBox(height: 12),
         Expanded(child: FlatLay(placements: node.placements, pieces: node.pieces, compact: true, fullResolution: true)), // exporté en 1080 × 1920
         const SizedBox(height: 12),
-        Text('G${node.generation}', style: MuText.hero.copyWith(color: MuColors.acc)),
+        Text('G${node.generation}', style: MuText.hero.copyWith(color: MuColors.ink)),
         const SizedBox(height: 10),
         Text(
-          inherited == null ? 'À TOI DE LA MUTER' : 'HÉRITÉE   /   ${inherited.garment.name.toUpperCase()}',
-          style: MuText.mono, maxLines: 2, overflow: TextOverflow.ellipsis,
+          inherited == null ? 'À toi de la muter' : 'Garde ${inherited.garment.name}',
+          style: MuText.label, maxLines: 2, overflow: TextOverflow.ellipsis,
         ),
       ]),
     );

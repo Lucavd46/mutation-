@@ -75,7 +75,7 @@ void main() {
 
     Future<void> mutate(String id, Map kept, List<Map> added) async {
       await tapKey(t, 'feed.mutate.$id');
-      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await pumpUntil(t, find.text('Garde une pièce'));
       await capture('garde-une-piece');
       await tapKey(t, 'keep.${kept['id']}', scroll: true);
       for (final g in added) { await pickGarment(t, g); }
@@ -140,7 +140,7 @@ void main() {
       await capture('fil-g0');
       await tapKey(t, 'feed.author.${g0['id']}');
       await tapKey(t, 'user.follow');
-      await pumpUntil(t, find.text('ABONNÉ·E'));
+      await pumpUntil(t, find.text('Abonné·e'));
       await capture('profil-joueur1');
       await goBack(t);
       await mutate(g0['id'] as String, pants, [relayTop, piece('FOOTWEAR', 3)]);
@@ -172,7 +172,7 @@ void main() {
     final kept = _me == 1 ? await life(full[1], pants) : await life(full[2], relayTop);
     ProviderScope.containerOf(t.element(find.byType(MutationApp))).read(routerProvider).push('/piece/${kept['id'] ?? kept['pieceId']}');
     await pumpUntil(t, key('piece.name'));
-    await pumpUntil(t, find.text('2 GÉNÉRATIONS · 2 STYLISTES'));
+    await pumpUntil(t, find.text('2 générations · 2 stylistes'));
     await capture('vie-de-ma-piece');
     debugPrint('JOUEUR $_me : échange vérifié');
   }

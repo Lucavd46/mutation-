@@ -259,7 +259,14 @@ void main() {
       await goBack(t);
 
       await tapKey(t, 'welcome.explore');
-      await pumpUntil(t, find.byKey(const Key('feed.pager')));
+      await pumpUntil(t, find.byKey(const Key('home.title')));
+      await capture('04b-accueil-invite');
+      await t.drag(find.byKey(const Key('home.list')), Offset(0, -screenH * 0.7));
+      await capture('04c-accueil-suite');
+      await feedTab(t, 'feed.mode.0');
+      await pumpUntil(t, find.byKey(const Key('feed.grid')));
+      await capture('04d-fil-grille');
+      await openFeed(t);
 
       /// Clé de la tenue affichée par le fil.
       String current() {
@@ -278,7 +285,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 300));
       }
 
-      final demoTag = find.text('DÉMO');
+      final demoTag = find.text('Démo');
       final mutable = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.mutate.'));
       // Ni la carte du jeu, ni une carte « en attente de relais » (discovery_flow_test.dart les montre).
       Future<void> reachDemo() async {
@@ -324,17 +331,16 @@ void main() {
       await capture('10-inscription-remplie');
       await tapScrolled('register.submit');
       // L'intention de l'invité est gardée : la mutation demandée s'ouvre par-dessus le fil.
-      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await pumpUntil(t, find.text('Garde une pièce'));
       await capture('11-inscription-vers-mutation');
       await goBack(t);
-      await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
-      await pumpUntil(t, find.byKey(const Key('feed.drop')));
+      await feedTab(t, 'feed.mode.1');
       final vega = handle;
       final session = await login(vega);
       final vegaId = session['me']['user']['id'] as String;
 
       // ============ 2. Compte neuf : états vides ============
-      await tapKey(t, 'feed.mode.1');
+      await feedTab(t, 'feed.mode.1');
       await pumpUntil(t, find.text('Abonne-toi à des stylistes pour remplir ce fil.'));
       await capture('12-fil-abonnements-vide');
       await tapKey(t, 'nav.3');
@@ -345,7 +351,7 @@ void main() {
       await capture('14-profil-vide');
       await reveal(find.textContaining('Pas encore de tenue.'));
       await tapKey(t, 'profile.saves');
-      await pumpUntil(t, find.textContaining('Touche FAVORI'));
+      await pumpUntil(t, find.textContaining('Touche Favori'));
       await capture('15-favoris-vides');
       await goBack(t);
       await tapKey(t, 'profile.collections');
@@ -415,8 +421,13 @@ void main() {
 
       // ============ 4. Fil connecté et actions ============
       await tapKey(t, 'nav.0');
-      await tapKey(t, 'feed.mode.0');
-      await pumpUntil(t, find.byKey(const Key('feed.pager')));
+      await feedTab(t, 'feed.home');
+      await pumpUntil(t, find.byKey(const Key('home.title')));
+      await capture('24b-accueil');
+      await feedTab(t, 'feed.mode.0');
+      await pumpUntil(t, find.byKey(const Key('feed.grid')));
+      await capture('24c-fil-grille');
+      await openFeed(t);
       final seen = <String>{};
       for (var i = 1; i <= 5; i++) {
         await reachDemo();
@@ -485,7 +496,7 @@ void main() {
       await pumpUntil(t, find.byKey(const Key('user.follow')));
       await capture('34-profil-autre');
       await tapKey(t, 'user.follow');
-      await pumpUntil(t, find.text('ABONNÉ·E'));
+      await pumpUntil(t, find.text('Abonné·e'));
       await capture('35-profil-autre-suivi');
       await goBack(t);
 
@@ -508,6 +519,9 @@ void main() {
       await capture('38-builder-piece-selectionnee');
       await tap(find.byKey(const Key('tool.close')));
       await capture('39-builder-composition-complete');
+      await tapKey(t, 'builder.fold');
+      await capture('39b-builder-panneau-replie');
+      await tapKey(t, 'builder.fold');
       await tapTab(t, 'wardrobe');
       await capture('40-builder-dressing');
       await tapTab(t, 'top');
@@ -558,7 +572,7 @@ void main() {
 
       // ============ 6. Mutation d'une tenue de démonstration ============
       await open('/mutate/$target');
-      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await pumpUntil(t, find.text('Garde une pièce'));
       await capture('51-mutation-etape-1');
       final kept = mains(demo).first;
       await tapKey(t, "keep.${kept['id']}", scroll: true);
@@ -627,7 +641,7 @@ void main() {
       await pumpUntil(t, find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('heir.')));
       await capture('60b-piece-branches');
       await closeSheet();
-      await t.scrollUntilVisible(find.text('DERNIER PORTEUR'), 300, scrollable: life);
+      await t.scrollUntilVisible(find.text('Dernier porteur'), 300, scrollable: life);
       await capture('60c-piece-dernier-porteur');
       await goBack(t);
       await tapKey(t, 'dna.replay');
@@ -668,11 +682,11 @@ void main() {
         await t.pump(const Duration(milliseconds: 600));
       }
       await tap(find.byTooltip('Archives des Drops'));
-      await pumpUntil(t, find.text('ARCHIVES'));
+      await pumpUntil(t, find.text('Archives'));
       await capture('64-drop-archives');
       await closeSheet();
       if (live) {
-        final entries = find.text('PARTICIPATIONS');
+        final entries = find.text('Participations');
         await t.ensureVisible(entries.last);
         await tap(entries.last);
         await pumpUntil(t, find.byKey(const Key('feed.pager')));
@@ -689,7 +703,7 @@ void main() {
           await pumpUntil(t, find.byKey(const Key('builder.grid')));
           await capture(name);
           await goBack(t);
-          if (find.text('GARDE UNE PIÈCE').evaluate().isNotEmpty) await goBack(t); // 2/2 revient à 1/2
+          if (find.text('Garde une pièce').evaluate().isNotEmpty) await goBack(t); // 2/2 revient à 1/2
           await pumpUntil(t, find.byKey(const Key('drop.enter')).hitTestable());
         }
       }
@@ -734,12 +748,11 @@ void main() {
       await capture('71-favoris-remplis');
       await goBack(t);
       await tapKey(t, 'nav.0');
-      await tapKey(t, 'feed.mode.1');
-      await pumpUntil(t, find.byKey(const Key('feed.pager')));
+      await openFeed(t, mode: 1);
       await capture('72-fil-abonnements-rempli');
       await call('PATCH', '/me/profile', nox, {'isPrivate': true});
       await open('/user/$noxId');
-      await pumpUntil(t, find.textContaining('COMPTE PRIVÉ'));
+      await pumpUntil(t, find.textContaining('Compte privé'));
       await capture('73-profil-prive');
       await goBack(t);
       await tapKey(t, 'nav.2');
@@ -771,7 +784,7 @@ void main() {
       await open('/lineage/${root['id']}');
       await tap(find.byKey(Key('node.${root['id']}')));
       await pumpUntil(t, find.byKey(const Key('sheet.reactions')));
-      await pumpUntil(t, find.text('1 PERSONNE A RÉAGI · ANONYME'));
+      await pumpUntil(t, find.text('1 personne a réagi · anonyme'));
       await capture('78-ma-tenue-reactions');
       await tapKey(t, 'sheet.delete');
       await pumpUntil(t, find.byKey(const Key('delete.confirm')));
@@ -787,7 +800,7 @@ void main() {
       await noSnack(); // elle recouvre les outils de l'arbre
       await tapKey(t, 'dna.piece');
       await pumpUntil(t, find.text('Introduite en G0'));
-      await t.scrollUntilVisible(find.text('TENUE SUPPRIMÉE'), 200, scrollable: find.descendant(of: find.byKey(const Key('piece.scroll')), matching: find.byType(Scrollable)).first);
+      await t.scrollUntilVisible(find.text('Tenue supprimée').first, 200, scrollable: find.descendant(of: find.byKey(const Key('piece.scroll')), matching: find.byType(Scrollable)).first);
       await capture('81b-piece-porteur-supprime');
 
       // Serveur injoignable au démarrage : toujours connecté, puis reprise.
@@ -801,6 +814,36 @@ void main() {
       }
       await launch();
       await pumpUntil(t, find.byKey(const Key('feed.mode.1')));
+      // Apparence sombre : mémorisée, appliquée à toute l'application, puis rendue.
+      await tapKey(t, 'nav.2');
+      await tapKey(t, 'profile.settings');
+      await tapKey(t, 'settings.theme.dark');
+      await capture('84-sombre-reglages');
+      await goBack(t);
+      await capture('85-sombre-profil');
+      await tapKey(t, 'nav.0');
+      await capture('86-sombre-accueil');
+      await feedTab(t, 'feed.mode.0');
+      await capture('87-sombre-fil');
+      await tapKey(t, 'nav.1');
+      await capture('88-sombre-studio');
+      await open('/lineage/${deepest['id']}');
+      await pumpUntil(t, find.byKey(Key('node.${deepest['id']}')));
+      await capture('89-sombre-arbre');
+      await goBack(t);
+      await tapKey(t, 'nav.2');
+      await tapKey(t, 'profile.settings');
+      await tapKey(t, 'settings.theme.light');
+      // Démonstration 3D : une vraie forme, tournée au bouton puis au doigt.
+      await tapKey(t, 'settings.demo3d');
+      await pumpUntil(t, find.byKey(const Key('demo.sneaker')));
+      await capture('90-sneaker-3d-face');
+      await tapKey(t, 'mesh.right');
+      await capture('91-sneaker-3d-tournee');
+      await t.drag(find.byKey(const Key('demo.sneaker')), const Offset(-120, 0));
+      await capture('92-sneaker-3d-au-doigt');
+      await goBack(t);
+      await goBack(t);
       await tapKey(t, 'nav.2');
       await tapKey(t, 'profile.settings');
       await t.pump(const Duration(milliseconds: 400));

@@ -119,7 +119,7 @@ void main() {
       await pumpUntil(t, find.text('@$handle'.toUpperCase()));
       expect(find.byKey(Key("profile.outfit.${parent['id']}")), findsNothing, reason: 'tenue du compte précédent dans le profil');
       await open("/mutate/${parent['id']}");
-      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await pumpUntil(t, find.text('Garde une pièce'));
       await tapKey(t, "keep.${shared['id']}", scroll: true);
       await pickGarment(t, fresh('TOP'));
       await pickGarment(t, fresh('FOOTWEAR'));
@@ -184,11 +184,11 @@ void main() {
     // ============ Réponses 500, puis retour pendant un chargement ============
     relay.net = Net.error500;
     await open('/saves');
-    await pumpUntil(t, find.text('RÉESSAYER'));
+    await pumpUntil(t, find.text('Réessayer'));
     await shot(t, '93-favoris-erreur-500');
     relay.net = Net.up;
-    await t.tap(find.text('RÉESSAYER').last);
-    await pumpUntil(t, find.textContaining('Touche FAVORI'));
+    await t.tap(find.text('Réessayer').last);
+    await pumpUntil(t, find.textContaining('Touche Favori'));
     await goBack(t);
     relay.net = Net.slow;
     for (final route in ["/lineage/${g0['id']}", "/mutate/${g0['id']}", '/drop', '/progress', '/wardrobe']) {

@@ -8,6 +8,7 @@ import 'package:mutation/core/models.dart';
 import 'package:mutation/core/session.dart';
 import 'package:mutation/features/profile/profile_screen.dart' show ProfileScreen;
 import 'builder_screen_test.dart' show loadFonts;
+import 'open_feed.dart';
 
 Map<String, dynamic> _user(String h) => {'id': 'u-$h', 'handle': h, 'displayName': h, 'level': 1, 'rank': 'rookie'};
 Map<String, dynamic> _g(String id, String f) => {'id': id, 'name': id, 'category': 'x', 'family': f, 'image': null};
@@ -169,6 +170,7 @@ Future<void> _registerForm(WidgetTester t, String handle) async {
   await t.enterText(_k('register.password'), 'mot-de-passe');
   await t.enterText(_k('register.birth'), '2000-01-01');
   await _tap(t, 'register.universe.skate');
+  await t.scrollUntilVisible(_k('register.terms'), 120, scrollable: find.byType(Scrollable).first);
   await _tap(t, 'register.terms');
   await _tap(t, 'register.submit');
 }
@@ -193,13 +195,15 @@ void main() {
   testWidgets('Invité → MUTER → inscription → mutation de la même tenue, puis fil relu pour ce compte', (t) async {
     final api = await _boot(t, _Api());
     await _tap(t, 'welcome.explore');
+    await openFeed(t);
     await _tap(t, 'feed.mutate.o1');
     await _registerForm(t, 'neo');
-    expect(find.text('GARDE UNE PIÈCE'), findsOneWidget);
+    expect(find.text('Garde une pièce'), findsOneWidget);
     expect(_k('keep.o1-g0'), findsOneWidget);
     expect(api.count('feed'), 2);
     _container(t).read(routerProvider).pop();
     await _settle(t);
+    await openFeed(t);
     expect(_k('feed.mutate.o1'), findsOneWidget);
     await _tap(t, 'nav.3');
     expect(find.textContaining('@fan0.neo'), findsOneWidget);
@@ -209,6 +213,7 @@ void main() {
   testWidgets('Invité → MUTER → « J\'ai déjà un compte » → connexion → même tenue', (t) async {
     await _boot(t, _Api());
     await _tap(t, 'welcome.explore');
+    await openFeed(t);
     await _tap(t, 'feed.mutate.o1');
     await _tap(t, 'register.login');
     await t.enterText(_k('login.email'), 'neo');
@@ -221,6 +226,7 @@ void main() {
   testWidgets('L\'auteur qui se connecte depuis MUTER arrive sur sa lignée, pas dans une mutation refusée', (t) async {
     await _boot(t, _Api());
     await _tap(t, 'welcome.explore');
+    await openFeed(t);
     await _tap(t, 'feed.mutate.o1');
     await _tap(t, 'register.login');
     await t.enterText(_k('login.email'), 'enzo');
@@ -234,6 +240,7 @@ void main() {
     await _boot(t, _Api());
     await _tap(t, 'welcome.register');
     await _registerForm(t, 'neo');
+    await openFeed(t);
     expect(_k('feed.mutate.o1'), findsOneWidget);
     expect(_k('register.email'), findsNothing);
     await _end(t);
@@ -270,6 +277,7 @@ void main() {
     api.offline = false;
     await t.pump(const Duration(seconds: 15));
     await _settle(t);
+    await openFeed(t);
     expect(_k('feed.mutate.o1'), findsOneWidget);
     expect(_container(t).read(accountIdProvider), 'u-luca');
     await _end(t);
@@ -278,6 +286,7 @@ void main() {
   testWidgets('Mot de passe oublié : e-mail, mauvais code, bon code, connexion et écran demandé', (t) async {
     final api = await _boot(t, _Api());
     await _tap(t, 'welcome.explore');
+    await openFeed(t);
     await _tap(t, 'feed.mutate.o1');
     await _tap(t, 'register.login');
     await t.enterText(_k('login.email'), 'neo@test.invalid');
@@ -346,6 +355,7 @@ void main() {
   testWidgets('Likes justes après rechargement ; annuler une mutation garde la place dans le fil', (t) async {
     final api = await _boot(t, _Api()..account = 'luca');
     String likes(String id) => t.widget<Text>(find.descendant(of: _k('feed.like.$id'), matching: find.byType(Text))).data!;
+    await openFeed(t);
     await _tap(t, 'feed.like.o1');
     expect(likes('o1'), '6');
     _container(t).read(feedVersionProvider.notifier).bump();
@@ -371,16 +381,17 @@ void main() {
     await _boot(t, _Api()..account = 'luca');
     for (final tab in ['nav.1', 'nav.2', 'nav.3']) {
       await _tap(t, tab);
-      expect(_k('feed.pager').hitTestable(), findsNothing);
+      expect(_k('home.title').hitTestable(), findsNothing);
       await t.binding.handlePopRoute();
       await _settle(t);
-      expect(_k('feed.pager').hitTestable(), findsOneWidget, reason: tab);
+      expect(_k('home.title').hitTestable(), findsOneWidget, reason: tab);
     }
     await _end(t);
   });
 
   testWidgets('Page suivante du fil en échec : visible et relançable', (t) async {
     final api = await _boot(t, _Api()..account = 'luca'..manyPages = true..failNextPage = true);
+    await openFeed(t);
     for (var i = 0; i < 2; i++) { await t.fling(_k('feed.pager'), const Offset(0, -500), 2000); await _settle(t); }
     expect(_k('feed.retry'), findsOneWidget);
     api.failNextPage = false;
@@ -448,10 +459,11 @@ void main() {
 
   testWidgets('Fiche d\'arbre du créateur (tenue réservée aux abonnés) : synthèse des réactions, puis suppression', (t) async {
     final api = await _boot(t, _Api()..account = 'enzo');
+    await openFeed(t);
     await _tap(t, 'feed.dna.o1');
     await _tap(t, 'node.o1');
-    expect(find.text('3 PERSONNES ONT RÉAGI · ANONYME'), findsOneWidget);
-    expect(find.text('PIÈCE FORTE ×2'), findsOneWidget);
+    expect(find.text('3 personnes ont réagi · anonyme'), findsOneWidget);
+    expect(find.text('Pièce forte ×2'), findsOneWidget);
     await _tap(t, 'sheet.delete');
     expect(api.count('delete.o1'), 0);
     await _tap(t, 'delete.confirm');
@@ -465,6 +477,7 @@ void main() {
 
   testWidgets('Supprimer depuis le fil : seulement ma tenue, échec annoncé', (t) async {
     final api = await _boot(t, _Api()..account = 'enzo'..failWrites = true);
+    await openFeed(t);
     await _tap(t, 'feed.more.o1');
     await _tap(t, 'action.delete');
     await _tap(t, 'delete.confirm');
@@ -477,6 +490,7 @@ void main() {
     expect(_k('feed.mutate.o1'), findsNothing);
     await _end(t);
     final other = await _boot(t, _Api()..account = 'luca');
+    await openFeed(t);
     await _tap(t, 'feed.more.o1');
     expect(_k('action.delete'), findsNothing);
     expect(other.count('delete.o1'), 0);
@@ -486,6 +500,7 @@ void main() {
   testWidgets('Fiche d\'arbre : pseudo vers le profil ; invité vers l\'inscription', (t) async {
     await _boot(t, _Api());
     await _tap(t, 'welcome.explore');
+    await openFeed(t);
     await _tap(t, 'feed.dna.o1');
     await _tap(t, 'node.o1');
     expect(_k('sheet.reactions'), findsNothing);
@@ -503,11 +518,13 @@ void main() {
 
   testWidgets('Entrée du Drop : pièce du jour, temps restant, état joué', (t) async {
     await _boot(t, _Api()..account = 'luca');
-    expect(find.text('DROP · 22 H'), findsOneWidget);
+    await _tap(t, 'feed.mode.0');
+    expect(find.text('Drop · 22 h'), findsOneWidget);
     expect(find.descendant(of: _k('feed.drop'), matching: find.text('Cargo beige')), findsOneWidget);
     await _end(t);
     await _boot(t, _Api()..account = 'neo');
-    expect(find.text('DROP · JOUÉ ✓'), findsOneWidget);
+    await _tap(t, 'feed.mode.0');
+    expect(find.text('Drop · joué ✓'), findsOneWidget);
     await _tap(t, 'feed.drop');
     expect(_k('drop.mine'), findsOneWidget);
     await _end(t);
@@ -531,6 +548,8 @@ void main() {
       await t.enterText(_k('login.password'), 'mot-de-passe');
       await _tap(t, 'login.submit');
       expect(t.takeException(), isNull, reason: 'fil');
+      await openFeed(t);
+      expect(t.takeException(), isNull, reason: 'fil en plein écran');
       if (text == 1 && size.height >= 640) {
         final like = t.getRect(_k('feed.like.o1')), tabs = t.getRect(_k('feed.drop'));
         expect(like.top, greaterThanOrEqualTo(tabs.bottom), reason: 'cœur coupé en haut du fil');

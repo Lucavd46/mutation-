@@ -1,10 +1,14 @@
 # MUTATION · reprise
 
-État au 26/12/2026, version 0.8.0-beta.1. La branche `claude/project-thread-btls8h` (PR #9) part de `claude/project-thread-xk0v07` (PR #8). Pile de PR ouvertes, aucune fusionnée : #2 → … → #8 → #9. Aucune fusion ni déploiement sans l'accord de luca. Jamais de « squash » sur cette pile (29 conflits dès la deuxième) : une seule fusion, avec un commit de fusion, base changée pour `main`. Idée 8 et feuille de partage non validées. D-030 inchangée.
+État au 27/12/2026, version 0.9.0-beta.1, première vague jouable (lots 01 à 08 et 18 du dossier de luca). Branche **locale** `claude/project-thread-9efoyz`, partie de 270d1bb (PR #9), ni poussée ni fusionnée : luca a demandé zéro publication. Copie : `mutation-premiere-vague.bundle` dans les fichiers du projet. Pile de PR ouvertes, aucune fusionnée : #2 → … → #8 → #9. Aucune fusion ni déploiement sans l'accord de luca. Jamais de « squash » sur cette pile : une seule fusion, avec un commit de fusion, base changée pour `main`. Duel des héritiers et feuille de partage non validés. D-030 inchangée.
+
+Reprendre depuis la copie : `git fetch chemin/mutation-premiere-vague.bundle claude/project-thread-9efoyz:claude/project-thread-9efoyz`, puis `git switch claude/project-thread-9efoyz`.
 
 ## En attente de luca
 
 - Brevo (D-060) : authentifier le domaine, choisir l'adresse d'expédition, puis remplir `SMTP_URL` et `MAIL_FROM` dans `.env` à partir de `.env.example`.
+- Pousser la branche et ouvrir une PR au-dessus de #9 : à demander. La CI GitHub n'a jamais vu cette vague.
+- Propositions P-1 et P-2 de `DECISIONS.md`.
 - Avant les premiers testeurs : texte des conditions et de la confidentialité (B-079), personne chargée des signalements (B-078), fusion de la pile, dépôt privé (B-048).
 - Feuille de route 0.8.0 : proposition à valider. Seule la confirmation de l'e-mail est validée et développée ; elle reste éteinte jusqu'à Brevo et l'accord de luca (D-062).
 - Délai de 30 jours et nœuds fantômes après suppression d'un compte (D-054), avec l'avis d'un avocat.
@@ -12,7 +16,7 @@
 
 ## Lire d'abord
 
-`DECISIONS.md` (D-041 à D-060 sont récentes), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
+`DECISIONS.md` (D-064 à D-071 : première vague), `docs/AUDIT_SPRINT3.md`, `docs/SPRINT4_PROPOSITION.md`, `BUGS.md`.
 
 ## Vérifier
 
@@ -21,11 +25,13 @@
 - Catalogue : `python3 -B scripts/catalog/test_catalog.py` et `scripts/catalog/garment_boxes.py --check` (Pillow, numpy).
 - Carte « Hier » du Drop sur une base neuve : `scripts/ci/drop_hier.sql`, base de test uniquement.
 - Les parcours lisent les e-mails dans Mailpit, port 8025 à côté de l'API : lancer l'API avec `SMTP_URL=smtp://127.0.0.1:1025`.
-- Émulateur : seulement dans la CI (`scripts/ci/android_e2e.sh`, et `duo_e2e.sh` pour deux joueurs). En local sans KVM : `xvfb-run flutter test integration_test/… -d linux`, à ne jamais présenter comme de l'Android.
+- Récit A → B → A et observateur bloqué sur deux émulateurs : `scripts/ci/recit_local.sh`, depuis `apps/mobile`. Sans KVM, `ANDROID_I_WANT_MY_TCG=yes emulator … -accel off` marche, lentement ; pour le petit écran, prendre l'émulateur 14472402 et `-gpu swangle_indirect` (B-058). Installer des APK de **profil** : en mode debug, un émulateur sans KVM ne suit pas.
+- Sous Linux : `xvfb-run flutter test integration_test/… -d linux`, à ne jamais présenter comme de l'Android.
+- Rapport privé : `node dist/report/main.js --depuis … --au …` (`docs/MESURES.md`).
 
 ## Limites
 
-- Points ouverts : B-048, B-057, B-062, B-063, B-065, B-078 à B-082.
+- Points ouverts : B-048, B-057, B-062, B-063, B-065, B-078, B-079, B-082.
 - Limites de débit en mémoire : une seule instance d'API.
 - Fluidité, clavier Samsung, TalkBack et appareil photo non vérifiés sur un vrai téléphone.
 - Alertes internes seulement, photos importées sur disque local, pas de détourage. Ne pas exposer le serveur de test sur Internet.

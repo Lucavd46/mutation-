@@ -1,5 +1,5 @@
 # CHANGELOG
-## [0.9.0-beta.1] — en cours · première vague jouable (D-064 à D-071)
+## [0.9.0-beta.1] — 2026-12-27 · première vague jouable (D-064 à D-071)
 
 ### Ajouté
 - **Premier essai guidé** depuis le fil, sans compte pour composer.
@@ -10,6 +10,7 @@
 ### Corrigé
 - Bilan du Drop identique pour tous, ADN public à partir de trois créations (B-080, B-081).
 - Message technique à la place de la vraie erreur dans le studio (B-087), pièce du Drop qui remplaçait le choix (B-088).
+- Une personne bloquée disparaît aussitôt des alertes et des listes déjà chargées (B-089).
 
 ## [0.8.0-beta.1] — 2026-12-26 · audit et stabilisation avant la bêta privée (D-062, D-063)
 

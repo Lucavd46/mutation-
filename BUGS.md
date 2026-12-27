@@ -58,7 +58,7 @@
 | B-054 | apps/mobile | Petit écran : formulaire envoyé vide depuis le bas, l'e-mail hors écran n'était pas signalé | tests 24/12 | corrigé (inscription et import) |
 | B-055 | apps/mobile | « Tenue supprimée. » jamais affiché depuis l'arbre ; cœur du fil coupé en 360×640 | tests 24/12 | corrigé |
 | B-056 | apps/mobile | Paysage : catalogue du studio hors de l'écran | tests 24/12 | contourné : application en portrait (D-048) |
-| B-057 | apps/mobile | 360×640, pièce sélectionnée : un tiers du canvas visible. Message du bas pouvant couvrir IMPORTER UNE PIÈCE pendant 4 s | tests 24/12 | amélioré le 26/12 (D-066) : commandes compactes, grille repoussée. À revoir sur Android. Avant : Capture Android en vrai 360×616 le 26/12 : le canvas du studio reste très petit |
+| B-057 | apps/mobile | 360×640, pièce sélectionnée : un tiers du canvas visible. Message du bas pouvant couvrir IMPORTER UNE PIÈCE pendant 4 s | tests 24/12 | amélioré le 26/12 (D-066) : commandes compactes, mode agrandi. Revu sur l'émulateur Android le 27/12 : pièce sélectionnée, la tenue entière reste visible ; faire défiler le catalogue pousse encore le haut de la tenue hors de l'écran. Reste ouvert, mineur. Avant : Capture Android en vrai 360×616 le 26/12 : le canvas du studio reste très petit |
 | B-059 | apps/mobile | Drop : le fil gardait le Drop en mémoire, la page s'ouvrait avec d'anciens chiffres | tests 25/12 | corrigé : relu à l'ouverture |
 | B-060 | apps/api | Calcul de la chaîne du Drop à 519 ms (p95) avec 1 000 participations, mauvais plan PostgreSQL | mesure 25/12 | corrigé avant livraison : 30 ms |
 | B-061 | apps/api | Le récapitulatif d'un Drop recule si l'auteur d'une participation la supprime après coup | conception 25/12 | accepté (D-053) |

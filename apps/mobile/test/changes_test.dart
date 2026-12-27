@@ -132,6 +132,20 @@ void main() {
     await end(t);
   });
 
+  testWidgets('Personne bloquée depuis cet appareil, réseau coupé juste après : ni carte, ni ligne, ni nom (B-089)', (t) async {
+    final api = await _boot(t, _Api()..cards = [_change([_branch(_short)])]);
+    expect(find.textContaining('@eden'), findsOneWidget);
+    api.offline = true;
+    final blocked = ProviderScope.containerOf(t.element(find.byType(MutationApp))).read(blockedUserProvider.notifier);
+    blocked.set('u-eden');
+    await settle(t);
+    expect(find.textContaining('@eden'), findsNothing);
+    blocked.set('u-lou');
+    await settle(t);
+    expect(find.textContaining('@lou'), findsNothing);
+    await end(t);
+  });
+
   testWidgets('Quitter les alertes puis revenir : ce qui a été vu ne revient pas, une liste vide reste calme', (t) async {
     final api = await _boot(t, _Api()..cards = [_change([_branch(_short)])]);
     await tap(t, 'changes.piece.open');

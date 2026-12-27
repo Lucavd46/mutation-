@@ -31,6 +31,7 @@ class PagedOutfits extends AsyncNotifier<OutfitPages> {
   Future<OutfitPages> build() async {
     final account = ref.watch(accountIdProvider);
     ref.listen(deletedOutfitProvider, (_, id) { if (id != null) remove(id); });
+    ref.listen(blockedUserProvider, (_, id) { if (id != null) _removeWhere((o) => o.author?.id == id); });
     if (personal && account == null) return const OutfitPages([], null);
     final (items, next) = await load(ref.read(apiProvider), null);
     return OutfitPages(items, next);
@@ -58,10 +59,12 @@ class PagedOutfits extends AsyncNotifier<OutfitPages> {
     }
   }
 
-  void remove(String id) {
+  void remove(String id) => _removeWhere((o) => o.id == id);
+
+  void _removeWhere(bool Function(Outfit) test) {
     final cur = state.value;
     if (cur == null || state.isLoading) return;
-    state = AsyncData(OutfitPages([for (final o in cur.items) if (o.id != id) o], cur.next, loading: cur.loading, error: cur.error));
+    state = AsyncData(OutfitPages([for (final o in cur.items) if (!test(o)) o], cur.next, loading: cur.loading, error: cur.error));
   }
 }
 

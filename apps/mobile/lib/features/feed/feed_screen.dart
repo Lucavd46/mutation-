@@ -112,6 +112,7 @@ class _FeedState extends ConsumerState<FeedScreen> {
   @override
   Widget build(BuildContext context) {
     ref.listen(feedVersionProvider, (_, _) => _load(reset: true));
+    ref.listen(blockedUserProvider, (_, id) { if (id != null) _removeWhere((o) => o.author?.id == id); });
     ref.listen(deletedOutfitProvider, (_, id) => _removeWhere((o) => o.id == id));
     if (widget.dailyDrop) return _body();
     final loggedIn = ref.watch(sessionProvider).value != null;

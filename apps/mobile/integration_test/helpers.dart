@@ -87,6 +87,9 @@ Future<void> tapTab(WidgetTester t, String name) async {
 Future<void> pickGarment(WidgetTester t, Map g) async {
   await tapTab(t, (g['family'] as String).toLowerCase());
   final tile = find.byKey(Key('garment.${g['id']}'));
+  // Petit écran : la page du studio défile aussi, la grille peut être sous la barre « Publier ».
+  await Scrollable.ensureVisible(t.element(find.byKey(const Key('builder.grid'))), alignment: 0);
+  await t.pump(const Duration(milliseconds: 300));
   await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
   // centre la tuile (sinon elle peut rester sous la barre « Publier »)
   await Scrollable.ensureVisible(t.element(tile), alignment: 0.5);
@@ -110,6 +113,18 @@ Future<String> mailTo(String email, String subject) async {
 /// Le code à 8 caractères d'un message « Ton code MUTATION ».
 String codeIn(String text) => RegExp(r'^[0-9A-Z]{4}-[0-9A-Z]{4}\r?$', multiLine: true).firstMatch(text)!.group(0)!.trim();
 
+/// Inscription complète depuis l'accueil, au clavier.
+Future<void> register(WidgetTester t, String handle, {String password = 'mot-de-passe-e2e'}) async {
+  await tapKey(t, 'welcome.register');
+  await typeKey(t, 'register.email', '$handle@test.invalid');
+  await typeKey(t, 'register.handle', handle);
+  await typeKey(t, 'register.password', password);
+  await typeKey(t, 'register.birth', '2003-04-12');
+  await t.testTextInput.receiveAction(TextInputAction.done);
+  for (final k in ['universe.workwear', 'terms', 'submit']) { await tapKey(t, 'register.$k', scroll: true); }
+  await pumpUntil(t, find.byKey(const Key('nav.1')), timeout: const Duration(minutes: 1));
+}
+
 /// Déconnexion depuis l'onglet PROFIL : réglages, puis confirmation.
 Future<void> logout(WidgetTester t) async {
   await tapKey(t, 'nav.2');
@@ -123,7 +138,8 @@ Future<void> logout(WidgetTester t) async {
 /// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
 /// [pixelRatio] : taille du PNG par rapport aux pixels physiques (0,5 par défaut, suffisant en CI).
 /// SHOTS_PREFIX : préfixe du nom de fichier (ex. `petit-`), pour enchaîner plusieurs formats sur le même collecteur.
-Future<void> shot(WidgetTester t, String name, {double pixelRatio = 0.5}) async {
+/// SHOTS_PLEIN=true : taille réelle de l'écran, pour une galerie.
+Future<void> shot(WidgetTester t, String name, {double pixelRatio = const bool.fromEnvironment('SHOTS_PLEIN') ? 1 : 0.5}) async {
   name = '${const String.fromEnvironment('SHOTS_PREFIX')}$name';
   const dir = String.fromEnvironment('SHOTS_DIR');
   const runner = bool.fromEnvironment('SHOTS_ON_RUNNER');
@@ -131,7 +147,9 @@ Future<void> shot(WidgetTester t, String name, {double pixelRatio = 0.5}) async 
   await t.pump(const Duration(milliseconds: 300));
   await t.runAsync(() async {
     final view = t.binding.renderViews.first;
-    final layer = view.debugLayer! as OffsetLayer;
+    // `debugLayer` est nul hors du mode debug : les APK de profil servent aux émulateurs sans accélération.
+    // ignore: invalid_use_of_protected_member
+    final layer = view.layer! as OffsetLayer;
     // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
     final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: pixelRatio);
     final png = await img.toByteData(format: ui.ImageByteFormat.png);

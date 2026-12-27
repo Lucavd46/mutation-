@@ -138,6 +138,15 @@ class DeletedOutfit extends Notifier<String?> {
 
 final deletedOutfitProvider = NotifierProvider<DeletedOutfit, String?>(DeletedOutfit.new);
 
+/// Dernière personne bloquée depuis cet appareil : fil, listes et alertes déjà affichés l'oublient aussitôt, même hors ligne (B-089).
+class BlockedUser extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String id) { state = null; state = id; }
+}
+
+final blockedUserProvider = NotifierProvider<BlockedUser, String?>(BlockedUser.new);
+
 /// Nombre de notifications non lues (badge de la barre du bas).
 class Unread extends Notifier<int> {
   @override

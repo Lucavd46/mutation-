@@ -3,4 +3,4 @@
 const kDefaultApiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:3000');
 
 /// Version affichée dans l'app ; un test vérifie qu'elle suit `pubspec.yaml`.
-const kAppVersion = '0.8.0-beta.1';
+const kAppVersion = '0.9.0-beta.1';

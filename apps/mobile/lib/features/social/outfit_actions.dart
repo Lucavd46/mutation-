@@ -162,9 +162,11 @@ Future<bool> confirmBlock(BuildContext context, WidgetRef ref, UserSummary u) as
       ],
     ),
   );
-  if (ok != true) return false;
+  if (ok != true || !context.mounted) return false;
+  final forget = ref.read(blockedUserProvider.notifier); // l'écran peut se fermer pendant l'envoi
   try {
     await ref.read(apiProvider).setBlock(u.id, true);
+    forget.set(u.id);
     if (context.mounted) _snack(context, '@${u.handle} est bloqué.');
     return true;
   } catch (e) {

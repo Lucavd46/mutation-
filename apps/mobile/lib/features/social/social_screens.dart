@@ -70,7 +70,7 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final shown = Visibility.of(context);
-    if (shown && !_shown && _items != null) _loadChanges();
+    if (shown && !_shown && _items != null) _load();
     _shown = shown;
   }
 
@@ -197,6 +197,16 @@ class _NotificationsState extends ConsumerState<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(blockedUserProvider, (_, id) {
+      if (id == null) return;
+      setState(() {
+        _items?.removeWhere((n) => n.actor?.id == id);
+        _changes = const []; // recomposées par le serveur, sans cette personne
+        _newer = const [];
+        _reading.clear();
+      });
+      _load(keep: true);
+    });
     ref.listen(unreadProvider, (prev, next) { if (prev != next) _load(keep: true); });
     final told = {for (final c in _changes) ...c.alertIds};
     final items = _items?.where((n) => !told.contains(n.id)).toList();

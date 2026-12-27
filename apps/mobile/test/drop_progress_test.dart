@@ -152,14 +152,14 @@ void main() {
       _Api(),
     );
     expect(find.byKey(const Key('canvas.tee')), findsOneWidget);
-    expect(find.text('DAILY DROP · COMPOSER'), findsOneWidget);
+    expect(find.text('Daily Drop · composer'), findsOneWidget);
   });
 
   testWidgets('XP totale, mission et badge du compte', (t) async {
     await _pump(t, const ProgressScreen(), _Api());
     expect(find.text('Encore 250 XP pour le niveau 3'), findsOneWidget);
     expect(find.text('Aujourd’hui · 50 / 400 XP'), findsOneWidget);
-    expect(find.text('TERMINÉE'), findsOneWidget);
+    expect(find.text('Terminée'), findsOneWidget);
     expect(find.text('Premier look'), findsOneWidget);
   });
 }

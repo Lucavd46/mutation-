@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mutation/widgets/ui.dart';
 import 'package:mutation/core/api.dart';
 import 'package:mutation/core/models.dart';
 import 'package:mutation/core/session.dart';
@@ -88,8 +89,9 @@ class _Api extends Api {
 
   // --- Drop
   int maxGeneration = 4;
+  int? visibleEnd; // dernier porteur que ce lecteur peut ouvrir
   String? entry;
-  List<DropRelay> relays = [
+  List<DropRelay> dropRelayList = [
     (outfit: Outfit.fromJson(_outfit('o4', 4, 's4')), reason: 'longest'),
     (outfit: Outfit.fromJson(_outfit('w', 1, 'mina')), reason: 'waiting'),
     (outfit: Outfit.fromJson(_outfit('o3', 3, 's3')), reason: 'longest'),
@@ -99,14 +101,14 @@ class _Api extends Api {
         'id': id, 'date': '2026-12-24', 'title': 'Jean baggy brut', 'status': status, 'serverNow': now, 'endsAt': '2026-12-25T18:00:00Z',
         'rootOutfit': _outfit('o0', 0, 'daily.drop'), 'imposedGarment': _jean, 'imposedPieceId': 'piece', 'participantsCount': 12,
         'myParticipationOutfitId': entry, 'myParticipationGeneration': entry == null ? null : 2,
-        'chain': {'generations': max + 1, 'maxGeneration': max, 'stylists': 12, 'endOutfitId': 'o$max'},
+        'chain': {'generations': max + 1, 'maxGeneration': max, 'stylists': 12, 'endOutfitId': 'o${visibleEnd ?? max}', 'endGeneration': visibleEnd ?? max},
       };
   @override
   Future<Map<String, dynamic>> currentDrop() async => _drop('drop', 'live', '2026-12-25T10:00:00Z', maxGeneration, entry);
   @override
   Future<Map<String, dynamic>> pastDrops({String? cursor, int? limit}) async => {'data': [?past], 'page': {'nextCursor': null}};
   @override
-  Future<List<DropRelay>> dropRelays(String dropId) async => relays;
+  Future<List<DropRelay>> dropRelays(String dropId) async => dropRelayList;
 
   @override
   Future<Outfit> outfit(String id) async => Outfit.fromJson(_outfit(id, 4, 's4'));
@@ -123,7 +125,7 @@ class _Api extends Api {
   @override
   Future<int> unreadCount() async => 1;
   @override
-  Future<void> markRead([List<String>? ids]) async {}
+  Future<void> markRead([List<String>? ids, DateTime? upTo]) async {}
 }
 
 AppNotification _news({bool record = true, String? handle = 'nadia', int count = 1, String type = 'piece_survival'}) => AppNotification.fromJson({
@@ -199,13 +201,13 @@ void main() {
     await _pump(t, api, '/piece/piece?through=o1');
     expect(api.calls, ['piece through=o1 cursor=null']);
     expect(find.text('Introduite par @s0 en G0'), findsOneWidget);
-    expect(find.text('5 GÉNÉRATIONS · 7 STYLISTES · 3 BRANCHES'), findsOneWidget);
+    expect(find.text('5 générations · 7 stylistes · 3 branches'), findsOneWidget);
     await _down(t, 'piece.step.2');
-    expect(find.descendant(of: _k('piece.step.2'), matching: find.text('TENUE MASQUÉE')), findsOneWidget);
+    expect(find.descendant(of: _k('piece.step.2'), matching: find.text('Tenue masquée')), findsOneWidget);
     await _down(t, 'piece.step.3');
-    expect(find.descendant(of: _k('piece.step.3'), matching: find.text('TENUE SUPPRIMÉE')), findsOneWidget);
+    expect(find.descendant(of: _k('piece.step.3'), matching: find.text('Tenue supprimée')), findsWidgets);
     await _down(t, 'piece.step.4');
-    expect(find.text('DERNIER PORTEUR'), findsOneWidget);
+    expect(find.text('Dernier porteur'), findsOneWidget);
     expect(find.text('Portée en dernier par @s4'), findsOneWidget);
     await _tap(t, 'piece.relay');
     expect(find.text('ICI /mutate/o4?keep=jean'), findsOneWidget);
@@ -276,13 +278,13 @@ void main() {
     await t.scrollUntilVisible(_k('piece.step.24'), 400, maxScrolls: 100, scrollable: find.descendant(of: _k('piece.scroll'), matching: find.byType(Scrollable)).first);
     expect(api.calls.where((c) => c.contains('cursor=null')), hasLength(1));
     expect(api.calls.where((c) => !c.contains('cursor=null')), ['piece through=null cursor=10', 'piece through=null cursor=20']);
-    expect(find.text('DERNIER PORTEUR'), findsOneWidget);
+    expect(find.text('Dernier porteur'), findsOneWidget);
   });
 
   testWidgets('Replay : la pièce ne bouge pas, tous les porteurs passent ; arrêt au résultat d’un Drop', (t) async {
     final api = _Api()..pageSize = 2;
     await _pump(t, api, '/piece/piece/replay?through=o4');
-    expect(find.text('G0 → G4 · 5 GÉNÉRATIONS'), findsOneWidget);
+    expect(find.text('G0 → G4 · 5 générations'), findsOneWidget);
     Rect hero() => t.getRect(find.byWidgetPredicate((w) => w is FlatLayPiece && w.highlight));
     final before = hero();
     await _tap(t, 'dna.play');
@@ -290,14 +292,14 @@ void main() {
     expect(find.text('G1  /  @s1'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 1550));
     expect(find.text('G2  /  Styliste masqué'), findsOneWidget);
-    expect(find.text('TENUE MASQUÉE'), findsOneWidget);
+    expect(find.text('Tenue masquée'), findsOneWidget);
     await t.pump(const Duration(milliseconds: 400));
     expect(hero(), before);
     await t.pump(const Duration(milliseconds: 3000));
     await t.pumpAndSettle();
     expect(find.text('G4  /  @s4'), findsOneWidget);
     await _pump(t, _Api(), '/piece/piece/replay?through=o4&max=1');
-    expect(find.text('G0 → G1 · 2 GÉNÉRATIONS'), findsOneWidget);
+    expect(find.text('G0 → G1 · 2 générations'), findsOneWidget);
     await _pump(t, _Api()..steps = [_step(0)], '/piece/piece/replay');
     expect(_k('dna.play'), findsNothing); // rien à rejouer
   });
@@ -311,7 +313,7 @@ void main() {
   testWidgets('Alerte de pièce : ouvre sa vie, au bon porteur', (t) async {
     final api = _Api()..news = [_news(count: 4)];
     await _pump(t, api, '/alertes');
-    expect(find.textContaining('4 STYLISTES · VOIR SA VIE'), findsOneWidget);
+    expect(find.textContaining('4 stylistes · voir sa vie'), findsOneWidget);
     await _tap(t, 'notif.piece_survival.0');
     expect(api.calls.last, 'piece through=o4 cursor=null');
   });
@@ -329,17 +331,17 @@ void main() {
 
   testWidgets('Studio ouvert par un relais : la pièce est déjà gardée, on peut encore en changer', (t) async {
     await _pump(t, _Api(), '/builder');
-    expect(find.text('GARDE UNE PIÈCE'), findsNothing);
+    expect(find.text('Garde une pièce'), findsNothing);
     expect(_k('builder.grid'), findsOneWidget);
     expect(_k('canvas.jean'), findsOneWidget);
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    expect(find.text('GARDE UNE PIÈCE'), findsOneWidget);
+    expect(find.text('Garde une pièce'), findsOneWidget);
   });
 
   testWidgets('Drop : deux départs, trois relais, participation envoyée au Drop', (t) async {
     await _pump(t, _Api(), '/drop');
-    expect(find.text('CHAÎNE LA PLUS LONGUE\u00a0:\u00a0G4\n12 STYLISTES'), findsOneWidget);
+    expect(find.text('Chaîne la plus longue\u00a0:\u00a0G4\n12 stylistes'), findsOneWidget);
     expect(_k('drop.enter'), findsOneWidget);
     await _tap(t, 'drop.relay');
     expect(find.text('Chaîne la plus longue'), findsOneWidget);
@@ -355,7 +357,7 @@ void main() {
     expect(_k('drop.relay'), findsNothing);
     expect(_k('drop.enter'), findsOneWidget);
     expect(_k('drop.recap'), findsNothing);
-    await _pump(t, _Api()..relays = [], '/drop');
+    await _pump(t, _Api()..dropRelayList = [], '/drop');
     await _tap(t, 'drop.relay');
     expect(_k('relays.empty'), findsOneWidget);
     await t.tap(find.bySemanticsLabel('Partir de la racine').last);
@@ -368,8 +370,8 @@ void main() {
     final api = _Api();
     api.past = api._drop('hier', 'closed', '2026-12-26T10:00:00Z', 5, 'moi');
     await _pump(t, api, '/drop');
-    expect(find.text('HIER · JEAN BAGGY BRUT'), findsOneWidget);
-    expect(find.text('LA PIÈCE A TENU 6 GÉNÉRATIONS'), findsOneWidget);
+    expect(find.text('Hier · Jean baggy brut'), findsOneWidget);
+    expect(find.text('La pièce a tenu 6 générations'), findsOneWidget);
     await _tap(t, 'drop.recap.replay');
     expect(_router.routerDelegate.currentConfiguration.last.matchedLocation, '/piece/piece/replay');
     expect(api.calls.last, 'piece through=o5 cursor=null');
@@ -381,9 +383,26 @@ void main() {
     final old = _Api();
     old.past = old._drop('vieux', 'closed', '2026-12-28T10:00:00Z', 0, null);
     await _pump(t, old, '/drop');
-    expect(find.text('LE 24/12/2026 · JEAN BAGGY BRUT'), findsOneWidget);
-    expect(find.text('PERSONNE N\'A GARDÉ LA PIÈCE'), findsOneWidget);
+    expect(find.text('Le 24/12/2026 · Jean baggy brut'), findsOneWidget);
+    expect(find.text('Personne n\'a gardé la pièce'), findsOneWidget);
     expect(_k('drop.recap.replay'), findsNothing);
+    await t.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Carte « Hier » : le bilan reste collectif, la relecture s’arrête au dernier porteur consultable (B-080)', (t) async {
+    final api = _Api()..visibleEnd = 2;
+    api.past = api._drop('hier', 'closed', '2026-12-26T10:00:00Z', 5, null);
+    await _pump(t, api, '/drop');
+    expect(find.text('La pièce a tenu 6 générations'), findsOneWidget);
+    await _tap(t, 'drop.recap.replay');
+    expect(api.calls.last, 'piece through=o2 cursor=null');
+    expect(find.textContaining('G5'), findsNothing);
+    _router.pop();
+    await t.pumpAndSettle();
+    final hidden = _Api()..visibleEnd = 0;
+    hidden.past = hidden._drop('hier', 'closed', '2026-12-26T10:00:00Z', 5, null);
+    await _pump(t, hidden, '/drop');
+    expect(_k('drop.recap.replay'), findsNothing); // rien à revoir
     await t.pumpWidget(const SizedBox.shrink());
   });
 
@@ -408,7 +427,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
     expect(api.calls, ['piece through=o4 cursor=null', 'piece through=null cursor=5']);
-    String gen() => t.widget<Text>(_k('feed.generation')).data!;
+    String gen() => t.widget<MuTag>(_k('feed.generation')).text;
     await t.fling(find.byType(OutfitCard), const Offset(300, 0), 1200);
     await t.pumpAndSettle();
     expect(gen(), 'G3');
@@ -455,7 +474,7 @@ void main() {
       expect(t.takeException(), isNull);
       for (var i = 0; i < 6; i++) { await t.tap(_k('ribbon.next')); await t.pumpAndSettle(); }
       expect(t.takeException(), isNull);
-      expect(t.widget<Text>(_k('feed.generation')).data, 'G10');
+      expect(t.widget<MuTag>(_k('feed.generation')).text, 'G10');
     });
   }
 }

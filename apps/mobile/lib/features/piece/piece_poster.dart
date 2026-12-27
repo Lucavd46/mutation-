@@ -28,13 +28,13 @@ class PiecePosterScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final branch = pieceBranchProvider((id: pieceId, through: through, max: null));
     return Scaffold(
-      appBar: AppBar(title: Text('AFFICHE', style: MuText.mono.copyWith(color: MuColors.cobaltText))),
+      appBar: AppBar(title: Text('Affiche', style: MuText.h2)),
       body: SafeArea(
         child: switch (ref.watch(branch)) {
-          AsyncData(value: (final life, _)) when !life.exportable => const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Cette pièce vient d\'un dressing privé : elle n\'a pas d\'affiche.', textAlign: TextAlign.center, style: MuText.body))),
+          AsyncData(value: (final life, _)) when !life.exportable => Center(child: Padding(padding: EdgeInsets.all(MuSpace.xl), child: Text('Cette pièce vient d\'un dressing privé : elle n\'a pas d\'affiche.', textAlign: TextAlign.center, style: MuText.body))),
           AsyncData(value: (final life, final steps)) => Poster(filename: 'mutation-${life.lineageCode ?? 'piece'}.png', child: _Sheet(life: life, wearers: posterWearers(steps))),
           AsyncError(:final error) => Center(child: RetryMessage(error, onRetry: () => ref.invalidate(branch))),
-          _ => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
+          _ => const Center(child: CircularProgressIndicator()),
         },
       ),
     );
@@ -54,8 +54,8 @@ class _Sheet extends ConsumerWidget {
               child: AspectRatio(
                 aspectRatio: .78,
                 child: Stack(fit: StackFit.expand, children: [
-                  FlatLay(pieces: n.pieces, placements: n.placements, compact: true, marks: false),
-                  Align(alignment: Alignment.topLeft, child: ColoredBox(color: MuColors.bg, child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1), child: Text(genLabel(n.generation), style: MuText.monoSm.copyWith(color: MuColors.tx))))),
+                  FlatLay(pieces: n.pieces, placements: n.placements, compact: true),
+                  Align(alignment: Alignment.topLeft, child: ColoredBox(color: MuColors.bg, child: Padding(padding: const EdgeInsets.symmetric(horizontal: MuSpace.xs, vertical: 1), child: Text(genLabel(n.generation), style: MuText.caption.copyWith(color: MuColors.tx))))),
                 ]),
               ),
             ),
@@ -66,15 +66,15 @@ class _Sheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final left = (wearers.length / 2).ceil(), g = life.garment;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text('MUTATION   /   SURVIVOR', style: MuText.mono.copyWith(color: MuColors.tx)),
+      const Align(alignment: Alignment.centerLeft, child: MuMark(word: true, height: 20)),
       const SizedBox(height: 10),
-      SizedBox(height: 42, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(g.name.toUpperCase(), style: MuText.d2))),
+      SizedBox(height: 42, child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(g.name, style: MuText.d2))),
       const SizedBox(height: 10),
       Expanded(
         child: Stack(children: [
           const Positioned.fill(child: FlatLayBackground()),
           Padding(
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(MuSpace.sm),
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               _column(wearers.take(left).toList()),
               Expanded(
@@ -95,12 +95,12 @@ class _Sheet extends ConsumerWidget {
       ),
       const SizedBox(height: 10),
       Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text('${life.generations}', style: MuText.hero.copyWith(color: MuColors.acc)),
+        Text('${life.generations}', style: MuText.hero.copyWith(color: MuColors.ink)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(life.generations > 1 ? 'GÉNÉRATIONS' : 'GÉNÉRATION', style: MuText.d3),
-            Text('${life.stylists} STYLISTE${life.stylists > 1 ? 'S' : ''}${life.lineageCode == null ? '' : ' · ${life.lineageCode}'}', key: const Key('poster.stats'), style: MuText.mono.copyWith(color: MuColors.tx)),
+            Text(life.generations > 1 ? 'Générations' : 'Génération', style: MuText.d3),
+            Text('${life.stylists} styliste${life.stylists > 1 ? 's' : ''}${life.lineageCode == null ? '' : ' · ${life.lineageCode}'}', key: const Key('poster.stats'), style: MuText.label.copyWith(color: MuColors.tx)),
           ]),
         ),
       ]),

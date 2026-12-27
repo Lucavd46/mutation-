@@ -24,6 +24,14 @@ class Transmission {
   final List<LineageNode> steps;
   /// Identité de la pièce transmise ; nulle avec un ancien serveur.
   String? get originId => steps.last.pieces.where((p) => p.garment.id == garment.id).firstOrNull?.originId;
+  /// « Introduite par @lou, gardée par @eden et @noa. »
+  String get story {
+    String who(LineageNode n) => n.author == null ? 'un styliste masqué' : '@${n.author!.handle}';
+    final keepers = [for (final n in steps.skip(1)) who(n)];
+    final list = keepers.length > 3 ? '${keepers.take(2).join(', ')} et ${keepers.length - 2} autres'
+        : keepers.length > 1 ? '${keepers.take(keepers.length - 1).join(', ')} et ${keepers.last}' : keepers.firstOrNull ?? '';
+    return 'Introduite par ${who(steps.first)}, gardée par $list.';
+  }
   String get span => 'G${steps.first.generation} → G${steps.last.generation}';
 }
 

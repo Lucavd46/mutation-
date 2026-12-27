@@ -10,6 +10,7 @@ import 'package:mutation/core/session.dart';
 import 'package:mutation/core/theme.dart';
 import 'package:mutation/features/auth/confirm_screen.dart';
 import 'builder_screen_test.dart' show loadFonts;
+import 'open_feed.dart';
 
 Map<String, dynamic> _user(String h) => {'id': 'u-$h', 'handle': h, 'displayName': h, 'level': 1, 'rank': 'rookie'};
 
@@ -91,6 +92,7 @@ Future<_Api> _toCode(WidgetTester t, {Size size = const Size(411, 891), double t
   await t.pumpWidget(ProviderScope(retry: networkRetry, overrides: [apiProvider.overrideWithValue(api)], child: const MutationApp()));
   await _settle(t);
   await _tap(t, 'welcome.explore');
+  await openFeed(t);
   await _tap(t, 'feed.mutate.o1');
   await t.enterText(_k('register.email'), 'neo@test.invalid');
   await t.enterText(_k('register.handle'), 'neo');
@@ -130,6 +132,7 @@ void main() {
     expect(_k('keep.o1-g0'), findsOneWidget);
     ProviderScope.containerOf(t.element(find.byType(MutationApp))).read(routerProvider).pop();
     await _settle(t);
+    await openFeed(t);
     expect(_k('feed.mutate.o1'), findsOneWidget);
     expect(_k('register.email'), findsNothing);
     await _end(t);
@@ -168,16 +171,16 @@ void main() {
 
   testWidgets('Renvoi : délai affiché, bouton inactif jusqu\'au bout, puis nouveau code', (t) async {
     final api = await _alone(t, _aged(Duration.zero));
-    expect(find.textContaining(RegExp(r'RENVOYER UN CODE DANS (60|5\d) S')), findsOneWidget);
+    expect(find.textContaining(RegExp(r'Renvoyer un code dans (60|5\d) s')), findsOneWidget);
     await _tap(t, 'confirm.resend');
     expect(api.calls, isEmpty);
     await _end(t);
     final ready = await _alone(t, _aged(const Duration(seconds: 61)));
-    expect(find.text('RENVOYER UN CODE'), findsOneWidget);
+    expect(find.text('Renvoyer un code'), findsOneWidget);
     await _tap(t, 'confirm.resend');
     expect(ready.calls, ['resend neo@test.invalid']);
     expect(find.textContaining('Nouveau code demandé'), findsOneWidget);
-    expect(find.textContaining('RENVOYER UN CODE DANS'), findsOneWidget);
+    expect(find.textContaining('Renvoyer un code dans'), findsOneWidget);
     await _end(t);
   });
 

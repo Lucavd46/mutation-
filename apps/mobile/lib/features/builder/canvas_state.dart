@@ -4,9 +4,9 @@ import '../../widgets/garment_layout.dart';
 export '../../widgets/garment_layout.dart' show LayoutTemplate, autoLayout;
 
 String templateLabel(LayoutTemplate t) => switch (t) {
-      LayoutTemplate.flatLay => 'FLAT LAY',
-      LayoutTemplate.column => 'COLONNE',
-      LayoutTemplate.stacked => 'SUPERPOSÉ',
+      LayoutTemplate.flatLay => 'Flat lay',
+      LayoutTemplate.column => 'Colonne',
+      LayoutTemplate.stacked => 'Superposé',
     };
 
 /// Bornes des transforms (cohérentes avec `Placement.toItemJson`, contrat `Transform`).
@@ -123,7 +123,8 @@ class CanvasModel {
     p.y += c.dy.clamp(CanvasBounds.minPos, CanvasBounds.maxPos) - c.dy;
   }
 
-  void add(Garment g, {bool record = true}) {
+  /// [at] : place exacte à reprendre (pièce gardée, posée comme sur la tenue d'origine).
+  void add(Garment g, {bool record = true, Placement? at}) {
     if (contains(g.id)) return;
     if (record) checkpoint();
     final all = [...garments, g];
@@ -140,7 +141,28 @@ class CanvasModel {
       }
       _items.add(fresh);
     }
+    if (at != null) {
+      _find(g.id)!
+        ..x = at.x
+        ..y = at.y
+        ..scale = at.scale.clamp(CanvasBounds.minScale, CanvasBounds.maxScale)
+        ..rotation = at.rotation;
+      customized = true;
+    }
   }
+
+  /// Pose un look entier : les pièces communes gardent leur place, les autres prennent celle du modèle.
+  /// Une seule étape d'annulation.
+  bool applyLook(List<Garment> pieces) => attempt(() {
+        final ids = {for (final g in pieces) g.id};
+        for (final g in garments) {
+          if (!ids.contains(g.id)) remove(g.id, record: false);
+        }
+        for (final g in pieces) {
+          add(g, record: false);
+        }
+        selectedId = null;
+      });
 
   static int _layer(Garment g) => const [Family.bottom, Family.top, Family.outerwear, Family.footwear, Family.accessory].indexOf(g.family);
 
@@ -230,6 +252,9 @@ class CanvasModel {
           p.rotation = r.abs() < 4 ? 0 : r;
         }
       });
+
+  /// Milieu de la partie visible au milieu de la largeur : la hauteur, la taille et l'angle ne bougent pas.
+  bool center(String id) => _change(id, (p) => p.x += 0.5 - visibleBounds(p).center.dx);
 
   bool setScale(String id, double s) => _change(id, (p) => p.scale = s.clamp(CanvasBounds.minScale, CanvasBounds.maxScale));
 

@@ -1,6 +1,8 @@
 # BRANDING — MUTATION
 
 > Agent 03 · Direction artistique · Phase 1 · 18/12/2026
+> **Historique.** La direction en vigueur est D-072 (27/12/2026) : `apps/mobile/lib/core/theme.dart` et `docs/brand/`.
+
 > Statut : proposition à arbitrer par le CTO / fondateur. Rien n'est publié à l'extérieur.
 > Contenu : plateforme de marque, noms, logo, **3 directions artistiques prêtes à prototyper**, photo, signatures graphiques, interdits, recommandation.
 

@@ -100,7 +100,6 @@ class _PieceState extends ConsumerState<PieceScreen> {
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
       builder: (_) => _Heirs(
         pieceId: widget.pieceId, outfitId: _steps[index].node.id,
         shown: index + 1 < _steps.length ? _steps[index + 1].node.id : null,
@@ -122,9 +121,9 @@ class _PieceState extends ConsumerState<PieceScreen> {
     ref.listen(feedVersionProvider, (_, _) => _load());
     final p = _life;
     return Scaffold(
-      appBar: AppBar(title: Text('LA VIE D\'UNE PIÈCE', style: MuText.mono.copyWith(color: MuColors.cobaltText))),
+      appBar: AppBar(title: Text('La vie d\'une pièce', style: MuText.h2)),
       body: p == null
-          ? Center(child: _error == null ? const CircularProgressIndicator(color: MuColors.acc) : RetryMessage(_error!, onRetry: _load))
+          ? Center(child: _error == null ? const CircularProgressIndicator() : RetryMessage(_error!, onRetry: _load))
           : CustomScrollView(
               key: const Key('piece.scroll'),
               controller: _scroll,
@@ -136,9 +135,9 @@ class _PieceState extends ConsumerState<PieceScreen> {
                     if (i >= _steps.length - 5 && _cursor != null && !_more && _moreError == null) scheduleMicrotask(_next);
                     if (i == _steps.length) {
                       return Padding(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(MuSpace.xl),
                         child: _moreError == null
-                            ? const Center(child: CircularProgressIndicator(color: MuColors.acc))
+                            ? const Center(child: CircularProgressIndicator())
                             : MuButton('Suite indisponible · Réessayer', key: const Key('piece.more'), primary: false, onPressed: _next),
                       );
                     }
@@ -172,48 +171,39 @@ class _Header extends ConsumerWidget {
     final intro = 'G${life.introducedIn}';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SizedBox(
-        height: (MediaQuery.sizeOf(context).height * .3).clamp(190, 300),
+        height: (MediaQuery.sizeOf(context).height * .36).clamp(210, 360),
         child: Stack(children: [
           const Positioned.fill(child: FlatLayBackground()),
-          const Positioned.fill(child: FlatLayMarks()),
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: LayoutBuilder(builder: (_, c) => GarmentImage(
-                      url: g.imagePath == null ? null : ref.watch(apiProvider).imageUrl(g.imagePath!),
-                      side: c.maxWidth, shadow: true, label: g.name,
-                      fallback: Center(child: Text(g.name, textAlign: TextAlign.center, style: MuText.monoSm)),
-                    )),
-              ),
-            ),
-          ),
+          // Photo 2D : une ombre de contact, jamais de fausse rotation.
+          Positioned.fill(child: GarmentShot(
+            garment: g, url: g.imagePath == null ? null : ref.watch(apiProvider).imageUrl(g.imagePath!), shadow: true, label: g.name, padding: 0.09,
+            fallback: Center(child: Text(g.name, textAlign: TextAlign.center, style: MuText.caption)),
+          )),
         ]),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
+        padding: const EdgeInsets.fromLTRB(MuSpace.lg, 14, MuSpace.lg, 20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Semantics(header: true, child: Text(g.name.toUpperCase(), key: const Key('piece.name'), style: MuText.d2)),
+          Semantics(header: true, child: Text(g.name, key: const Key('piece.name'), style: MuText.d1)),
           const SizedBox(height: 8),
           Text(life.introducedBy == null ? 'Introduite en $intro' : 'Introduite par @${life.introducedBy!.handle} en $intro', style: MuText.body),
           const SizedBox(height: 4),
           Text(
             [
-              '${life.generations} GÉNÉRATION${life.generations > 1 ? 'S' : ''}',
-              '${life.stylists} STYLISTE${life.stylists > 1 ? 'S' : ''}',
-              if (life.branches > 1) '${life.branches} BRANCHES',
+              '${life.generations} génération${life.generations > 1 ? 's' : ''}',
+              '${life.stylists} styliste${life.stylists > 1 ? 's' : ''}',
+              if (life.branches > 1) '${life.branches} branches',
             ].join(' · '),
             key: const Key('piece.stats'),
-            style: MuText.mono.copyWith(color: MuColors.acc),
+            style: MuText.label.copyWith(color: MuColors.ink),
           ),
           if (life.generations > 1) ...[
             const SizedBox(height: 14),
             Row(children: [
-              Expanded(child: MuButton('Revoir sa vie', key: const Key('piece.replay'), primary: false, icon: Icons.play_arrow, onPressed: onReplay)),
+              Expanded(child: MuButton('Revoir sa vie', key: const Key('piece.replay'), primary: false, icon: MuIcons.play, onPressed: onReplay)),
               if (life.exportable) ...[
                 const SizedBox(width: 8),
-                Expanded(child: MuButton('Affiche', key: const Key('piece.poster'), primary: false, icon: Icons.image_outlined, onPressed: onPoster)),
+                Expanded(child: MuButton('Affiche', key: const Key('piece.poster'), primary: false, icon: MuIcons.image, onPressed: onPoster)),
               ],
             ]),
           ],
@@ -233,19 +223,19 @@ class _StepTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final n = step.node;
-    final note = first ? 'INTRODUITE ICI' : last ? 'DERNIER PORTEUR' : null;
-    final gen = Text(genLabel(n.generation), style: MuText.d3.copyWith(color: focus ? MuColors.acc : MuColors.tx));
+    final note = first ? 'Introduite ici' : last ? 'Dernier porteur' : null;
+    final gen = Text(genLabel(n.generation), style: MuText.d3.copyWith(color: focus ? MuColors.ink : MuColors.tx));
     return Stack(children: [
       // Le fil de la lignée, continu d'un porteur à l'autre.
-      Positioned(left: 27, top: first ? 24 : 0, bottom: last ? null : 0, height: last ? 24 : null, width: 2, child: const ColoredBox(color: MuColors.cobalt)),
+      Positioned(left: 27, top: first ? 24 : 0, bottom: last ? null : 0, height: last ? 24 : null, width: 1.5, child: ColoredBox(color: MuColors.line2)),
       Padding(
-        padding: const EdgeInsets.fromLTRB(0, 0, 16, 16),
+        padding: const EdgeInsets.fromLTRB(0, 0, MuSpace.lg, MuSpace.lg),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
             width: 56,
             child: Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Center(child: ColoredBox(color: MuColors.bg, child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: gen))),
+              child: Center(child: ColoredBox(color: MuColors.bg, child: Padding(padding: const EdgeInsets.symmetric(vertical: MuSpace.xs), child: gen))),
             ),
           ),
           Expanded(
@@ -260,11 +250,11 @@ class _StepTile extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     DecoratedBox(
                       position: DecorationPosition.foreground,
-                      decoration: BoxDecoration(border: Border.all(color: focus ? MuColors.acc : MuColors.line2, width: focus ? 2 : 1)),
-                      child: AspectRatio(aspectRatio: 1.15, child: PieceFrame(pieceId: life.id, garment: life.garment, node: n)),
+                      decoration: BoxDecoration(border: Border.all(color: focus ? MuColors.acc : Colors.transparent, width: 2), borderRadius: MuRadius.card),
+                      child: ClipRRect(borderRadius: MuRadius.card, child: AspectRatio(aspectRatio: 1.15, child: PieceFrame(pieceId: life.id, garment: life.garment, node: n))),
                     ),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: MuSpace.sm),
                       child: Row(children: [
                         Expanded(child: Text(wearerName(n), maxLines: 1, overflow: TextOverflow.ellipsis, style: n.author == null ? MuText.sm : MuText.h2)),
                         if (note != null) MuTag(note),
@@ -278,7 +268,7 @@ class _StepTile extends StatelessWidget {
                   key: Key('piece.fork.${n.generation}'),
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48), padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
                   onPressed: onFork,
-                  icon: const Icon(Icons.call_split, color: MuColors.cobaltText),
+                  icon: Icon(MuIcons.mutate, color: MuColors.tx2),
                   label: Text('${step.heirs} stylistes l\'ont gardée ici', style: MuText.body.copyWith(decoration: TextDecoration.underline)),
                 ),
             ]),
@@ -313,11 +303,11 @@ class _RelayBar extends ConsumerWidget {
             _ => 'Sa dernière tenue est réservée : elle ne peut pas être reprise.',
           };
     return DecoratedBox(
-      decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line2))),
+      decoration: BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line2))),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+          padding: const EdgeInsets.fromLTRB(MuSpace.lg, 10, MuSpace.lg, MuSpace.md),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (p.endAuthor != null)
               Text('Portée en dernier par ${mine ? 'toi' : '@${p.endAuthor!.handle}'}', key: const Key('piece.end'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.body),
@@ -376,9 +366,9 @@ class _HeirsState extends ConsumerState<_Heirs> {
   Widget build(BuildContext context) => SafeArea(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.sm),
           children: [
-            const Text('CHOISIR UNE BRANCHE', style: MuText.d3),
+            Text('Choisir une branche', style: MuText.d3),
             const SizedBox(height: 8),
             for (final h in _items)
               ListTile(
@@ -390,10 +380,10 @@ class _HeirsState extends ConsumerState<_Heirs> {
                   '${h.reaches > h.generation ? 'Continue jusqu\'en G${h.reaches}' : 'S\'arrête en G${h.generation}'}${h.outfitId == widget.shown ? ' · branche affichée' : ''}',
                   style: MuText.sm,
                 ),
-                trailing: Icon(h.outfitId == widget.shown ? Icons.check : Icons.arrow_forward, color: h.outfitId == widget.shown ? MuColors.acc : MuColors.tx2),
+                trailing: Icon(h.outfitId == widget.shown ? MuIcons.check : MuIcons.forward, color: h.outfitId == widget.shown ? MuColors.ink : MuColors.tx2),
                 onTap: () => Navigator.pop(context, h.outfitId == widget.shown ? null : h.outfitId),
               ),
-            if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator(color: MuColors.acc))),
+            if (_loading) const Padding(padding: EdgeInsets.all(MuSpace.xl), child: Center(child: CircularProgressIndicator())),
             if (_error != null) RetryMessage(_error!, onRetry: _load),
             if (!_loading && _error == null && _cursor != null) MuButton('Voir la suite', key: const Key('heirs.more'), primary: false, onPressed: _load),
           ],

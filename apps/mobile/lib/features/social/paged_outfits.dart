@@ -31,6 +31,7 @@ class PagedOutfits extends AsyncNotifier<OutfitPages> {
   Future<OutfitPages> build() async {
     final account = ref.watch(accountIdProvider);
     ref.listen(deletedOutfitProvider, (_, id) { if (id != null) remove(id); });
+    ref.listen(blockedUserProvider, (_, id) { if (id != null) _removeWhere((o) => o.author?.id == id); });
     if (personal && account == null) return const OutfitPages([], null);
     final (items, next) = await load(ref.read(apiProvider), null);
     return OutfitPages(items, next);
@@ -58,10 +59,12 @@ class PagedOutfits extends AsyncNotifier<OutfitPages> {
     }
   }
 
-  void remove(String id) {
+  void remove(String id) => _removeWhere((o) => o.id == id);
+
+  void _removeWhere(bool Function(Outfit) test) {
     final cur = state.value;
     if (cur == null || state.isLoading) return;
-    state = AsyncData(OutfitPages([for (final o in cur.items) if (o.id != id) o], cur.next, loading: cur.loading, error: cur.error));
+    state = AsyncData(OutfitPages([for (final o in cur.items) if (!test(o)) o], cur.next, loading: cur.loading, error: cur.error));
   }
 }
 
@@ -78,7 +81,7 @@ class OutfitGrid extends StatelessWidget {
 
   Widget _message(Object text, {VoidCallback? retry, (String, VoidCallback)? action}) => SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(MuSpace.xl),
           child: Column(children: [
             Text('$text', style: MuText.sm, textAlign: TextAlign.center),
             if (retry != null) ...[
@@ -93,7 +96,7 @@ class OutfitGrid extends StatelessWidget {
         ),
       );
 
-  static const _spinner = SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator(color: MuColors.acc))));
+  static const _spinner = SliverToBoxAdapter(child: Center(child: Padding(padding: EdgeInsets.all(MuSpace.xl), child: CircularProgressIndicator())));
 
   @override
   Widget build(BuildContext context) => pages.when(
@@ -107,9 +110,9 @@ class OutfitGrid extends StatelessWidget {
           }
           return SliverMainAxisGroup(slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(MuSpace.md, 0, MuSpace.md, MuSpace.xl),
                   sliver: SliverGrid.builder(
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 9 / 14),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.7),
                     itemCount: p.items.length,
                     itemBuilder: (context, i) {
                       if (i >= p.items.length - 4) more();
@@ -132,12 +135,16 @@ class OutfitGrid extends StatelessWidget {
             child: InkWell(
               key: Key('$keyPrefix.${o.id}'),
               onTap: () => context.push('/lineage/${o.id}'),
-              child: Container(
-                decoration: BoxDecoration(border: Border.all(color: MuColors.line)),
+              borderRadius: MuRadius.card,
+              child: Ink(
+                decoration: BoxDecoration(color: MuColors.support, borderRadius: MuRadius.card),
                 child: Stack(children: [
-                  Positioned.fill(top: 32, bottom: 30, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, marks: false)),
-                  Positioned(left: 8, top: 6, child: Text(genLabel(o.generation), style: MuText.d3.copyWith(color: o.generation > 0 ? MuColors.acc : MuColors.tx))),
-                  if (o.lineageCode != null) Positioned(left: 8, bottom: 6, child: MuTag(o.lineageCode!, color: MuColors.cobaltText)),
+                  Positioned.fill(left: 6, right: 6, top: 6, bottom: 34, child: FlatLay(pieces: o.pieces, placements: o.placements, compact: true, background: false, highlightInherited: false)),
+                  Positioned(left: 10, right: 10, bottom: 8, child: Row(children: [
+                    Text(genLabel(o.generation), style: MuText.h2.copyWith(color: MuColors.onSupport)),
+                    const Spacer(),
+                    if (o.lineageCode != null) Flexible(flex: 4, child: FittedBox(fit: BoxFit.scaleDown, child: MuTag(o.lineageCode!))),
+                  ])),
                 ]),
               ),
             ),
@@ -150,7 +157,7 @@ class OutfitGrid extends StatelessWidget {
               key: Key('$keyPrefix.remove.${o.id}'),
               tooltip: 'Retirer de la collection',
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const Icon(Icons.close, color: MuColors.tx),
+              icon: Icon(MuIcons.close, color: MuColors.tx),
               onPressed: () => onRemove!(o),
             ),
           ),

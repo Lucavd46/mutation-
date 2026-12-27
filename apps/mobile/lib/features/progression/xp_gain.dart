@@ -8,12 +8,12 @@ class XpGain {
   final int? level;
   final List<String> badges;
 
-  /// « +160 XP · NIVEAU 2 · BADGE PREMIER LOOK » ; null si rien n'a été gagné.
+  /// « +160 XP · Niveau 2 · Badge Premier look » ; null si rien n'a été gagné.
   String? get label {
     final parts = [
       if (xp > 0) '+$xp XP',
-      if (level != null) 'NIVEAU $level',
-      if (badges.isNotEmpty) '${badges.length > 1 ? 'BADGES' : 'BADGE'} ${badges.map((b) => b.toUpperCase()).join(', ')}',
+      if (level != null) 'Niveau $level',
+      if (badges.isNotEmpty) '${badges.length > 1 ? 'Badges' : 'Badge'} ${badges.join(', ')}',
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }

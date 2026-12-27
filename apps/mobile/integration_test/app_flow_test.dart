@@ -35,7 +35,7 @@ void main() {
     await typeKey(t, 'register.handle', handle);
     await typeKey(t, 'register.password', 'mot-de-passe-e2e');
     await typeKey(t, 'register.birth', '2003-04-12');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await submitText(t, TextInputAction.done);
     await tapKey(t, 'register.universe.workwear', scroll: true);
     await tapKey(t, 'register.universe.archive', scroll: true);
     await tapKey(t, 'register.terms', scroll: true);
@@ -76,7 +76,7 @@ void main() {
     };
     expect(candidates, isNotEmpty, reason: 'aucune tenue d\'un autre utilisateur à muter');
     // le fil de l'app a été chargé avant la publication : on le rafraîchit en tirant vers le bas
-    await pumpUntil(t, find.byKey(const Key('feed.pager')));
+    await openFeed(t);
     await t.fling(find.byKey(const Key('feed.pager')), const Offset(0, 600), 1500);
     // le rafraîchissement est terminé quand ma propre tenue est en tête du fil
     await pumpUntil(t, find.byKey(Key('feed.mutate.${mine.first['id']}')));
@@ -95,13 +95,13 @@ void main() {
     await t.pump(const Duration(seconds: 1)); // fin de l'animation de page
     await t.tap(mutateBtn);
     await t.pump(const Duration(milliseconds: 500));
-    if (find.text('GARDE UNE PIÈCE').evaluate().isEmpty) {
+    if (find.text('Garde une pièce').evaluate().isEmpty) {
       debugPrint('après tap MUTATE : snack=${find.byType(SnackBar).evaluate().map((e) => (e.widget as SnackBar).content).toList()}');
     }
 
     final parentMains = [for (final i in target['items'] as List) if (i['role'] == 'principal') i['garment'] as Map];
     final kept = parentMains.first;
-    await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+    await pumpUntil(t, find.text('Garde une pièce'));
     await tapKey(t, 'keep.${kept['id']}', scroll: true);
     final forbidden = {for (final g in parentMains) g['id'] as String};
     final keptFam = kept['family'] as String;
@@ -117,7 +117,7 @@ void main() {
     await tapKey(t, 'builder.publish');
     await pumpUntil(t, find.byKey(const Key('lineage.code')));
     debugPrint('ÉTAPE 3c arbre affiché');
-    expect(find.text(target['lineageCode'] as String), findsWidgets);
+    expect(find.textContaining(target['lineageCode'] as String), findsWidgets);
 
     debugPrint('ÉTAPE 4');
     // 4. Vérification côté serveur : l'enfant est bien dans la lignée de l'autre utilisateur
@@ -135,6 +135,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await tapKey(t, 'nav.2');
     await pumpUntil(t, find.byKey(const Key('profile.handle')));
-    expect(find.text('@$handle'.toUpperCase()), findsOneWidget);
+    expect(find.text('@$handle'), findsOneWidget);
   });
 }

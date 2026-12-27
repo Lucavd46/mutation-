@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma.service';
 import { Problem } from '../common/problem';
 import { Present } from '../common/present';
 import { LOGIN_FAILURES, RateLimiter } from '../common/rate-limit';
+import { retryOnConflict, TX } from '../common/retry';
 import { Mailer } from './mailer';
 import { mails } from './mails';
 
@@ -109,49 +110,77 @@ export class AuthService {
       const { count } = await this.db.user.updateMany({ where: { id: user.id, status: 'PENDING_DELETION', deletionScheduledFor: { gt: new Date() } }, data: { status: 'ACTIVE', deletionRequestedAt: null, deletionScheduledFor: null } });
       if (count && user.email) void this.mailer.send(mails.accountRestored(user.email));
     } else if (user.status !== 'ACTIVE') throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
-    return this.openSession(user.id, userAgent);
+    return this.openSession(user.id, userAgent, user.passwordHash!);
   }
 
-  /** Rotation du refresh token ; réutilisation d'un token déjà tourné ⇒ révocation de la famille. */
+  /**
+   * Rotation du refresh token ; réutilisation d'un token déjà tourné ⇒ révocation de la famille.
+   * Tout se passe sous le verrou du compte : la session suivante existe avant qu'un second essai ne révoque la famille (B-100).
+   */
   async refresh(refreshToken: string, userAgent?: string) {
-    const s = await this.db.session.findUnique({ where: { tokenHash: sha256(refreshToken) }, include: { user: { select: { status: true } } } });
-    if (!s || s.expiresAt < new Date()) throw new Problem(401, 'TOKEN_EXPIRED', 'Session expirée');
-    const revokeFamily = () => this.db.session.updateMany({ where: { familyId: s.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
-    if (s.user.status !== 'ACTIVE') {
-      await revokeFamily();
-      throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
-    }
-    // Prise atomique du jeton : deux rafraîchissements simultanés ne peuvent pas réussir tous les deux.
-    const claimed = await this.db.session.updateMany({
-      where: { id: s.id, revokedAt: null, replacedById: null },
-      data: { revokedAt: new Date(), lastUsedAt: new Date() },
+    const tokenHash = sha256(refreshToken);
+    const known = await this.db.session.findUnique({ where: { tokenHash }, select: { userId: true, expiresAt: true } });
+    if (!known || known.expiresAt < new Date()) throw new Problem(401, 'TOKEN_EXPIRED', 'Session expirée');
+    // Un refus est renvoyé, pas levé : lever annulerait la révocation.
+    const next = await this.underLock(known.userId, async (tx, account) => {
+      const s = await tx.session.findUnique({ where: { tokenHash } });
+      if (!s) return new Problem(401, 'TOKEN_EXPIRED', 'Session expirée');
+      const active = account?.status === 'ACTIVE';
+      if (!active || s.revokedAt || s.replacedById) {
+        await tx.session.updateMany({ where: { familyId: s.familyId, revokedAt: null }, data: { revokedAt: new Date() } });
+        return active ? new Problem(401, 'REFRESH_TOKEN_REUSED', 'Session révoquée') : new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
+      }
+      return this.newSession(tx, s.userId, userAgent, s);
     });
-    if (claimed.count !== 1) {
-      await revokeFamily();
-      throw new Problem(401, 'REFRESH_TOKEN_REUSED', 'Session révoquée');
-    }
-    return this.openSession(s.userId, userAgent, s);
+    if (next instanceof Problem) throw next;
+    return this.opened(known.userId, next);
   }
 
+  /** Tout l'appareil : un renouvellement qui arrive en même temps ne laisse pas de session ouverte. */
   async logout(refreshToken: string) {
-    await this.db.session.updateMany({ where: { tokenHash: sha256(refreshToken), revokedAt: null }, data: { revokedAt: new Date() } });
+    const s = await this.db.session.findUnique({ where: { tokenHash: sha256(refreshToken) }, select: { userId: true, familyId: true } });
+    if (s) await this.underLock(s.userId, (tx) => tx.session.updateMany({ where: { familyId: s.familyId, revokedAt: null }, data: { revokedAt: new Date() } }));
   }
 
-  async openSession(userId: string, userAgent?: string, previous?: { id: string; familyId: string }) {
+  /**
+   * `verifiedHash` : mot de passe contrôlé avant l'appel. S'il a changé entre-temps, ou si le compte vient d'être fermé,
+   * la connexion est refusée : elle échapperait sinon à la révocation déjà faite (B-100).
+   */
+  async openSession(userId: string, userAgent?: string, verifiedHash?: string) {
+    return this.opened(userId, await this.underLock(userId, (tx, account) => {
+      if (!account || (verifiedHash !== undefined && account.password_hash !== verifiedHash)) throw new Problem(401, 'INVALID_CREDENTIALS', 'E-mail ou mot de passe incorrect');
+      if (account.status !== 'ACTIVE') throw new Problem(403, 'ACCOUNT_SUSPENDED', 'Compte indisponible');
+      return this.newSession(tx, userId, userAgent);
+    }));
+  }
+
+  /** Changement de mot de passe et suppression écrivent d'abord cette ligne, puis révoquent : ils attendent, ou sont attendus. */
+  private underLock<T>(userId: string, run: (tx: Prisma.TransactionClient, account?: { status: string; password_hash: string | null }) => Promise<T>): Promise<T> {
+    return retryOnConflict(() => this.db.$transaction(async (tx) => {
+      const [account] = await tx.$queryRaw<{ status: string; password_hash: string | null }[]>`
+        SELECT status::text, password_hash FROM users WHERE id = ${userId}::uuid FOR NO KEY UPDATE`;
+      return run(tx, account);
+    }, TX));
+  }
+
+  private async newSession(tx: Prisma.TransactionClient, userId: string, userAgent?: string, previous?: { id: string; familyId: string }) {
+    const now = new Date();
     const refreshToken = randomBytes(32).toString('base64url');
-    const refreshExp = new Date(Date.now() + REFRESH_TTL_MS);
-    const session = await this.db.session.create({
-      data: { userId, familyId: previous?.familyId ?? randomUUID(), tokenHash: sha256(refreshToken), userAgent: userAgent?.slice(0, 200), expiresAt: refreshExp },
+    const expiresAt = new Date(now.getTime() + REFRESH_TTL_MS);
+    const { id } = await tx.session.create({
+      data: { userId, familyId: previous?.familyId ?? randomUUID(), tokenHash: sha256(refreshToken), userAgent: userAgent?.slice(0, 200), expiresAt }, select: { id: true },
     });
-    if (previous) {
-      await this.db.session.update({ where: { id: previous.id }, data: { replacedById: session.id } });
-    }
+    if (previous) await tx.session.update({ where: { id: previous.id }, data: { revokedAt: now, lastUsedAt: now, replacedById: id } });
+    await tx.user.update({ where: { id: userId }, data: { lastActiveAt: now } });
+    return { refreshToken, expiresAt };
+  }
+
+  private async opened(userId: string, { refreshToken, expiresAt }: { refreshToken: string; expiresAt: Date }) {
     const accessToken = await this.jwt.signAsync({ sub: userId, typ: 'access' }, { expiresIn: ACCESS_TTL_S });
-    await this.db.user.update({ where: { id: userId }, data: { lastActiveAt: new Date() } });
     return {
       tokens: {
         accessToken, accessTokenExpiresAt: new Date(Date.now() + ACCESS_TTL_S * 1000).toISOString(),
-        refreshToken, refreshTokenExpiresAt: refreshExp.toISOString(),
+        refreshToken, refreshTokenExpiresAt: expiresAt.toISOString(),
       },
       me: await this.me(userId),
     };

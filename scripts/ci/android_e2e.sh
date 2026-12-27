@@ -40,6 +40,9 @@ e2e integration_test/screens_tour_test.dart --dart-define=SCREEN_FORMAT=appareil
 # 4. Robustesse : double appui, coupures réseau, erreurs 500, changement de compte, relance hors ligne.
 e2e integration_test/resilience_test.dart
 
+# 4 bis. Première vague (0.9.0) : premier essai guidé d'un invité, trois looks, deux variantes, réponse réseau perdue.
+e2e integration_test/first_wave_test.dart
+
 # 5. Ce que feront les premiers testeurs : catalogue, dressing, publication, Drop et son relais, jeu, réglages.
 #    Au format d'origine de l'émulateur (1080 × 2400), qu'aucun autre essai ne couvre.
 adb shell wm size reset; adb shell wm density reset; sleep 2; adb shell wm size

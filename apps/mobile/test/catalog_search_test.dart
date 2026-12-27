@@ -93,7 +93,7 @@ void main() {
     expect(find.text('Aucune pièce trouvée'), findsOneWidget);
     await _tap(t, 'search.clear');
     expect(_find('search.garment.g0'), findsOneWidget);
-    await _type(t, 'CARGO');
+    await _type(t, 'Cargo');
     expect(_find('search.garment.pants'), findsOneWidget);
     await _tap(t, 'search.garment.pants');
     t.view.resetViewInsets();
@@ -118,7 +118,7 @@ void main() {
     await _tap(t, 'search.color.noir');
     expect(_find('search.garment.pants'), findsOneWidget);
     expect(_find('search.garment.tee'), findsNothing);
-    expect(find.text('COULEUR : NOIR'), findsOneWidget);
+    expect(find.text('Couleur : Noir'), findsOneWidget);
     await _type(t, 'cargo noir');
     expect(_find('search.garment.pants'), findsOneWidget);
     await _tap(t, 'search.color.noir');

@@ -87,7 +87,7 @@ void main() {
   testWidgets('E1 · racine du Drop ouverte sans paramètre : Drop et pièce imposée adoptés', (t) async {
     final api = _DropApi();
     await _pump(t, api, '/mutate/root');
-    expect(find.text('DAILY DROP · COMPOSER'), findsOneWidget);
+    expect(find.text('Daily Drop · composer'), findsOneWidget);
     expect(k('canvas.p-jean'), findsOneWidget);
     await _addTopAndShoes(t);
     await _tap(t, 'builder.publish');
@@ -97,9 +97,9 @@ void main() {
 
   testWidgets('E1 · autre parent, ou Drop injoignable : mutation ordinaire', (t) async {
     await _pump(t, _DropApi(), '/mutate/autre');
-    expect(find.text('MUTATION · 1/2 GARDER'), findsOneWidget);
+    expect(find.text('Mutation · 1/2 garder'), findsOneWidget);
     await _pump(t, _DropApi()..dropReachable = false, '/mutate/root');
-    expect(find.text('MUTATION · 1/2 GARDER'), findsOneWidget);
+    expect(find.text('Mutation · 1/2 garder'), findsOneWidget);
   });
 
   testWidgets('E1 · Drop connu seulement au refus du serveur : la pièce imposée est remise', (t) async {
@@ -111,7 +111,7 @@ void main() {
     await _tap(t, 'garment.cargo');
     api.dropReachable = true;
     await _tap(t, 'builder.publish');
-    expect(find.text('DAILY DROP · COMPOSER'), findsOneWidget);
+    expect(find.text('Daily Drop · composer'), findsOneWidget);
     expect(k('canvas.p-jean'), findsOneWidget);
     expect(k('canvas.p-shoes'), findsNothing);
     await t.pumpWidget(const SizedBox());
@@ -123,7 +123,7 @@ void main() {
     await _addTopAndShoes(t);
     api.dropLive = false;
     await _tap(t, 'builder.publish');
-    expect(find.text('LE DROP EST TERMINÉ'), findsOneWidget);
+    expect(find.text('Le drop est terminé'), findsOneWidget);
     await _tap(t, 'drop.closed.no');
     expect(k('canvas.p-jean'), findsOneWidget, reason: 'la tenue reste à l\'écran');
     await _tap(t, 'builder.publish');
@@ -138,10 +138,10 @@ void main() {
     api.srv.add(Draft(id: 'dm', parentOutfitId: 'autre', payload: canvas.toPayload(caption: 'nuit', keptGarmentId: 'p-shoes'), updatedAt: DateTime(2026)));
     await _pump(t, api, '/');
     await _tap(t, 'builder.drafts');
-    expect(find.textContaining('MUTATION · 2 PIÈCES'), findsOneWidget);
+    expect(find.textContaining('Mutation · 2 pièces'), findsOneWidget);
     await t.tap(find.text('nuit'));
     await t.pumpAndSettle();
-    expect(find.text('MUTATION · 2/2 COMPOSER'), findsOneWidget);
+    expect(find.text('Mutation · 2/2 composer'), findsOneWidget);
     expect(k('canvas.p-shoes'), findsOneWidget);
     expect(k('canvas.tee'), findsOneWidget);
     expect(find.text('nuit'), findsOneWidget);
@@ -160,7 +160,7 @@ void main() {
     await _pump(t, api, '/mutate/autre');
     api.parentDown = false;
     await _tap(t, 'builder.retryParent');
-    expect(find.text('MUTATION · 1/2 GARDER'), findsOneWidget);
+    expect(find.text('Mutation · 1/2 garder'), findsOneWidget);
   });
 
   testWidgets('Retour à l\'étape 2/2 : on rechoisit la pièce gardée, les autres pièces restent', (t) async {
@@ -169,7 +169,7 @@ void main() {
     await _tap(t, 'garment.tee');
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
-    expect(find.text('MUTATION · 1/2 GARDER'), findsOneWidget);
+    expect(find.text('Mutation · 1/2 garder'), findsOneWidget);
     await _tap(t, 'keep.p-jean');
     expect(k('canvas.p-jean'), findsOneWidget);
     expect(k('canvas.tee'), findsOneWidget);

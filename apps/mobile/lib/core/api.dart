@@ -5,11 +5,13 @@ import 'models.dart';
 
 /// Erreur RFC 9457 traduite pour l'interface (champ `code` stable, cf. ARCHITECTURE.md §7).
 class ApiError implements Exception {
-  ApiError(this.status, this.code, this.message, {this.scheduledFor});
+  ApiError(this.status, this.code, this.message, {this.scheduledFor, this.garments = const []});
   final int status;
   final String code, message;
   /// Date d'effacement d'un compte en cours de suppression (`ACCOUNT_PENDING_DELETION`).
   final DateTime? scheduledFor;
+  /// Pièces refusées (`GARMENT_NOT_FOUND`) : supprimées du dressing ou retirées depuis.
+  final List<String> garments;
   @override
   String toString() => message;
 
@@ -55,7 +57,8 @@ class TokenStore {
     }
   }
 
-  Future<void> write(String k, String? v) async {
+  /// Faux si le téléphone n'a pas pu écrire (stockage plein) : la valeur ne tient alors que jusqu'à la fermeture.
+  Future<bool> write(String k, String? v) async {
     if (v == null) {
       _mem.remove(k);
     } else {
@@ -63,9 +66,12 @@ class TokenStore {
     }
     try {
       final s = _s;
-      if (s == null) return;
+      if (s == null) return true;
       v == null ? await s.delete(key: k) : await s.write(key: k, value: v);
-    } catch (_) {}
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 }
 
@@ -188,7 +194,8 @@ class Api {
       if (data is Map && data['code'] is String) {
         final code = data['code'] as String;
         throw ApiError(e.response!.statusCode ?? 0, code, ApiError.humanize(code, (data['title'] ?? 'Erreur') as String),
-            scheduledFor: DateTime.tryParse('${data['scheduledFor']}'));
+            scheduledFor: DateTime.tryParse('${data['scheduledFor']}'),
+            garments: [if (code == 'GARMENT_NOT_FOUND') for (final e in data['errors'] as List? ?? const []) '${e['code']}']);
       }
       throw ApiError(0, 'NETWORK', ApiError.humanize('NETWORK', 'Erreur réseau'));
     }
@@ -272,6 +279,15 @@ class Api {
         });
         final list = [for (final f in r.data['data'] as List) Outfit.fromJson(f['outfit'] as Map<String, dynamic>)..awaitingRelay = f['reason'] == 'awaiting_relay'];
         return (list, r.data['page']['nextCursor'] as String?);
+      });
+
+  Future<RelayPage> relays(Family family, {String? cursor}) => _wrap(() async {
+        final r = (await _dio.get('/relays', queryParameters: {'family': familyCode(family), 'limit': 12, 'cursor': ?cursor})).data as Map;
+        return (
+          cards: [for (final c in r['data'] as List) (outfit: Outfit.fromJson(c['outfit'] as Map<String, dynamic>), garmentId: c['garmentId'] as String)],
+          nextCursor: r['page']['nextCursor'] as String?,
+          alternatives: [for (final f in r['alternatives'] as List) familyOf(f as String)],
+        );
       });
 
   Future<Outfit> outfit(String id) => _wrap(() async => Outfit.fromJson((await _dio.get('/outfits/$id')).data as Map<String, dynamic>));
@@ -420,7 +436,10 @@ class Api {
         return ([for (final n in r.data['data'] as List) AppNotification.fromJson(n as Map<String, dynamic>)], r.data['page']['nextCursor'] as String?);
       });
   Future<int> unreadCount() => _wrap(() async => (await _dio.get('/notifications/unread-count')).data['count'] as int);
-  Future<void> markRead([List<String>? ids]) => _wrap(() async => _dio.post('/notifications/read', data: {'ids': ?ids}));
+  /// [upTo] : une alerte complétée après cette date reste non lue.
+  Future<void> markRead([List<String>? ids, DateTime? upTo]) => _wrap(() async => _dio.post('/notifications/read', data: {'ids': ?ids, 'upTo': ?upTo?.toUtc().toIso8601String()}));
+  Future<List<PieceChange>> changes() => _wrap(() async => [for (final c in (await _dio.get('/notifications/changes')).data['data'] as List) PieceChange.fromJson(c as Map<String, dynamic>)]);
+  Future<void> markSeen(List<String> outfitIds) => _wrap(() async => _dio.post('/notifications/seen', data: {'outfitIds': outfitIds}));
 
   Future<List<CollectionInfo>> collections() => _wrap(() async {
         final r = await _dio.get('/me/collections');

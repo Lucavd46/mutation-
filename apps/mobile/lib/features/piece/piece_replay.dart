@@ -34,12 +34,12 @@ class PieceReplayScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final request = (id: pieceId, through: through, max: maxGeneration);
     return Scaffold(
-      appBar: AppBar(title: Text('REPLAY', style: MuText.mono.copyWith(color: MuColors.cobaltText))),
+      appBar: AppBar(title: Text('Replay', style: MuText.h2)),
       body: SafeArea(
         child: switch (ref.watch(pieceBranchProvider(request))) {
           AsyncData(value: (final life, final steps)) => _Replay(life: life, steps: steps),
           AsyncError(:final error) => Center(child: RetryMessage(error, onRetry: () => ref.invalidate(pieceBranchProvider(request)))),
-          _ => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
+          _ => const Center(child: CircularProgressIndicator()),
         },
       ),
     );
@@ -88,11 +88,11 @@ class _ReplayState extends State<_Replay> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       // Les commandes restent à l'écran : c'est la tenue qui s'adapte à la hauteur.
       Expanded(
-        child: LayoutBuilder(builder: (_, c) => ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), children: [
-              Text(familyLabel(widget.life.garment.family), style: MuText.mono),
-              Text(widget.life.garment.name.toUpperCase(), style: MuText.d2),
+        child: LayoutBuilder(builder: (_, c) => ListView(padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, 0), children: [
+              Text(familyLabel(widget.life.garment.family), style: MuText.label),
+              Text(widget.life.garment.name, style: MuText.d2),
               const SizedBox(height: 8),
-              Text('G${_steps.first.generation} → G${_steps.last.generation} · ${_steps.length} GÉNÉRATION${_steps.length > 1 ? 'S' : ''}', style: MuText.mono.copyWith(color: MuColors.acc)),
+              Text('G${_steps.first.generation} → G${_steps.last.generation} · ${_steps.length} génération${_steps.length > 1 ? 's' : ''}', style: MuText.label.copyWith(color: MuColors.ink)),
               const SizedBox(height: 12),
               SizedBox(
                 height: (c.maxHeight - 150).clamp(220, (c.maxWidth - 32) / .94).toDouble(),
@@ -101,21 +101,21 @@ class _ReplayState extends State<_Replay> {
             ])),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        padding: const EdgeInsets.fromLTRB(MuSpace.lg, 0, MuSpace.lg, MuSpace.sm),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           LinearProgressIndicator(value: (_frame + 1) / _steps.length, semanticsLabel: 'Progression du replay'),
           const SizedBox(height: 12),
           Semantics(liveRegion: true, child: Text('G${n.generation}  /  ${wearerName(n)}', maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.h2)),
           if (_steps.length > 1)
             Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-              IconButton(tooltip: 'Précédente', onPressed: _frame == 0 ? null : () => _move(-1), icon: const Icon(Icons.skip_previous)),
+              IconButton(tooltip: 'Précédente', onPressed: _frame == 0 ? null : () => _move(-1), icon: const Icon(MuIcons.skipPrevious)),
               IconButton(
                 key: const Key('dna.play'),
                 tooltip: _timer != null ? 'Pause' : _last ? 'Rejouer' : 'Lire',
-                onPressed: _toggle, iconSize: 40, color: MuColors.acc,
-                icon: Icon(_timer != null ? Icons.pause_circle : _last ? Icons.replay : Icons.play_circle),
+                onPressed: _toggle, iconSize: 40, color: MuColors.ink,
+                icon: Icon(_timer != null ? MuIcons.pauseCircle : _last ? MuIcons.replay : MuIcons.playCircle),
               ),
-              IconButton(tooltip: 'Suivante', onPressed: _last ? null : () => _move(1), icon: const Icon(Icons.skip_next)),
+              IconButton(tooltip: 'Suivante', onPressed: _last ? null : () => _move(1), icon: const Icon(MuIcons.skipNext)),
             ]),
         ]),
       ),

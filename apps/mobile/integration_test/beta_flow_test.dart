@@ -77,7 +77,7 @@ void main() {
     await typeKey(t, 'login.email', '$handle@test.invalid');
     await typeKey(t, 'login.password', _password);
     await tapKey(t, 'login.submit');
-    await pumpUntil(t, key('feed.pager')); // les onglets s'affichent avant les tenues
+    await openFeed(t); // les onglets s'affichent avant les tenues
   }
 
   /// Aucune session ni réglage gardé : sur Android, le stockage sécurisé survit d'un essai à l'autre (sous Linux, non).
@@ -138,7 +138,7 @@ void main() {
       await typeKey(t, 'register.handle', nina);
       await typeKey(t, 'register.password', _password);
       await typeKey(t, 'register.birth', '2003-04-12');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       for (final k in ['register.universe.workwear', 'register.terms', 'register.submit']) { await tapKey(t, k, scroll: true); }
       await pumpUntil(t, key('feed.mode.1'));
 
@@ -148,7 +148,7 @@ void main() {
       await tapKey(t, 'builder.search');
       final lost = <String>[];
       for (final g in catalog) {
-        await t.enterText(key('search.query'), g['name'] as String);
+        await enter(t, key('search.query'), g['name'] as String);
         await t.pump();
         final hit = key('search.garment.${g['id']}');
         // La bonne pièce peut être sous d'autres aux mots voisins.
@@ -159,7 +159,7 @@ void main() {
         if (hit.evaluate().isEmpty) lost.add('${g['name']}');
       }
       expect(lost, isEmpty, reason: 'pièces introuvables par leur nom');
-      await t.enterText(key('search.query'), 'BLOUSON orange');
+      await enter(t, key('search.query'), 'BLOUSON orange');
       await t.pump();
       expect(find.text('Blouson zippé orange'), findsOneWidget);
       await capture(t, '01-recherche-blouson');
@@ -176,7 +176,7 @@ void main() {
       final list = find.byType(Scrollable).first;
       await t.scrollUntilVisible(key('import.name'), 200, scrollable: list);
       await typeKey(t, 'import.name', 'Veste de Nina');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       await tapKey(t, 'import.category', scroll: true);
       await pumpUntil(t, find.text('Veste · couches'));
       await t.tap(find.text('Veste · couches').last);
@@ -251,18 +251,20 @@ void main() {
 
       final root = day['rootOutfit'] as Map;
       await tapKey(t, 'nav.0');
+      await feedTab(t, 'feed.mode.0');
       await tapKey(t, 'feed.drop');
       await tapKey(t, 'drop.enter');
       final first = await play(nina, ninaToken, root);
       await capture(t, '05-drop-joue');
       await goBack(t);
-      await pumpUntil(t, find.text('DROP · JOUÉ ✓'));
+      await pumpUntil(t, find.text('Drop · joué ✓'));
       debugPrint('ÉTAPE 3 Daily Drop joué dans l\'application');
 
       await logout(t);
       await login(t, theo);
-      await pumpUntil(t, find.textContaining('DROP · '));
-      expect(find.text('DROP · JOUÉ ✓'), findsNothing, reason: 'l\'état du compte précédent ne passe pas');
+      await pumpUntil(t, find.textContaining('Drop · '));
+      expect(find.text('Drop · joué ✓'), findsNothing, reason: 'l\'état du compte précédent ne passe pas');
+      await feedTab(t, 'feed.mode.0');
       await tapKey(t, 'feed.drop');
       await tapKey(t, 'drop.relay');
       await pumpUntil(t, key('relay.0'));
@@ -295,11 +297,11 @@ void main() {
       expect({for (final o in question.options) o.id}, hasLength(4));
       const letters = ['A', 'B', 'C', 'D'];
       for (final (choice, title, name) in [
-        ((answer + 1) % 4, 'NON, C\'ÉTAIT LA ${letters[answer]}.', '08-jeu-rate'),
-        (answer, 'OUI, C\'EST LA ${letters[answer]}.', '09-jeu-gagne'),
+        ((answer + 1) % 4, 'Non, c\'était la ${letters[answer]}.', '08-jeu-rate'),
+        (answer, 'Oui, c\'est la ${letters[answer]}.', '09-jeu-gagne'),
       ]) {
         await tapKey(t, 'feed.quiz.play');
-        await pumpUntil(t, find.text('LAQUELLE EST SON ORIGINE ?'));
+        await pumpUntil(t, find.text('Laquelle est son origine ?'));
         await tapKey(t, 'guess.option.$choice', scroll: true);
         await pumpUntil(t, key('guess.next'));
         await t.drag(find.byType(ListView).first, const Offset(0, 2000));
@@ -312,7 +314,7 @@ void main() {
 
       // ============ Après deux reconnexions : tout est encore là ============
       await tapKey(t, 'nav.2');
-      await pumpUntil(t, find.text('@${nina.toUpperCase()}'));
+      await pumpUntil(t, find.text('@$nina'));
       await tapKey(t, 'profile.wardrobe');
       await pumpUntil(t, find.text('Veste de Nina'));
       await goBack(t);
@@ -440,12 +442,15 @@ void main() {
       await pumpUntil(t, key('builder.toolbar'));
       await see('25-texte-studio-piece');
       expect(key('builder.publish').hitTestable(), findsOneWidget, reason: 'PUBLIER reste touchable');
+      await tapKey(t, 'builder.tab.catalog'); // la recherche appartient au catalogue
       await tapKey(t, 'builder.search');
       await see('26-texte-recherche');
       await tapKey(t, 'search.close');
       await tapKey(t, 'nav.3');
-      await pumpUntil(t, starts('notif.outfit_mutated.'));
+      await pumpUntil(t, starts('changes.'));
       await see('27-texte-alertes');
+      await t.tap(starts('changes.'));
+      await see('27b-texte-ce-qui-a-change');
       await tapKey(t, 'nav.2');
       await pumpUntil(t, key('profile.handle'));
       await see('28-texte-profil');
@@ -457,11 +462,11 @@ void main() {
       await visit('/drop', key('drop.chain'), '30-texte-drop');
       await visit('/guess', key('guess.title'), '31-texte-jeu');
       await visit('/lineage/${g0.data['id']}', key('lineage.code'), '32-texte-arbre');
-      await visit('/mutate/${g1.data['id']}', find.text('GARDE UNE PIÈCE'), '33-texte-garder');
+      await visit('/mutate/${g1.data['id']}', find.text('Garde une pièce'), '33-texte-garder');
       await visit('/piece/$piece', key('piece.name'), '34-texte-piece');
       await visit('/piece/$piece/poster', key('poster.stats'), '35-texte-affiche');
       await visit('/wardrobe', key('wardrobe.empty'), '36-texte-dressing');
-      await visit('/progress', find.text('MISSIONS'), '37-texte-progression');
+      await visit('/progress', find.text('Missions'), '37-texte-progression');
       await visit('/user/$otherId', key('user.follow'), '38-texte-profil-autre');
       await visit('/account/delete', key('delete.confirm'), '39-texte-suppression');
     });

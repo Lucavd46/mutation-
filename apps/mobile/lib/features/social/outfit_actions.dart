@@ -11,8 +11,8 @@ import '../../widgets/ui.dart';
 
 /// Réactions prédéfinies (critique en 1 à 3 tags, D-006) — jamais de texte libre.
 const kReactions = <(String, String)>[
-  ('silhouette', 'SILHOUETTE'), ('palette', 'PALETTE'), ('audace', 'AUDACE'), ('coherence', 'COHÉRENCE'),
-  ('proportions', 'PROPORTIONS'), ('textures', 'TEXTURES'), ('layering', 'LAYERING'), ('piece-forte', 'PIÈCE FORTE'),
+  ('silhouette', 'Silhouette'), ('palette', 'Palette'), ('audace', 'Audace'), ('coherence', 'Cohérence'),
+  ('proportions', 'Proportions'), ('textures', 'Textures'), ('layering', 'Layering'), ('piece-forte', 'Pièce forte'),
 ];
 
 const kReportReasons = <(String, String)>[
@@ -38,9 +38,9 @@ class RailButton extends StatelessWidget {
             child: Column(children: [
               Container(
                 width: 52, height: 48, alignment: Alignment.center,
-                child: Icon(icon, size: 28, color: active ? MuColors.acc : MuColors.tx),
+                child: Icon(icon, size: 26, color: MuColors.tx),
               ),
-              FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: MuText.monoSm.copyWith(color: MuColors.tx))),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: MuText.caption.copyWith(color: MuColors.tx))),
             ]),
           ),
         ),
@@ -91,21 +91,20 @@ Future<void> showOutfitActions(BuildContext context, WidgetRef ref, Outfit o, {V
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: MuColors.s1,
-    shape: const RoundedRectangleBorder(),
     builder: (sheet) => SafeArea(
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('TENUE · ${genLabel(o.generation)}', style: MuText.mono)),
-        _SheetItem(key: const Key('action.collection'), icon: Icons.collections_bookmark_outlined, label: 'Ajouter à une collection', onTap: () { Navigator.pop(sheet); _pickCollection(context, ref, o); }),
-        if (!mine) _SheetItem(key: const Key('action.react'), icon: Icons.local_offer_outlined, label: 'Réagir (3 tags max)', onTap: () { Navigator.pop(sheet); _react(context, ref, o); }),
-        if (o.author != null && !mine) _SheetItem(key: const Key('action.profile'), icon: Icons.person_outline, label: 'Voir le profil de @${o.author!.handle}', onTap: () { Navigator.pop(sheet); context.push('/user/${o.author!.id}'); }),
-        _SheetItem(key: const Key('action.lineage'), icon: Icons.account_tree_outlined, label: 'Voir la lignée', onTap: () { Navigator.pop(sheet); context.push('/lineage/${o.id}'); }),
-        if (!mine) _SheetItem(key: const Key('action.report'), icon: Icons.flag_outlined, label: 'Signaler', onTap: () { Navigator.pop(sheet); _report(context, ref, 'outfit', o.id); }),
+        Padding(padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.sm), child: Text('Tenue · ${genLabel(o.generation)}', style: MuText.label)),
+        _SheetItem(key: const Key('action.collection'), icon: MuIcons.collection, label: 'Ajouter à une collection', onTap: () { Navigator.pop(sheet); _pickCollection(context, ref, o); }),
+        if (!mine) _SheetItem(key: const Key('action.react'), icon: MuIcons.tag, label: 'Réagir (3 tags max)', onTap: () { Navigator.pop(sheet); _react(context, ref, o); }),
+        if (o.author != null && !mine) _SheetItem(key: const Key('action.profile'), icon: MuIcons.person, label: 'Voir le profil de @${o.author!.handle}', onTap: () { Navigator.pop(sheet); context.push('/user/${o.author!.id}'); }),
+        _SheetItem(key: const Key('action.lineage'), icon: MuIcons.tree, label: 'Voir la lignée', onTap: () { Navigator.pop(sheet); context.push('/lineage/${o.id}'); }),
+        if (!mine) _SheetItem(key: const Key('action.report'), icon: MuIcons.flag, label: 'Signaler', onTap: () { Navigator.pop(sheet); _report(context, ref, 'outfit', o.id); }),
         if (!mine && o.author != null)
-          _SheetItem(key: const Key('action.block'), icon: Icons.block, label: 'Bloquer @${o.author!.handle}', danger: true, onTap: () async {
+          _SheetItem(key: const Key('action.block'), icon: MuIcons.block, label: 'Bloquer @${o.author!.handle}', danger: true, onTap: () async {
             Navigator.pop(sheet);
             if (await confirmBlock(context, ref, o.author!)) onBlocked?.call();
           }),
-        if (mine) _SheetItem(key: const Key('action.delete'), icon: Icons.delete_outline, label: 'Supprimer ma tenue', danger: true, onTap: () { Navigator.pop(sheet); confirmDeleteOutfit(context, ref, o); }),
+        if (mine) _SheetItem(key: const Key('action.delete'), icon: MuIcons.delete, label: 'Supprimer ma tenue', danger: true, onTap: () { Navigator.pop(sheet); confirmDeleteOutfit(context, ref, o); }),
         const SizedBox(height: 8),
       ])),
     ),
@@ -118,7 +117,7 @@ Future<bool> confirmDeleteOutfit(BuildContext context, WidgetRef ref, Outfit o) 
     context: context,
     builder: (d) => AlertDialog(
       backgroundColor: MuColors.s1,
-      title: const Text('SUPPRIMER TA TENUE ?', style: MuText.d3),
+      title: Text('Supprimer ta tenue ?', style: MuText.d3),
       content: Text(
         // Une tenue mutée reste dans l'arbre comme nœud fantôme ; sans mutation, elle disparaît partout.
         o.children > 0
@@ -127,8 +126,8 @@ Future<bool> confirmDeleteOutfit(BuildContext context, WidgetRef ref, Outfit o) 
         style: MuText.sm,
       ),
       actions: [
-        TextButton(style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, false), child: Text('ANNULER', style: MuText.mono.copyWith(color: MuColors.tx))),
-        TextButton(key: const Key('delete.confirm'), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, true), child: Text('SUPPRIMER', style: MuText.mono.copyWith(color: MuColors.red))),
+        TextButton(style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, false), child: Text('Annuler', style: MuText.label.copyWith(color: MuColors.tx))),
+        TextButton(key: const Key('delete.confirm'), style: TextButton.styleFrom(minimumSize: const Size(48, 48)), onPressed: () => Navigator.pop(d, true), child: Text('Supprimer', style: MuText.label.copyWith(color: MuColors.red))),
       ],
     ),
   );
@@ -154,17 +153,19 @@ Future<bool> confirmBlock(BuildContext context, WidgetRef ref, UserSummary u) as
     context: context,
     builder: (d) => AlertDialog(
       backgroundColor: MuColors.s1,
-      title: Text('BLOQUER @${u.handle.toUpperCase()} ?', style: MuText.d3),
-      content: const Text('Vous ne verrez plus vos tenues respectives et les abonnements entre vous sont supprimés.', style: MuText.sm),
+      title: Text('Bloquer @${u.handle} ?', style: MuText.d3),
+      content: Text('Vous ne verrez plus vos tenues respectives et les abonnements entre vous sont supprimés.', style: MuText.sm),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('ANNULER', style: MuText.mono)),
-        TextButton(key: const Key('block.confirm'), onPressed: () => Navigator.pop(d, true), child: Text('BLOQUER', style: MuText.mono.copyWith(color: MuColors.red))),
+        TextButton(onPressed: () => Navigator.pop(d, false), child: Text('Annuler', style: MuText.label)),
+        TextButton(key: const Key('block.confirm'), onPressed: () => Navigator.pop(d, true), child: Text('Bloquer', style: MuText.label.copyWith(color: MuColors.red))),
       ],
     ),
   );
-  if (ok != true) return false;
+  if (ok != true || !context.mounted) return false;
+  final forget = ref.read(blockedUserProvider.notifier); // l'écran peut se fermer pendant l'envoi
   try {
     await ref.read(apiProvider).setBlock(u.id, true);
+    forget.set(u.id);
     if (context.mounted) _snack(context, '@${u.handle} est bloqué.');
     return true;
   } catch (e) {
@@ -184,15 +185,14 @@ Future<void> _pickCollection(BuildContext context, WidgetRef ref, Outfit o) asyn
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: MuColors.s1,
-    shape: const RoundedRectangleBorder(),
     builder: (sheet) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
       child: SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 4), child: Text('COLLECTIONS · PRIVÉES PAR DÉFAUT', style: MuText.mono)),
+          Padding(padding: EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.xs), child: Text('Collections · privées par défaut', style: MuText.label)),
           // La liste défile ; la création reste visible au-dessus du clavier.
           Flexible(child: ListView(shrinkWrap: true, children: [for (final c in list)
-            _SheetItem(key: Key('collection.${c.id}'), icon: Icons.folder_outlined, label: '${c.title} · ${c.itemsCount}', onTap: () async {
+            _SheetItem(key: Key('collection.${c.id}'), icon: MuIcons.folder, label: '${c.title} · ${c.itemsCount}', onTap: () async {
               Navigator.pop(sheet);
               try {
                 await api.addToCollection(c.id, o.id);
@@ -200,13 +200,13 @@ Future<void> _pickCollection(BuildContext context, WidgetRef ref, Outfit o) asyn
               } catch (e) { if (context.mounted) showError(context, e.toString()); }
             })])),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.sm, MuSpace.lg, MuSpace.lg),
             child: Row(children: [
               Expanded(child: TextField(key: const Key('collection.new'), controller: ctrl, maxLength: 60, style: MuText.body, decoration: const InputDecoration(hintText: 'Nouvelle collection', counterText: ''))),
               const SizedBox(width: 8),
               SizedBox(
                 height: 52,
-                child: MuButton('CRÉER', key: const Key('collection.create'), expand: false, onPressed: () async {
+                child: MuButton('Créer', key: const Key('collection.create'), expand: false, onPressed: () async {
                   final t = ctrl.text.trim();
                   if (t.isEmpty) return;
                   Navigator.pop(sheet);
@@ -237,35 +237,22 @@ Future<void> _react(BuildContext context, WidgetRef ref, Outfit o) async {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: MuColors.s1,
-    shape: const RoundedRectangleBorder(),
     builder: (sheet) => StatefulBuilder(
       builder: (_, set) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(MuSpace.lg),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text('RÉAGIR · 1 À 3 TAGS', style: MuText.mono),
+            Text('Réagir · 1 à 3 tags', style: MuText.label),
             const SizedBox(height: 4),
-            const Text('Le créateur voit une synthèse anonyme.', style: MuText.sm),
+            Text('Le créateur voit une synthèse anonyme.', style: MuText.sm),
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (slug, label) in kReactions)
-                Semantics(
-                  button: true, selected: picked.contains(slug), label: label,
-                  child: InkWell(
-                    key: Key('react.$slug'),
-                    onTap: () => set(() => picked.contains(slug) ? picked.remove(slug) : (picked.length < 3 ? picked.add(slug) : null)),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      decoration: BoxDecoration(border: Border.all(color: picked.contains(slug) ? MuColors.acc : MuColors.line2), color: picked.contains(slug) ? MuColors.accDim : null),
-                      // widthFactor : la pastille garde la largeur de son texte (un simple `alignment` l'étirait sur toute la ligne).
-                      child: Center(widthFactor: 1, heightFactor: 1, child: Text(label, style: MuText.mono.copyWith(color: picked.contains(slug) ? MuColors.acc : MuColors.tx))),
-                    ),
-                  ),
-                ),
+                MuChip(label, key: Key('react.$slug'), selected: picked.contains(slug),
+                    onTap: () => set(() => picked.contains(slug) ? picked.remove(slug) : (picked.length < 3 ? picked.add(slug) : null))),
             ]),
             const SizedBox(height: 16),
-            MuButton('ENVOYER', key: const Key('react.send'), onPressed: picked.isEmpty ? null : () async {
+            MuButton('Envoyer', key: const Key('react.send'), onPressed: picked.isEmpty ? null : () async {
               Navigator.pop(sheet);
               try {
                 await api.react(o.id, picked.toList());
@@ -285,11 +272,10 @@ Future<void> _report(BuildContext context, WidgetRef ref, String type, String id
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: MuColors.s1,
-    shape: const RoundedRectangleBorder(),
     builder: (sheet) => SafeArea(
       child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('SIGNALER · MOTIF', style: MuText.mono)),
-        for (final (code, label) in kReportReasons) _SheetItem(key: Key('report.$code'), icon: Icons.chevron_right, label: label, onTap: () => Navigator.pop(sheet, code)),
+        Padding(padding: EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.sm), child: Text('Signaler · motif', style: MuText.label)),
+        for (final (code, label) in kReportReasons) _SheetItem(key: Key('report.$code'), icon: MuIcons.next, label: label, onTap: () => Navigator.pop(sheet, code)),
       ])),
     ),
   );
@@ -315,7 +301,7 @@ class _SheetItem extends StatelessWidget {
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 52),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: MuSpace.lg),
           child: Row(children: [
             Icon(icon, color: danger ? MuColors.red : MuColors.tx2),
             const SizedBox(width: 14),

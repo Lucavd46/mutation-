@@ -92,7 +92,7 @@ void main() {
   });
   testWidgets('B-085 · changer d\'onglet ouvre la liste au début, même après un long défilement', (t) async {
     await pump(t, _BigCatalog());
-    await t.drag(k('builder.grid'), const Offset(0, -900)); await t.pumpAndSettle();
+    await t.drag(k('builder.grid'), const Offset(-1500, 0)); await t.pumpAndSettle();
     expect(k('garment.top0'), findsNothing);
     await t.tap(k('tab.bottom')); await t.pumpAndSettle();
     expect(k('garment.bottom0').hitTestable(), findsOneWidget);
@@ -141,9 +141,9 @@ void main() {
     final api = await pump(t);
     await t.tap(k('garment.tee')); await t.pumpAndSettle();
     for (final (code, status, text) in [
-      ('DRAFT_LIMIT', 422, '50 BROUILLONS MAX'),
-      ('VALIDATION_FAILED', 400, 'NON ENREGISTRÉ · GARDÉ ICI'),
-      ('NETWORK', 0, 'HORS LIGNE · GARDÉ ICI'),
+      ('DRAFT_LIMIT', 422, '50 brouillons max'),
+      ('VALIDATION_FAILED', 400, 'Non enregistré · gardé ici'),
+      ('NETWORK', 0, 'Hors ligne · gardé ici'),
     ]) {
       api.fail = ApiError(status, code, code);
       await t.tap(k('canvas.tee')); await t.pumpAndSettle();
@@ -152,7 +152,7 @@ void main() {
     }
     api.fail = null; // le réseau revient : nouvel essai sans rien toucher
     await t.pump(const Duration(seconds: 11)); await t.pumpAndSettle();
-    expect(find.text('BROUILLON ENREGISTRÉ'), findsOneWidget);
+    expect(find.text('Brouillon enregistré'), findsOneWidget);
     expect(api.srv.length, 1);
   });
   testWidgets('4-04 · un brouillon supprimé sur un autre appareil est recréé', (t) async {
@@ -162,7 +162,7 @@ void main() {
     await t.tap(k('canvas.tee')); await t.pumpAndSettle();
     await t.tap(k('tool.bigger')); await t.pump(const Duration(seconds: 2)); await t.pumpAndSettle();
     expect(api.log.sublist(1), ['PUT d1 404', 'POST d2 (tee+cargo+runner)']);
-    expect(find.text('BROUILLON ENREGISTRÉ'), findsOneWidget);
+    expect(find.text('Brouillon enregistré'), findsOneWidget);
   });
   testWidgets('4-07 · le brouillon d\'un compte n\'est ni montré ni enregistré chez un autre', (t) async {
     final api = DraftApi();

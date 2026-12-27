@@ -149,16 +149,16 @@ class _ConfirmState extends ConsumerState<ConfirmEmailScreen> {
       appBar: AppBar(),
       body: SafeArea(
         // Pas de ListView : clavier ouvert, les boutons sous le bord ne seraient pas construits (B-066).
-        child: AutofillGroup(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 32), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const AuthHeader('NOUVEAU COMPTE', 'CONFIRME\nTON E-MAIL'),
+        child: AutofillGroup(child: SingleChildScrollView(padding: const EdgeInsets.fromLTRB(MuSpace.xl, 0, MuSpace.xl, MuSpace.xxl), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const AuthHeader('Nouveau compte', 'Confirme\nton e-mail'),
           const SizedBox(height: 16),
           // Même message que l'adresse ait déjà un compte ou non : seul l'e-mail le dit.
           Semantics(liveRegion: true, child: Text('Un message vient de partir à ${_s.email}. Saisis le code qu\'il contient, valable 15 minutes. Regarde aussi dans les indésirables.', key: const Key('confirm.sent'), style: MuText.body)),
           const SizedBox(height: 20),
-          TextField(key: const Key('confirm.code'), controller: _code, autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.characters, textInputAction: _askHandle ? TextInputAction.next : TextInputAction.done, autofillHints: const [AutofillHints.oneTimeCode], style: MuText.h1.copyWith(fontFamily: MuFonts.mono, letterSpacing: 3), decoration: const InputDecoration(labelText: 'CODE REÇU'), onSubmitted: _askHandle ? null : (_) => _confirm()),
+          TextField(key: const Key('confirm.code'), controller: _code, autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.characters, textInputAction: _askHandle ? TextInputAction.next : TextInputAction.done, autofillHints: const [AutofillHints.oneTimeCode], style: MuText.h1.copyWith(fontFeatures: MuFonts.figures, letterSpacing: 3), decoration: const InputDecoration(labelText: 'Code reçu'), onSubmitted: _askHandle ? null : (_) => _confirm()),
           if (_askHandle) ...[
             const SizedBox(height: 12),
-            TextField(key: const Key('confirm.handle'), controller: _handle, autocorrect: false, textInputAction: TextInputAction.done, style: MuText.body, decoration: const InputDecoration(labelText: 'NOUVEAU PSEUDO', prefixText: '@'), onSubmitted: (_) => _confirm()),
+            TextField(key: const Key('confirm.handle'), controller: _handle, autocorrect: false, textInputAction: TextInputAction.done, style: MuText.body, decoration: const InputDecoration(labelText: 'Nouveau pseudo', prefixText: '@'), onSubmitted: (_) => _confirm()),
           ],
           if (_problem != null)
             Padding(key: _errorBox, padding: const EdgeInsets.only(top: 10), child: Semantics(liveRegion: true, child: Text(_problem!, key: const Key('confirm.error'), style: MuText.sm.copyWith(color: MuColors.red)))),

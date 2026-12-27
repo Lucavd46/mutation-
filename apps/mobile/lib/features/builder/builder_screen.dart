@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:async' as async show AsyncError;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
@@ -21,14 +22,24 @@ import '../../widgets/ui.dart';
 import 'canvas_state.dart';
 import 'draft_saver.dart';
 import 'garment_search.dart';
+import 'keep_chooser.dart';
+import 'looks.dart';
+import 'looks_sheet.dart';
 import 'rules.dart';
+import 'variants.dart';
 
 /// Fit Builder : sélection de pièces + canvas 9:16 éditable (déplacement, taille, rotation, calques,
 /// verrouillage, annuler/rétablir, modèles), brouillons serveur et export PNG. Avec [parentId] : écran
 /// MUTATION — on garde exactement 1 pièce principale du parent, puis on compose le reste.
 class BuilderScreen extends ConsumerStatefulWidget {
-  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId, this.draftId, this.keepId});
+  const BuilderScreen({super.key, this.parentId, this.dailyDropId, this.imposedId, this.draftId, this.keepId, this.guided = false, this.ideas = false});
   final String? parentId;
+
+  /// Premier essai guidé : l'aperçu avant / après précède la publication.
+  final bool guided;
+
+  /// Ouvrir tout de suite les trois looks.
+  final bool ideas;
 
   /// Brouillon de mutation à reprendre (ouvert depuis CRÉER).
   final String? draftId;
@@ -68,6 +79,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   bool _gRecorded = false, _gStarted = false;
 
   late final TokenStore _store;
+
+  // Deux variantes privées d'un même brouillon (D-068) : celle à l'écran est `_variants[_active]`.
+  List<Variant>? _variants;
+  int _active = 0;
+  StudioStore? _space;
+  bool _diskFull = false;
   final _boundary = GlobalKey();
 
   bool get _isMutation => widget.parentId != null;
@@ -92,20 +109,28 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   @override
   void dispose() {
     _disposed = true;
+    if (_dirty && _variants != null) unawaited(_keepSpace());
     if (_dirty) _keepUnsent(); // effacée si l'envoi ci-dessous aboutit
     if (!_failed) _flushDraft(); // un envoi qui vient d'échouer n'est pas répété
     _cancelTimers();
     WidgetsBinding.instance.removeObserver(this);
     _caption.dispose();
+    _page.dispose();
     super.dispose();
+  }
+
+  /// La vraie cause d'une lecture à plusieurs (B-087). `AsyncError` sans préfixe désigne ici celui de Riverpod, qui n'a rien à voir.
+  static Object _cause(Object e) {
+    if (e is! ParallelWaitError) return e;
+    final (a, b, c) = e.errors as (async.AsyncError?, async.AsyncError?, async.AsyncError?);
+    return (a ?? b ?? c)!.error;
   }
 
   Future<void> _loadParent() async {
     setState(() => _loadError = null);
     try {
       final api = ref.read(apiProvider);
-      final (p, drop, draft) = await (api.outfit(widget.parentId!), _dropOnParent(), _requestedDraft()).wait
-          .onError<ParallelWaitError<dynamic, (AsyncError?, AsyncError?, AsyncError?)>>((e, _) => throw (e.errors.$1 ?? e.errors.$2 ?? e.errors.$3)!.error);
+      final (p, drop, draft) = await (api.outfit(widget.parentId!), _dropOnParent(), _requestedDraft()).wait;
       if (!mounted) return;
       if (drop != null) _adopt(drop);
       if (_dropId != null) {
@@ -114,22 +139,43 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
           setState(() => _loadError = 'Pièce imposée indisponible. Rouvre le Daily Drop.');
           return;
         }
-        _keep(imposed);
+        _keep(imposed, p);
       } else {
-        final relayed = p.pieces.map((x) => x.garment).where((g) => g.id == widget.keepId && g.canBeKept).firstOrNull;
-        if (relayed != null) _keep(relayed);
+        final relayed = p.pieces.map((x) => x.garment).where((g) => g.id == widget.keepId && p.whyNotKept(g, me: _userId()) == null).firstOrNull;
+        if (relayed != null) _keep(relayed, p);
       }
       setState(() => _parent = p);
+      // Choix fait avant de se connecter, devenu impossible entre-temps : dit, jamais remplacé en silence.
+      if (widget.keepId != null && _kept == null && !_closed) _error('Cette pièce ne peut plus être gardée. Choisis-en une autre.');
       if (draft != null) {
-        _applyDraft(draft);
+        await _openRequested(draft);
       } else if (widget.draftId != null) {
         _error('Ce brouillon n\'existe plus.');
       } else {
         await _recoverUnsent();
       }
     } catch (e) {
-      if (mounted) setState(() => _loadError = e);
+      if (mounted) setState(() => _loadError = _cause(e));
+      return;
     }
+    if (!widget.ideas || !mounted || _kept == null || _closed || _canvas.items.length > 1) return;
+    try {
+      await _openLooks(await ref.read(catalogProvider.future));
+    } catch (_) {} // catalogue injoignable : le studio propose déjà de réessayer
+  }
+
+  /// « Proposer trois looks » : calcul local. Rien n'est enregistré ni publié tant que rien n'est essayé.
+  Future<void> _openLooks(List<Garment> catalog) async {
+    if (!mounted) return;
+    final locked = {for (final p in _canvas.items) if (p.locked) p.garment.id};
+    final look = await showLooks(context, kept: _kept,
+      propose: (seed) => proposeLooks(catalog: catalog, current: _selected, kept: _kept, parent: _parent, locked: locked, seed: seed),
+      again: (look, f, seed) => reroll(look, f, catalog: catalog, kept: _kept, parent: _parent, seed: seed),
+    );
+    if (look == null || !mounted) return;
+    if (_canvas.applyLook(look.pieces)) _edit(() {});
+    if (_page.hasClients) _page.jumpTo(0);
+    _snack('Look posé. « Annuler » rend ta tenue d\'avant.');
   }
 
   void _adopt((String, String) drop) {
@@ -157,10 +203,14 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       ? null
       : (await ref.read(apiProvider).drafts()).where((d) => d.id == widget.draftId && d.parentOutfitId == widget.parentId).firstOrNull;
 
-  void _keep(Garment g) => setState(() {
+  /// Mutation impossible dès l'ouverture : déjà faite par ce compte, ou tenue fermée par son auteur.
+  /// Un brouillon rouvert reste modifiable : la publication dira la même chose.
+  bool get _closed => _parent != null && widget.draftId == null && _dropId == null && (_parent!.myMutationId != null || !_parent!.isOpen);
+
+  void _keep(Garment g, Outfit parent) => setState(() {
         if (_kept != null) _canvas.remove(_kept!.id, record: false);
         _kept = g;
-        _canvas.add(g, record: false);
+        _canvas.add(g, record: false, at: movedPlacement(parent, g));
         _canvas.forgetHistory(); // annuler ne doit pas ramener la pièce gardée précédente
         _tab = g.family == Family.top || g.family == Family.outerwear ? Family.bottom : Family.top;
       });
@@ -203,10 +253,26 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   }
 
   /// Outil sur la pièce sélectionnée : une étape d'annulation, seulement si l'opération a changé quelque chose.
-  void _tool(bool Function(String id) op) {
+  /// [record] faux : suite d'un même appui long, qui ne compte que pour une annulation. Renvoie vrai si la pièce a bougé.
+  bool _tool(bool Function(String id) op, {bool record = true}) {
     final id = _canvas.selectedId;
-    if (id == null) return;
-    if (_canvas.attempt(() => op(id))) _edit(() {});
+    if (id == null || !_canvas.attempt(() => op(id), record: record)) return false;
+    _edit(() {});
+    return true;
+  }
+
+  /// Sélection : le canvas et les outils reviennent en haut, la pièce reste visible au-dessus d'eux (B-057).
+  final _page = ScrollController();
+  bool _expanded = false;
+  bool _adjust = false; // panneau « Ajuster » (sinon « Catalogue »)
+  bool _folded = false; // panneau replié : le canvas prend la place
+  void _select(String? id) {
+    setState(() {
+      _canvas.selectedId = id;
+      _adjust = id != null;
+      if (id == null) _expanded = false;
+    });
+    if (id != null && _page.hasClients && _page.offset > 0) _page.jumpTo(0);
   }
 
   // ---------- Brouillons ----------
@@ -228,7 +294,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         allowed: () => _owner == null || _owner == _userId(),
         onChange: (s) {
           if (!identical(s, _saver)) return;
-          if (s.error == null && (_disposed || !_dirty)) unawaited(_unsent?.clear());
+          if (s.error == null) _saved(s);
           if (_disposed) return;
           setState(() {});
           if (s.error == null || _dirty) return;
@@ -239,22 +305,221 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       );
 
   UnsentDrafts? get _unsent => _owner == null ? null : UnsentDrafts(_store, _owner!, widget.parentId);
+  Attempts? get _attempts => _owner == null ? null : Attempts(_store, _owner!);
+
+  /// Écritures de la copie du téléphone, l'une après l'autre : un effacement ne double jamais la copie qu'il suit.
+  Future<void> _copies = Future.value();
   void _keepUnsent() {
-    if (_canvas.items.isNotEmpty && !(_isMutation && _kept == null)) unawaited(_unsent?.keep(_saver.id, _payload()));
+    if (_canvas.items.isEmpty || (_isMutation && _kept == null)) return;
+    final to = _unsent, id = _saver.id, payload = _payload(), attempt = _attempt;
+    if (to != null) _copies = _copies.then((_) => to.keep(id, payload, attempt: attempt));
+  }
+
+  void _clearUnsent() {
+    final from = _unsent;
+    if (from != null) _copies = _copies.then((_) => from.clear());
+  }
+
+  /// Le serveur a la tenue. La clé d'un envoi sans réponse est notée avant que la copie du téléphone parte.
+  void _saved(DraftSaver s) {
+    final id = s.id, attempt = _attempt, keys = _attempts;
+    if (id != null && attempt != null && keys != null) _copies = _copies.then((_) => keys.keep(id, attempt));
+    if (_variants != null) unawaited(_keepSpace());
+    if ((_disposed || !_dirty) && !_publishing) _clearUnsent();
+  }
+
+  Future<String?> _attemptOf(String draftId) async {
+    final me = _userId();
+    return me == null ? null : Attempts(_store, me).of(draftId);
+  }
+
+  /// Brouillon demandé depuis « Brouillons ». Des retouches que le serveur n'a pas reçues passent avant sa version.
+  Future<void> _openRequested(Draft draft) async {
+    final me = _userId();
+    final copy = me == null ? null : await UnsentDrafts(_store, me, widget.parentId).read();
+    final attempt = await _attemptOf(draft.id);
+    if (!mounted) return;
+    if (copy == null || copy.id != draft.id) {
+      _applyDraft(draft, attempt: attempt);
+      return;
+    }
+    if (_applyDraft(Draft(id: draft.id, parentOutfitId: draft.parentOutfitId, payload: copy.payload, updatedAt: draft.updatedAt), attempt: copy.attempt ?? attempt)) _resend();
+  }
+
+  /// Tenue rendue par le téléphone : à renvoyer au serveur.
+  void _resend() {
+    _saver.saved = false;
+    _scheduleSave();
+    _snack('Tenue non enregistrée retrouvée.');
   }
 
   /// Reprend la tenue que le serveur n'a jamais reçue, pour le même compte seulement.
   Future<void> _recoverUnsent() async {
     final me = _userId();
     if (me == null) return;
+    if (!_isMutation) unawaited(_sendLeftOver(me));
+    if (await _recoverSpace()) return;
     final unsent = UnsentDrafts(_store, me, widget.parentId);
     final kept = await unsent.read();
     if (kept == null || !mounted || _canvas.items.any((p) => p.garment.id != _kept?.id)) return;
-    if (!_applyDraft(Draft(id: kept.id ?? '', parentOutfitId: widget.parentId, payload: kept.payload, updatedAt: DateTime.now()))) return;
+    if (!_applyDraft(Draft(id: kept.id ?? '', parentOutfitId: widget.parentId, payload: kept.payload, updatedAt: DateTime.now()), attempt: kept.attempt ?? _attempt)) return;
     if (kept.id == null) _saver.id = null;
-    _saver.saved = false;
+    _resend();
+  }
+
+  // ---------- Variantes ----------
+
+  StudioStore? _spaceOf(String? me) => me == null ? null : _space?.owner == me ? _space : _space = StudioStore(_store, me, widget.parentId);
+
+  /// Variantes et clé de publication laissées sur ce téléphone par ce compte, pour cette tenue. Vrai si deux variantes reviennent.
+  Future<bool> _recoverSpace() async {
+    final space = await _spaceOf(_userId())?.read();
+    if (space == null || !mounted) return false;
+    // Une publication envoyée sans réponse garde sa clé : la renvoyer ne publie jamais deux fois.
+    // Dans CRÉER, sans variantes, la clé suit la tenue ou son brouillon : elle ferait refuser une tenue neuve.
+    final saved = space.variants;
+    if (_isMutation || saved != null) _attempt = space.attempt ?? _attempt;
+    if (saved == null) return false;
+    final both = [for (final v in saved) Variant.of(v, _kept)];
+    if (_dropId != null && both.any((v) => v.kept?.id != _imposedId)) return false;
+    setState(() {
+      _saver = _newSaver(space.draftId);
+      _variants = both;
+      _active = space.active;
+      _showVariant();
+    });
     _scheduleSave();
-    _snack('Tenue non enregistrée retrouvée.');
+    _snack('Tes deux variantes sont là.');
+    return true;
+  }
+
+  void _showVariant() {
+    final v = _variants![_active];
+    _canvas = v.canvas;
+    _kept = v.kept ?? _kept;
+    _lastCaption = v.caption;
+    _caption.text = v.caption;
+  }
+
+  bool get _spaceEmpty => _variants == null && (_attempt == null || !_isMutation);
+  void _syncSpace() => unawaited(_spaceEmpty ? _space?.clear() : _keepSpace());
+
+  Future<void> _keepSpace() async {
+    final both = _variants;
+    if (_spaceEmpty) return;
+    if (both != null) {
+      both[_active]
+        ..caption = _caption.text.trim()
+        ..kept = _kept;
+    }
+    final ok = await _spaceOf(_owner ?? _userId())?.write(StudioSpace(attempt: _attempt, active: _active, draftId: _saver.id, variants: both == null ? null : [for (final v in both) v.payload])) ?? true;
+    if (!_disposed && _diskFull == ok) setState(() => _diskFull = !ok);
+  }
+
+  void _tryVariant() {
+    final a = Variant(_canvas, _caption.text.trim(), _kept);
+    setState(() {
+      _variants = [a, a.copy()];
+      _active = 1;
+      _showVariant();
+    });
+    unawaited(_keepSpace());
+    // Après la mise en page : la rangée A / B rehausse le panneau, et le message couvrait « 3 looks ».
+    WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _snack('Variante B prête. A ne bouge pas. Une seule sera publiée.'); });
+  }
+
+  void _switchTo(int i) {
+    if (_variants == null || i == _active || _busy) return;
+    _variants![_active]
+      ..caption = _caption.text.trim()
+      ..kept = _kept;
+    setState(() {
+      _active = i;
+      _expanded = false;
+      _showVariant();
+      _canvas.selectedId = null;
+    });
+    unawaited(_keepSpace());
+    _scheduleSave(); // le brouillon du compte suit la variante à l'écran
+  }
+
+  Future<void> _compareVariants() async {
+    _variants![_active]
+      ..caption = _caption.text.trim()
+      ..kept = _kept;
+    final i = await compareVariants(context, _variants!, _active);
+    if (i != null && mounted) _switchTo(i);
+  }
+
+  Future<void> _dropVariant() async {
+    final other = variantNames[1 - _active];
+    if (!await _confirm('Supprimer la variante $other ?', 'La variante ${variantNames[_active]} reste à l\'écran.', 'Garder les deux', 'Supprimer $other', keys: 'variant.drop') || !mounted) return;
+    setState(() => _variants = null);
+    _syncSpace();
+  }
+
+  /// L'une est publiée : l'autre ne peut plus l'être sur cette tenue. Elle peut devenir une création à part.
+  /// Mise à l'abri AVANT la question (B-097) : la fermer, ou perdre l'application à ce moment, ne la supprime pas.
+  Future<void> _offerOther(Future<Future<void> Function()> kept) async {
+    final name = variantNames[1 - _active];
+    final keep = await _ask('Et la variante $name ?', _isMutation
+            ? 'Elle ne peut plus être publiée ici : une seule mutation par tenue. Tu peux la garder comme nouvelle création, sans pièce héritée ni lien avec cette lignée.'
+            : 'Tu peux la garder dans tes brouillons.',
+        'Supprimer $name', 'Garder en création', keys: 'variant.other');
+    _variants = null;
+    final remove = await kept;
+    if (keep == false) await remove();
+  }
+
+  /// Enregistre l'autre variante comme création à part. Rend de quoi la supprimer.
+  Future<Future<void> Function()> _keepOther(Map<String, dynamic> payload) async {
+    final api = _container.read(apiProvider), space = _space;
+    late final Future<void> Function() remove;
+    try {
+      final d = await api.saveDraft(payload: payload);
+      remove = () => api.deleteDraft(d.id).catchError((_) {});
+    } catch (_) {
+      // Pas de réseau : gardée sur le téléphone, à part de la tenue en cours dans CRÉER, qui l'enverra dans « Brouillons ».
+      final left = UnsentDrafts(_store, _owner!, _leftOver);
+      await left.keep(null, payload);
+      remove = left.clear;
+    }
+    await space?.clear();
+    return remove;
+  }
+
+  static const _leftOver = 'variante';
+  Future<void> _sendLeftOver(String me) async {
+    final left = UnsentDrafts(_store, me, _leftOver);
+    final kept = await left.read();
+    if (kept == null || !mounted) return;
+    try {
+      await ref.read(apiProvider).saveDraft(payload: kept.payload);
+      await left.clear();
+    } catch (_) {} // toujours hors ligne : au prochain lancement
+  }
+
+  Widget _variantBar() {
+    Widget choice(int i) => Expanded(child: Semantics(
+          button: true, selected: _active == i, label: 'Variante ${variantNames[i]}', excludeSemantics: true, onTap: () => _switchTo(i),
+          child: InkWell(
+            key: Key('variant.$i'), onTap: () => _switchTo(i),
+            child: Container(
+              alignment: Alignment.center,
+              decoration: BoxDecoration(border: Border(bottom: BorderSide(color: _active == i ? MuColors.ink : Colors.transparent, width: 2))),
+              child: Text(_active == i ? '● ${variantNames[i]}' : variantNames[i], style: MuText.h2.copyWith(color: _active == i ? MuColors.tx : MuColors.tx3)),
+            ),
+          ),
+        ));
+    return Container(
+      key: const Key('builder.variants'), height: 48, color: MuColors.bg,
+      child: Row(children: [
+        choice(0), choice(1),
+        InkWell(key: const Key('variant.compare'), onTap: _compareVariants, child: Container(
+          alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 14), child: Text('Comparer', style: MuText.label.copyWith(color: MuColors.ink)))),
+        _ToolBtn(MuIcons.close, 'Supprimer l\'autre variante', key: const Key('variant.drop'), onPressed: _busy ? null : _dropVariant),
+      ]),
+    );
   }
 
   String _lastCaption = '';
@@ -280,9 +545,12 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _draftTimer = _maxTimer = null;
   }
 
+  /// La copie du téléphone d'abord : l'écran peut se fermer, ou Android tuer l'application, avant la réponse (B-098).
   Future<void> _flushDraft() {
     _cancelTimers();
     if (!_dirty || _publishing || _canvas.items.isEmpty || (_isMutation && _kept == null)) return _saver.done;
+    if (_variants != null) unawaited(_keepSpace());
+    _keepUnsent();
     _dirty = false;
     final done = _saver.save(_payload());
     if (!_disposed) setState(() {});
@@ -299,7 +567,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     _caption.text = caption;
   }
 
-  bool _applyDraft(Draft draft) {
+  /// [attempt] : clé d'un envoi de cette même tenue resté sans réponse.
+  bool _applyDraft(Draft draft, {String? attempt}) {
     final d = CanvasModel.parsePayload(draft.payload);
     if (_dropId != null && (d.keptGarmentId != _imposedId || !d.items.any((p) => p.garment.id == _imposedId))) {
       _error('Ce brouillon ne garde pas la pièce du jour.');
@@ -307,6 +576,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
     setState(() {
       _reset(_newSaver(draft.id)..saved = true, caption: d.caption);
+      _attempt = attempt;
       _canvas.load(d.items, template: d.template, customized: d.customized);
       if (_isMutation) _kept = d.items.where((p) => p.garment.id == d.keptGarmentId).firstOrNull?.garment ?? _kept;
     });
@@ -318,7 +588,6 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     final picked = await showModalBottomSheet<Draft>(
       context: context,
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(),
       isScrollControlled: true,
       builder: (_) => _DraftsSheet(api: ref.read(apiProvider), parentId: widget.parentId, currentId: _saver.id, saving: saving, onDelete: _deleteDraft),
     );
@@ -330,8 +599,9 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
     await _saver.done; // la tenue en cours d'abord : elle garde son propre brouillon
     if (!mounted || (picked.id == _saver.id && _canvas.items.isNotEmpty)) return;
-    if (_dirty && _canvas.items.isNotEmpty && !await _confirm('TENUE NON ENREGISTRÉE', 'La tenue à l\'écran n\'a pas pu être enregistrée. Ouvrir ce brouillon la remplacera.', 'Rester', 'Ouvrir')) return;
-    if (mounted) _applyDraft(picked);
+    if (_dirty && _canvas.items.isNotEmpty && !await _confirm('Tenue non enregistrée', 'La tenue à l\'écran n\'a pas pu être enregistrée. Ouvrir ce brouillon la remplacera.', 'Rester', 'Ouvrir')) return;
+    final attempt = await _attemptOf(picked.id);
+    if (mounted) _applyDraft(picked, attempt: attempt);
   }
 
   /// Suppression depuis la liste. Brouillon ouvert : la tenue reste à l'écran, la prochaine modification en crée un neuf.
@@ -355,11 +625,14 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
   }
 
-  Future<bool> _confirm(String title, String text, String no, String yes, {String keys = 'confirm'}) async => await showDialog<bool>(
+  Future<bool> _confirm(String title, String text, String no, String yes, {String keys = 'confirm'}) async => await _ask(title, text, no, yes, keys: keys) ?? false;
+
+  /// null : fermé sans choisir.
+  Future<bool?> _ask(String title, String text, String no, String yes, {required String keys}) => showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           backgroundColor: MuColors.s1,
-          shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
+          shape: RoundedRectangleBorder(borderRadius: MuRadius.card, side: BorderSide(color: MuColors.line)),
           title: Text(title, style: MuText.d3),
           content: Text(text, style: MuText.body),
           actionsOverflowButtonSpacing: 8,
@@ -368,13 +641,15 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             MuButton(yes, key: Key('$keys.yes'), expand: false, onPressed: () => Navigator.pop(c, true)),
           ],
         ),
-      ) ?? false;
+      );
 
   /// Un autre compte s'est connecté sur ce téléphone : rien de la tenue précédente ne lui est montré.
   void _accountChanged(String? next) {
     if (next == null || _owner == null || next == _owner) return;
     setState(() {
       _owner = null;
+      _variants = null;
+      _space = null;
       _reset(_newSaver());
       _canvas = CanvasModel();
       if (_dropId == null) _kept = null;
@@ -387,7 +662,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     if (_canvas.items.isEmpty) return;
     try {
       await ref.read(apiProvider).saveDraft(parentOutfitId: widget.parentId, payload: _payload());
-      if (mounted) _snack('Copie enregistrée dans BROUILLONS.');
+      if (mounted) _snack('Copie enregistrée dans tes brouillons.');
     } catch (e) {
       if (mounted) _error(draftErrorMessage(e));
     }
@@ -413,8 +688,11 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
   }
 
-  /// Au-dessus de la barre légende + PUBLIER, qui reste utilisable pendant le message.
-  static const _overBar = 92.0;
+  double _covered = 0; // hauteur du panneau, mesurée à la mise en page
+
+  /// Au-dessus de la barre légende + Publier et du panneau : le catalogue et les outils restent utilisables pendant
+  /// le message. Clavier ouvert, la place manque : au-dessus de la barre seulement.
+  double get _overBar => 84 + (MediaQuery.viewInsetsOf(context).bottom > 0 ? 8 : _covered);
   void _snack(String m) => showNote(context, m, bottom: _overBar);
   void _error(Object e) => showError(context, e, bottom: _overBar);
 
@@ -423,6 +701,13 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   /// Même clé jusqu'à la réussite (coupure réseau, double tap), même si la légende est retouchée entre-temps :
   /// une tenue déjà reçue par le serveur n'est pas publiée deux fois.
   String? _attempt;
+
+  void _forgetAttempt() {
+    _attempt = null;
+    final id = _saver.id, keys = _attempts;
+    if (id != null && keys != null) _copies = _copies.then((_) => keys.forget(id));
+    _syncSpace();
+  }
 
   Future<void> _publish() async {
     if (_busy) return;
@@ -435,17 +720,30 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       final api = ref.read(apiProvider);
       final items = _canvas.items;
       final key = _attempt ??= newUuid();
+      // La clé d'abord, avec la tenue : application fermée après l'envoi, le prochain essai retrouve les deux.
+      _owner ??= _userId();
+      _keepUnsent();
+      if (_saver.id case final id?) await _attempts?.keep(id, key);
+      await _copies;
+      await _keepSpace();
       final (o, gain) = await withXpGain(api, () => _isMutation
           ? api.mutate(parentId: widget.parentId!, items: items, inheritedGarmentId: _kept!.id,
               dailyDropId: _dropId, caption: _caption.text.trim(), idempotencyKey: key)
           : api.publish(items: items, caption: _caption.text.trim(), idempotencyKey: key));
+      final both = _variants;
+      final other = both == null ? null : _keepOther(both[1 - _active].asRoot); // efface aussi les variantes du téléphone, une fois celle-ci à l'abri
       _attempt = null;
+      if (other == null) _syncSpace();
       unawaited(HapticFeedback.mediumImpact());
       final draftId = _saver.id;
       _dirty = false;
-      unawaited(_unsent?.clear());
-      if (draftId != null) unawaited(api.deleteDraft(draftId).catchError((_) {}));
+      _clearUnsent();
+      // La clé part après le brouillon : s'il n'a pas pu être supprimé, le republier rend la même tenue.
+      final keys = _attempts;
+      if (draftId != null) unawaited(api.deleteDraft(draftId).then((_) => keys?.forget(draftId)).catchError((_) {}));
       await ref.read(sessionProvider.notifier).refreshMe();
+      if (!mounted) return;
+      if (other != null) await _offerOther(other);
       if (!mounted) return;
       _snack([
         _isMutation ? 'Mutation publiée · ${genLabel(o.generation)} de ${o.lineageCode}' : 'Ta tenue est en ligne. Tu recevras une alerte quand quelqu\'un la mute',
@@ -471,19 +769,74 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     }
   }
 
+  /// Aperçu fixe, sans animation : la tenue d'origine et la nouvelle, côte à côte.
+  Future<void> _preview() async {
+    FocusScope.of(context).unfocus();
+    final publish = await showBeforeAfter(context, parent: _parent!, kept: _kept!, after: _canvas.items);
+    if (publish && mounted) await _publish();
+  }
+
   Future<void> _publishFailed(Object e) async {
     setState(() => _busy = false);
     _scheduleSave(); // la sauvegarde a été suspendue pendant l'essai
     final code = e is ApiError ? e.code : null;
+    if (_isMutation && (code == 'MUTATION_ALREADY_EXISTS' || code == 'IDEMPOTENCY_KEY_REUSED')) {
+      // Publiée depuis un autre appareil, ou par un envoi précédent dont la réponse s'est perdue :
+      // le brouillon reste, la version en ligne est à une touche.
+      _forgetAttempt();
+      final open = await _confirm('Déjà mutée', code == 'IDEMPOTENCY_KEY_REUSED'
+              ? 'Ton envoi précédent était bien passé : ta mutation de cette tenue est en ligne. Une seule est possible par tenue. Celle-ci reste privée.'
+              : 'Tu as publié une mutation de cette tenue depuis un autre écran. Une seule est possible par tenue. Celle-ci reste en brouillon, visible par toi seul.',
+          'Rester ici', 'Voir ma version', keys: 'mutation.exists');
+      if (!open || !mounted) return;
+      try {
+        final mine = (await ref.read(apiProvider).outfit(widget.parentId!)).myMutationId;
+        if (mounted) context.pushReplacement('/lineage/${mine ?? widget.parentId}');
+      } catch (e) {
+        if (mounted) _error(e);
+      }
+      return;
+    }
+    if (_isMutation && (code == 'MUTATION_NOT_ALLOWED' || code == 'OUTFIT_NOT_FOUND')) {
+      final other = await _confirm('Tenue fermée', 'Son auteur n\'accepte plus de mutation, ou l\'a retirée. Ta composition reste en brouillon, visible par toi seul. Elle ne sera pas rattachée à une autre tenue.',
+          'Garder mon brouillon', 'Choisir une autre tenue', keys: 'parent.closed');
+      if (!other || !mounted) return;
+      await _flushDraft();
+      if (mounted) context.go('/');
+      return;
+    }
+    if (_isMutation && _dropId == null && _parent != null && (code == 'MUTATION_INHERITED_PRIVATE' || code == 'GARMENT_NOT_FOUND')) {
+      // La pièce gardée a pu être retirée ou protégée pendant la composition : on relit la tenue.
+      try {
+        final fresh = await ref.read(apiProvider).outfit(widget.parentId!);
+        if (!mounted) return;
+        final kept = fresh.pieces.map((x) => x.garment).where((g) => g.id == _kept?.id).firstOrNull;
+        if (code == 'MUTATION_INHERITED_PRIVATE' || kept == null || fresh.whyNotKept(kept, me: _userId()) != null) {
+          setState(() => _parent = fresh);
+          _rechoose();
+          _error('Cette pièce ne peut plus être gardée. Choisis-en une autre : tes nouvelles pièces sont conservées.');
+          return;
+        }
+      } catch (_) {} // le refus d'origine s'affiche
+      if (!mounted) return;
+    }
+    if (e is ApiError && e.garments.isNotEmpty) {
+      final gone = [for (final g in _selected) if (e.garments.contains(g.id)) g];
+      if (gone.isNotEmpty) {
+        if (gone.first.id != _kept?.id) _select(gone.first.id);
+        _error('${gone.map((g) => g.name).join(', ')} n\'existe plus${gone.first.isPrivate ? ' dans ton dressing' : ' au catalogue'}. Retire la pièce ou remplace-la.');
+        return;
+      }
+    }
     if (code == 'DAILY_DROP_CLOSED' && _dropId != null) {
-      final free = await _confirm('LE DROP EST TERMINÉ', 'Ta tenue n\'entre plus dans le défi. Tu peux la publier comme une mutation normale.',
+      final free = await _confirm('Le drop est terminé', 'Ta tenue n\'entre plus dans le défi. Tu peux la publier comme une mutation normale.',
           'Garder en brouillon', 'Publier hors défi', keys: 'drop.closed');
       if (!free || !mounted) return;
       setState(() => _dropId = _imposedId = null);
       return _publish();
     }
     if (code == 'IDEMPOTENCY_KEY_REUSED') {
-      _attempt = null; // une nouvelle publication redevient possible, en connaissance de cause
+      _forgetAttempt(); // une nouvelle publication redevient possible, en connaissance de cause
       _error('Cette tenue a déjà été publiée avant ta dernière retouche. Retrouve-la dans ton profil.');
       return;
     }
@@ -495,7 +848,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         _adopt(drop);
         final imposed = _imposedIn(_parent!);
         if (imposed != null) {
-          _keep(imposed);
+          _keep(imposed, _parent!);
           _error('Cette tenue lance le Daily Drop : la pièce imposée est remise. Vérifie, puis publie.');
           return;
         }
@@ -510,7 +863,6 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(),
       builder: (_) => _GarmentSearch(source: source, wardrobe: _wardrobeTab, rules: rc),
     );
     if (!mounted) return;
@@ -525,130 +877,153 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     ref.listen(sessionProvider.select((s) => s.value?.user.id), (_, next) => _accountChanged(next));
     final rc = RuleCheck(_selected, parent: _parent, kept: _kept);
     final body = _isMutation && _parent == null
-        ? _loadError != null ? _LoadError(_loadError!, retryKey: 'builder.retryParent', onRetry: _loadParent) : const Center(child: CircularProgressIndicator(color: MuColors.acc))
+        ? _loadError is ApiError && (_loadError! as ApiError).status == 404 ? const GoneParent()
+        : _loadError != null ? _LoadError(_loadError!, retryKey: 'builder.retryParent', onRetry: _loadParent) : const Center(child: CircularProgressIndicator())
+        : _closed
+        ? ClosedParent(_parent!)
         : _isMutation && _kept == null
-            ? _KeepStep(parent: _parent!, onKeep: _keep)
+            ? KeepChooser(parent: _parent!, onKeep: (g) => _keep(g, _parent!))
             : _compose(catalog, rc);
     return PopScope(canPop: !_canRechoose && !(_isMutation && _busy), onPopInvokedWithResult: (didPop, _) { if (!didPop) _rechoose(); }, child: Scaffold(
       appBar: _isMutation
           ? AppBar(
               backgroundColor: MuColors.bg, elevation: 0, scrolledUnderElevation: 0,
-              title: Text(_dropId != null ? 'DAILY DROP · COMPOSER' :
-                _kept == null ? 'MUTATION · 1/2 GARDER' : 'MUTATION · 2/2 COMPOSER', style: MuText.mono.copyWith(color: MuColors.acc)),
+              title: Text(_dropId != null ? 'Daily Drop · composer' :
+                _kept == null ? 'Mutation · 1/2 garder' : 'Mutation · 2/2 composer', style: MuText.h2),
             )
           : null,
       body: SafeArea(top: !_isMutation, child: body),
     ));
   }
 
-  Widget _compose(AsyncValue<List<Garment>> catalog, RuleCheck rc) {
-    final screenH = MediaQuery.sizeOf(context).height;
-    final regionH = (screenH * 0.40).clamp(150.0, 400.0);
+  /// Studio en deux zones : la scène (canvas 9:16 exact, le plus grand possible) et un panneau repliable à portée
+  /// du pouce. « Catalogue » et « Ajuster » ont la même hauteur : toucher une pièce ne déplace pas le canvas.
+  Widget _compose(AsyncValue<List<Garment>> catalog, RuleCheck rc) => LayoutBuilder(builder: (_, room) {
     final sel = _canvas.selected;
+    final adjust = _adjust && sel != null;
     final source = _wardrobeTab ? ref.watch(wardrobeProvider) : catalog;
     final available = source.asData?.value;
-    final studio = Column(children: [
-      SizedBox(
-        height: regionH,
-        child: Column(children: [
-          SizedBox(
-            height: 22,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(children: [
-                Flexible(
-                  flex: 0,
-                  child: Text(_isMutation ? '${genLabel((_parent?.generation ?? 0) + 1)} · ${_parent?.lineageCode ?? ''}' : 'NOUVELLE RACINE · G0',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: _isMutation ? MuColors.acc : MuColors.tx)),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _saver.saving ? 'BROUILLON…' : _saver.error != null ? draftErrorLabel(_saver.error!) : _saver.saved ? 'BROUILLON ENREGISTRÉ' : templateLabel(_canvas.template),
-                    key: const Key('builder.draftStatus'),
-                    maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: MuText.monoSm.copyWith(color: _saver.error != null && !_saver.saving ? MuColors.red : MuColors.tx3, fontSize: 10),
-                  ),
-                ),
-              ]),
+    final panelH = _folded ? 0.0 : (MediaQuery.sizeOf(context).height * 0.25).clamp(_toolsH, 208.0);
+    final wide = adjust && _expanded && !_folded; // outils visibles, tout le reste au canvas
+    final sheetH = panelH + (wide ? 1 : 52) + (_variants != null && !wide ? 48 : 0);
+    _covered = sheetH;
+    final ready = catalog.hasValue;
+
+    final sheet = Container(
+      height: sheetH,
+      decoration: BoxDecoration(color: MuColors.bg, borderRadius: MuRadius.sheet, border: Border(top: BorderSide(color: MuColors.line))),
+      child: Column(children: [
+        if (!wide) SizedBox(height: 51, child: Padding(
+          padding: const EdgeInsets.only(left: MuSpace.md),
+          child: Row(children: [
+            _Segments(adjust: adjust, onCatalog: () => setState(() { _adjust = false; _folded = false; _expanded = false; }), onAdjust: sel == null
+                ? () => _snack('Touche une pièce de la tenue pour l\'ajuster.')
+                : () => setState(() { _adjust = true; _folded = false; })),
+            const Spacer(),
+            if (_variants == null) _textAction('builder.variant', 'A/B', 'Essayer une variante', _selected.isEmpty || _busy ? null : _tryVariant),
+            _textAction('builder.looks', '3 looks', 'Proposer trois looks', ready ? () => _openLooks(catalog.value!) : null),
+            _ToolBtn(_folded ? MuIcons.fold : MuIcons.unfold, _folded ? 'Déplier le panneau' : 'Replier le panneau : canvas plus grand', key: const Key('builder.fold'),
+                onPressed: () => setState(() => _folded = !_folded)),
+          ]),
+        )),
+        if (_variants != null && !wide) _variantBar(),
+        if (!_folded) SizedBox(height: panelH, child: adjust ? _pieceToolbar(sel) : Column(children: [
+          Row(children: [
+            Expanded(child: _FamilyTabs(
+              value: _wardrobeTab ? null : _tab,
+              onChanged: (f) => setState(() {
+                _tab = f;
+                _wardrobeTab = false;
+              }),
+              counts: {for (final f in Family.values) f: _selected.where((g) => g.family == f && !g.isPrivate).length},
+              wardrobeCount: _selected.where((g) => g.isPrivate).length,
+              onWardrobe: () => setState(() => _wardrobeTab = true),
+            )),
+            _ToolBtn(MuIcons.search, _wardrobeTab ? 'Rechercher dans mon dressing' : 'Rechercher dans le catalogue',
+                key: const Key('builder.search'),
+                onPressed: available == null || available.isEmpty ? null : () => _search(available, rc)),
+          ]),
+          Expanded(
+            child: source.when(
+              skipLoadingOnRefresh: false,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, _) => _LoadError(e, retryKey: 'builder.retryCatalog', onRetry: () => _wardrobeTab ? ref.invalidate(wardrobeProvider) : ref.invalidate(catalogProvider)),
+              data: (all) {
+                final list = _wardrobeTab ? all : all.where((g) => g.family == _tab).toList();
+                if (_wardrobeTab && list.isEmpty) {
+                  return Center(child: Padding(padding: const EdgeInsets.symmetric(horizontal: MuSpace.xl), child: Text('Ton dressing est vide. Importe tes pièces depuis ton profil.', key: const Key('builder.wardrobeEmpty'), style: MuText.sm, textAlign: TextAlign.center)));
+                }
+                // Une liste par onglet : sans cela, le défilement d'un onglet reste appliqué au suivant (B-085).
+                return KeyedSubtree(key: ValueKey(_wardrobeTab ? null : _tab), child: ListView.separated(
+                  key: const Key('builder.grid'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(MuSpace.md, 2, MuSpace.md, MuSpace.sm),
+                  separatorBuilder: (_, _) => const SizedBox(width: MuSpace.sm),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) {
+                    final g = list[i];
+                    return _GarmentTile(
+                      key: Key('garment.${g.id}'), garment: g, width: (panelH * 0.62).clamp(88, 116),
+                      selected: _canvas.contains(g.id), kept: g.id == _kept?.id, forbidden: rc.forbidden.contains(g.id),
+                      onTap: () => _toggle(g, rc),
+                    );
+                  },
+                ));
+              },
             ),
           ),
-          Expanded(
+        ])),
+      ]),
+    );
+
+    final stage = ColoredBox(
+      color: MuColors.support,
+      child: Column(children: [
+        _statusLine(rc),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: MuSpace.xs),
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Expanded(child: _SideTools(children: [
-                _ToolBtn(Icons.undo, 'Annuler', key: const Key('builder.undo'), onPressed: _canvas.canUndo ? () => _edit(() => _canvas.undo()) : null),
-                _ToolBtn(Icons.redo, 'Rétablir', key: const Key('builder.redo'), onPressed: _canvas.canRedo ? () => _edit(() => _canvas.redo()) : null),
-                _ToolBtn(Icons.crop_free, 'Recadrer : disposition automatique', key: const Key('builder.reframe'),
+                _ToolBtn(MuIcons.undo, 'Annuler', key: const Key('builder.undo'), onPressed: _canvas.canUndo ? () => _edit(() => _canvas.undo()) : null),
+                _ToolBtn(MuIcons.redo, 'Rétablir', key: const Key('builder.redo'), onPressed: _canvas.canRedo ? () => _edit(() => _canvas.redo()) : null),
+                _ToolBtn(MuIcons.fit, 'Recadrer : disposition automatique', key: const Key('builder.reframe'),
                     onPressed: _selected.isEmpty ? null : () => _edit(() => _canvas.applyTemplate(_canvas.template))),
-                _ToolBtn(Icons.dashboard_customize_outlined, 'Modèle suivant (actuel : ${templateLabel(_canvas.template)})', key: const Key('builder.template'),
+                _ToolBtn(MuIcons.templates, 'Modèle suivant (actuel : ${templateLabel(_canvas.template)})', key: const Key('builder.template'),
                     onPressed: _selected.isEmpty ? null : () => _edit(() => _canvas.applyTemplate(LayoutTemplate.values[(_canvas.template.index + 1) % LayoutTemplate.values.length]))),
               ])),
-              AspectRatio(aspectRatio: 9 / 16, child: _editableCanvas()),
+              // Le cadre 9:16 reste exact : ce qu'on y voit est ce qui est publié et exporté.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: math.max(120, room.maxWidth - 2 * 50)),
+                child: Center(widthFactor: 1, child: AspectRatio(aspectRatio: 9 / 16, child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(border: Border.all(color: MuColors.onSupport.withValues(alpha: 0.22))),
+                  child: _editableCanvas(),
+                ))),
+              ),
               Expanded(child: _SideTools(children: [
-                _ToolBtn(Icons.inventory_2_outlined, 'Brouillons', key: const Key('builder.drafts'), onPressed: _openDrafts),
-                _ToolBtn(Icons.copy_all, 'Dupliquer la tenue en brouillon', key: const Key('builder.duplicate'), onPressed: _selected.isEmpty ? null : _duplicate),
-                _ToolBtn(Icons.image_outlined, 'Exporter en PNG', key: const Key('builder.export'), onPressed: _selected.isEmpty ? null : _exportPng),
+                _ToolBtn(MuIcons.box, 'Brouillons', key: const Key('builder.drafts'), onPressed: _openDrafts),
+                _ToolBtn(MuIcons.duplicate, 'Dupliquer la tenue en brouillon', key: const Key('builder.duplicate'), onPressed: _selected.isEmpty ? null : _duplicate),
+                if (_isMutation)
+                  _ToolBtn(MuIcons.compare, 'Comparer avant et après', key: const Key('builder.compare'), onPressed: rc.ok && !_busy ? _preview : null),
+                _ToolBtn(MuIcons.image, 'Exporter en PNG', key: const Key('builder.export'), onPressed: _selected.isEmpty ? null : _exportPng),
               ])),
             ]),
           ),
-        ]),
-      ),
-      if (sel != null) _pieceToolbar(sel),
-      _RulesBar(rc: rc),
-      Row(children: [
-        Expanded(child: _FamilyTabs(
-          value: _wardrobeTab ? null : _tab,
-          onChanged: (f) => setState(() {
-            _tab = f;
-            _wardrobeTab = false;
-          }),
-          counts: {for (final f in Family.values) f: _selected.where((g) => g.family == f && !g.isPrivate).length},
-          wardrobeCount: _selected.where((g) => g.isPrivate).length,
-          onWardrobe: () => setState(() => _wardrobeTab = true),
-        )),
-        _ToolBtn(Icons.search, _wardrobeTab ? 'Rechercher dans mon dressing' : 'Rechercher dans le catalogue',
-            key: const Key('builder.search'),
-            onPressed: available == null || available.isEmpty ? null : () => _search(available, rc)),
-      ]),
-      Expanded(
-        child: source.when(
-          skipLoadingOnRefresh: false,
-          loading: () => const Center(child: CircularProgressIndicator(color: MuColors.acc)),
-          error: (e, _) => _LoadError(e, retryKey: 'builder.retryCatalog', onRetry: () => _wardrobeTab ? ref.invalidate(wardrobeProvider) : ref.invalidate(catalogProvider)),
-          data: (all) {
-            final list = _wardrobeTab ? all : all.where((g) => g.family == _tab).toList();
-            if (_wardrobeTab && list.isEmpty) {
-              return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Ton dressing est vide. Importe tes pièces depuis ton profil.', key: const Key('builder.wardrobeEmpty'), style: MuText.sm, textAlign: TextAlign.center)));
-            }
-            // Une liste par onglet : sans cela, le défilement d'un onglet reste appliqué au suivant (B-085).
-            return KeyedSubtree(key: ValueKey(_wardrobeTab ? null : _tab), child: GridView.builder(
-              key: const Key('builder.grid'),
-              padding: const EdgeInsets.all(12),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8, childAspectRatio: 0.78),
-              itemCount: list.length,
-              itemBuilder: (_, i) {
-                final g = list[i];
-                return _GarmentTile(
-                  key: Key('garment.${g.id}'), garment: g,
-                  selected: _canvas.contains(g.id), kept: g.id == _kept?.id, forbidden: rc.forbidden.contains(g.id),
-                  onTap: () => _toggle(g, rc),
-                );
-              },
-            ));
-          },
         ),
-      ),
-    ]);
+      ]),
+    );
+
     final missing = rc.missingFamily;
     // Barre toujours visible, hors du défilement : le clavier ne la cache pas.
     final bar = Container(
-        decoration: const BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        decoration: BoxDecoration(color: MuColors.bg, border: Border(top: BorderSide(color: MuColors.line))),
+        padding: const EdgeInsets.fromLTRB(MuSpace.md, MuSpace.sm, MuSpace.md, MuSpace.sm),
         child: Row(children: [
           Expanded(
             child: TextField(
               key: const Key('builder.caption'), controller: _caption, maxLength: 200, style: MuText.body,
-              decoration: const InputDecoration(labelText: 'LÉGENDE', counterText: '', isDense: true),
+              decoration: const InputDecoration(labelText: 'Légende', counterText: '', isDense: true),
             ),
           ),
           const SizedBox(width: 10),
@@ -657,8 +1032,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
             // Incomplète : le bouton dit ce qui manque et y conduit.
             child: missing != null && !_busy
                 ? MuButton(switch (missing) { Family.bottom => 'Ajoute un bas', Family.footwear => 'Ajoute des chaussures', _ => 'Ajoute un haut' },
-                    key: const Key('builder.missing'), primary: false, onPressed: () => setState(() { _tab = missing; _wardrobeTab = false; }))
-                : MuButton(_isMutation ? 'Muter' : 'Publier', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
+                    key: const Key('builder.missing'), primary: false, onPressed: () => setState(() { _tab = missing; _wardrobeTab = false; _adjust = false; _folded = false; _expanded = false; }))
+                : widget.guided && rc.ok && !_busy
+                ? MuButton('Avant / après', key: const Key('builder.preview'), onPressed: _preview)
+                : MuButton('${_isMutation ? 'Muter' : 'Publier'}${_variants == null ? '' : ' ${variantNames[_active]}'}', key: const Key('builder.publish'), loading: _busy, onPressed: rc.ok && !_busy ? _publish : null),
           ),
         ]),
       );
@@ -667,12 +1044,56 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     return Column(children: [
       Expanded(
         child: LayoutBuilder(builder: (_, bounds) => SingleChildScrollView(
-          child: SizedBox(height: math.max(bounds.maxHeight, regionH + 300), child: studio),
+          controller: _page,
+          child: SizedBox(height: math.max(bounds.maxHeight, sheetH + 224), child: Column(children: [Expanded(child: stage), sheet])),
         )),
       ),
-      bar,
+      Offstage(offstage: wide, child: bar),
     ]);
+  });
+
+  /// Où en est la tenue : génération, règles, brouillon. Une ligne au-dessus de la scène.
+  Widget _statusLine(RuleCheck rc) {
+    // Ce qu'il faut ajouter d'abord, le compte ensuite : sur un petit écran la fin de la ligne est écourtée.
+    final count = RegExp(r'^\d');
+    final all = [for (final (label, ok) in rc.lines) if (!ok) '${label[0].toLowerCase()}${label.substring(1)}'];
+    final failing = [...all.where((l) => !l.startsWith(count)), ...all.where((l) => l.startsWith(count))];
+    final origin = _isMutation ? '${genLabel((_parent?.generation ?? 0) + 1)}${_parent?.lineageCode == null ? '' : ' · ${_parent!.lineageCode}'}' : 'Nouvelle tenue';
+    final problem = _diskFull || (_saver.error != null && !_saver.saving);
+    return Container(
+      constraints: const BoxConstraints(minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: MuSpace.md, vertical: MuSpace.xs),
+      child: Row(children: [
+        Expanded(child: rc.ok
+            ? Text('$origin · complète, ${rc.pieces.length} pièces', key: const Key('builder.complete'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: MuColors.onSupport))
+            : Text('$origin · il manque : ${failing.join(', ')}', key: const Key('builder.rules'), maxLines: MediaQuery.sizeOf(context).height < 700 ? 1 : 2, overflow: TextOverflow.ellipsis, style: MuText.caption.copyWith(color: MuColors.onSupport))),
+        const SizedBox(width: MuSpace.sm),
+        Flexible(flex: 0, child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.46),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (problem) Padding(padding: const EdgeInsets.only(right: MuSpace.xs), child: Icon(MuIcons.warning, size: 14, color: MuColors.onSupport)),
+            Flexible(child: Text(
+              _diskFull ? 'Stockage plein · variantes à l\'écran seulement' : _saver.saving ? 'Brouillon…' : _saver.error != null ? draftErrorLabel(_saver.error!) : _saver.saved ? 'Brouillon enregistré' : templateLabel(_canvas.template),
+              key: const Key('builder.draftStatus'),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: MuText.caption.copyWith(color: MuColors.onSupport, fontWeight: problem ? FontWeight.w700 : FontWeight.w400),
+            )),
+          ]),
+        )),
+      ]),
+    );
   }
+
+  Widget _textAction(String key, String text, String label, VoidCallback? onTap) => Semantics(
+        button: true, enabled: onTap != null, label: label, excludeSemantics: true, onTap: onTap,
+        child: InkWell(
+          key: Key(key), onTap: onTap, borderRadius: MuRadius.control,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 44), alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Text(text, maxLines: 1, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15), style: MuText.label.copyWith(color: onTap == null ? MuColors.tx3 : MuColors.tx)),
+          ),
+        ),
+      );
 
   /// Canvas 9:16 : un doigt déplace la pièce, deux doigts règlent taille et rotation.
   /// Chaque geste a son équivalent dans la barre d'outils et dans les actions TalkBack.
@@ -692,10 +1113,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         Positioned.fill(
           child: Semantics(
             label: 'Canvas de la tenue, format 9:16',
-            child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => setState(() => _canvas.selectedId = null)),
+            child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: () => _select(null)),
           ),
         ),
-        if (_selected.isEmpty) Center(child: Text('CHOISIS TES PIÈCES ↓', style: MuText.mono.copyWith(color: MuColors.tx))),
+        if (_selected.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(MuSpace.md), child: Text('Choisis tes pièces en bas', textAlign: TextAlign.center, style: MuText.sm.copyWith(color: MuColors.onSupport)))),
         for (final p in _canvas.byZ) _pieceHandle(p, size, pieces[p.garment.id]!, reduce),
       ]));
     });
@@ -738,7 +1159,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
               _gY = p.y;
               _gScale = p.scale;
               _gRot = p.rotation;
-              setState(() => _canvas.selectedId = _gId);
+              setState(() { _canvas.selectedId = _gId; _adjust = true; });
             }
             ..onUpdate = (d) {
               final id = _gId;
@@ -766,7 +1187,7 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
   Widget _pieceHandle(Placement p, Size size, Piece piece, bool reduce) {
     final id = p.garment.id;
     final selected = _canvas.selectedId == id;
-    void select() => setState(() => _canvas.selectedId = id);
+    void select() => _select(id);
     void nudge(double dx, double dy) => _tool((i) => _canvas.moveBy(i, dx, dy));
     final rect = FlatLay.rectFor(p, size);
     // Zone de toucher : le vêtement, pas le carré transparent de sa photo, qui captait les pièces voisines. 48 dp au moins.
@@ -780,6 +1201,8 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
         angle: p.rotation * math.pi / 180,
         child: Stack(children: [Positioned.fromRect(rect: touch.shift(const Offset(pad, pad)), child: Semantics(
           key: Key('canvas.$id'),
+          // Ordre de lecture : celui de la tenue, pas celui des calques, qui change à chaque retouche.
+          sortKey: OrdinalSortKey(_selected.indexWhere((g) => g.id == id).toDouble()),
           button: true,
           selected: selected,
           label: '${p.garment.name}${piece.isInherited ? ', pièce héritée' : ''}${p.locked ? ', verrouillée' : ''}',
@@ -804,10 +1227,10 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
                 if (!_wardrobeTab && !piece.isInherited && !p.garment.isPrivate) setState(() => _tab = p.garment.family);
               },
               child: AnimatedContainer(
-                duration: reduce ? Duration.zero : const Duration(milliseconds: 140),
-                decoration: BoxDecoration(border: Border.all(color: selected ? MuColors.tx : Colors.transparent, width: 1.5)),
+                duration: reduce ? Duration.zero : MuMotion.quick,
+                foregroundDecoration: selected ? const _SelectionFrame() : null,
                 child: p.locked && selected
-                    ? const Align(alignment: Alignment.topRight, child: Icon(Icons.lock, size: 14, color: MuColors.tx))
+                    ? Align(alignment: Alignment.topRight, child: Icon(MuIcons.private, size: 16, color: MuColors.onSupport))
                     : null,
               ),
             ),
@@ -817,35 +1240,118 @@ class _BuilderState extends ConsumerState<BuilderScreen> with WidgetsBindingObse
     );
   }
 
-  /// Barre d'outils de la pièce sélectionnée, en bas de zone du pouce (boutons 52 dp).
+  static const _toolsH = 148.0;
+
+  /// Commandes de la pièce sélectionnée, toutes visibles : une touche, un pas ; un appui long répète.
+  /// Tout ce que font un ou deux doigts sur le canvas se fait ici sans glisser.
   Widget _pieceToolbar(Placement p) {
     final id = p.garment.id;
     final free = !p.locked;
     final isKept = id == _kept?.id;
-    final n = CanvasBounds.nudge;
+    const n = CanvasBounds.nudge;
+    Widget step(String key, IconData icon, String label, bool Function(String id) op) => Expanded(child: _HoldBtn(
+          key: Key('tool.$key'), icon: icon, label: label, onStep: free ? (first) => _tool(op, record: first) : null));
+    Widget once(String key, IconData icon, String label, VoidCallback? onPressed) =>
+        Expanded(child: Center(child: _ToolBtn(icon, label, key: Key('tool.$key'), onPressed: onPressed)));
     return Container(
       key: const Key('builder.toolbar'),
-      height: 56,
-      decoration: const BoxDecoration(color: MuColors.s2, border: Border(top: BorderSide(color: MuColors.line2), bottom: BorderSide(color: MuColors.line2))),
-      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 4), children: [
-        _ToolBtn(Icons.close, 'Fermer les outils', key: const Key('tool.close'), onPressed: () => setState(() => _canvas.selectedId = null)),
-        _ToolBtn(Icons.delete_outline, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', key: const Key('tool.remove'),
-            onPressed: isKept ? null : () => _edit(() => _canvas.remove(id))),
-        _ToolBtn(p.locked ? Icons.lock : Icons.lock_open, p.locked ? 'Déverrouiller' : 'Verrouiller', key: const Key('tool.lock'),
-            onPressed: () => _edit(() => _canvas.toggleLock(id))),
-        _ToolBtn(Icons.remove, 'Réduire', key: const Key('tool.smaller'), onPressed: free ? () => _tool((i) => _canvas.scaleBy(i, 1 / CanvasBounds.scaleStep)) : null),
-        _ToolBtn(Icons.add, 'Agrandir', key: const Key('tool.bigger'), onPressed: free ? () => _tool((i) => _canvas.scaleBy(i, CanvasBounds.scaleStep)) : null),
-        _ToolBtn(Icons.rotate_left, 'Pivoter de −15°', key: const Key('tool.rotL'), onPressed: free ? () => _tool((i) => _canvas.rotateBy(i, -CanvasBounds.rotateStep)) : null),
-        _ToolBtn(Icons.rotate_right, 'Pivoter de +15°', key: const Key('tool.rotR'), onPressed: free ? () => _tool((i) => _canvas.rotateBy(i, CanvasBounds.rotateStep)) : null),
-        _ToolBtn(Icons.flip_to_back, 'Calque vers l\'arrière', key: const Key('tool.back'), onPressed: free ? () => _tool((i) => _canvas.shiftLayer(i, -1)) : null),
-        _ToolBtn(Icons.flip_to_front, 'Calque vers l\'avant', key: const Key('tool.front'), onPressed: free ? () => _tool((i) => _canvas.shiftLayer(i, 1)) : null),
-        _ToolBtn(Icons.arrow_back, 'Déplacer à gauche', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, -n, 0)) : null),
-        _ToolBtn(Icons.arrow_upward, 'Déplacer vers le haut', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, 0, -n)) : null),
-        _ToolBtn(Icons.arrow_downward, 'Déplacer vers le bas', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, 0, n)) : null),
-        _ToolBtn(Icons.arrow_forward, 'Déplacer à droite', onPressed: free ? () => _tool((i) => _canvas.moveBy(i, n, 0)) : null),
-      ]),
+      color: MuColors.bg,
+      alignment: Alignment.center,
+      child: FocusTraversalGroup(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        SizedBox(height: 48, child: Row(children: [
+          const SizedBox(width: 12),
+          Expanded(child: Semantics(
+            liveRegion: true,
+            child: Text('${p.garment.name}${isKept ? ', héritée' : ''}${p.locked ? ', verrouillée' : ''}', key: const Key('tool.name'), maxLines: 1, overflow: TextOverflow.ellipsis, style: MuText.h2),
+          )),
+          _ToolBtn(_expanded ? MuIcons.shrink : MuIcons.expand, _expanded ? 'Réduire le canvas' : 'Agrandir le canvas', key: const Key('tool.expand'),
+              onPressed: () => setState(() => _expanded = !_expanded)),
+          _ToolBtn(MuIcons.close, 'Fermer les outils', key: const Key('tool.close'), onPressed: () => _select(null)),
+        ])),
+        SizedBox(height: 48, child: Row(children: [
+          step('left', MuIcons.back, 'Déplacer à gauche', (i) => _canvas.moveBy(i, -n, 0)),
+          step('up', MuIcons.up, 'Déplacer vers le haut', (i) => _canvas.moveBy(i, 0, -n)),
+          step('down', MuIcons.down, 'Déplacer vers le bas', (i) => _canvas.moveBy(i, 0, n)),
+          step('right', MuIcons.forward, 'Déplacer à droite', (i) => _canvas.moveBy(i, n, 0)),
+          step('smaller', MuIcons.minus, 'Réduire', (i) => _canvas.scaleBy(i, 1 / CanvasBounds.scaleStep)),
+          step('bigger', MuIcons.add, 'Agrandir', (i) => _canvas.scaleBy(i, CanvasBounds.scaleStep)),
+        ])),
+        SizedBox(height: 48, child: Row(children: [
+          step('rotL', MuIcons.rotateLeft, 'Pivoter de −15°', (i) => _canvas.rotateBy(i, -CanvasBounds.rotateStep)),
+          step('rotR', MuIcons.rotateRight, 'Pivoter de +15°', (i) => _canvas.rotateBy(i, CanvasBounds.rotateStep)),
+          once('center', MuIcons.alignCenter, 'Recentrer la pièce', free ? () => _tool(_canvas.center) : null),
+          once('back', MuIcons.toBack, 'Calque vers l\'arrière', free ? () => _tool((i) => _canvas.shiftLayer(i, -1)) : null),
+          once('front', MuIcons.toFront, 'Calque vers l\'avant', free ? () => _tool((i) => _canvas.shiftLayer(i, 1)) : null),
+          once('lock', p.locked ? MuIcons.private : MuIcons.unlock, p.locked ? 'Déverrouiller' : 'Verrouiller', () => _edit(() => _canvas.toggleLock(id))),
+          once('remove', MuIcons.delete, isKept ? 'La pièce héritée ne peut pas être retirée' : 'Retirer la pièce', isKept ? null : () => _edit(() => _canvas.remove(id))),
+        ])),
+      ])),
     );
   }
+}
+
+/// Cadre de sélection : trait cobalt fin, doublé d'un filet clair (sombre en thème sombre) pour rester lisible sur toute photo.
+class _SelectionFrame extends Decoration {
+  const _SelectionFrame();
+  @override
+  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _SelectionPainter();
+}
+
+class _SelectionPainter extends BoxPainter {
+  @override
+  void paint(Canvas c, Offset offset, ImageConfiguration configuration) {
+    final r = RRect.fromRectAndRadius((offset & configuration.size!).inflate(2), const Radius.circular(4));
+    c.drawRRect(r, Paint()..color = MuColors.onAcc..style = PaintingStyle.stroke..strokeWidth = 4);
+    c.drawRRect(r, Paint()..color = MuColors.acc..style = PaintingStyle.stroke..strokeWidth = 2);
+  }
+}
+
+/// Commande qui répète tant que le doigt reste posé : le premier pas compte pour une annulation, la suite non.
+/// S'arrête au relâchement, à la sortie du bouton, à l'annulation du geste ou à la borne.
+class _HoldBtn extends StatefulWidget {
+  const _HoldBtn({super.key, required this.icon, required this.label, required this.onStep});
+  final IconData icon;
+  final String label;
+  final bool Function(bool first)? onStep;
+  @override
+  State<_HoldBtn> createState() => _HoldBtnState();
+}
+
+class _HoldBtnState extends State<_HoldBtn> {
+  Timer? _timer;
+  bool _held = false;
+
+  void _down(PointerDownEvent _) {
+    _held = false;
+    if (widget.onStep == null) return;
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 450), () {
+      _held = true;
+      if (!(widget.onStep?.call(true) ?? false)) return;
+      _timer = Timer.periodic(const Duration(milliseconds: 110), (t) { if (!(widget.onStep?.call(false) ?? false)) t.cancel(); });
+    });
+  }
+
+  void _stop([_]) => _timer?.cancel();
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerDown: _down,
+        onPointerUp: _stop,
+        onPointerCancel: _stop,
+        onPointerMove: (e) { if (!(Offset.zero & context.size!).inflate(12).contains(e.localPosition)) _stop(); },
+        // L'infobulle s'ouvrait à l'appui long, qui sert ici à répéter ; son texte reste lu par TalkBack.
+        child: Center(child: TooltipTheme(
+          data: const TooltipThemeData(triggerMode: TooltipTriggerMode.manual),
+          child: _ToolBtn(widget.icon, widget.label, onPressed: widget.onStep == null ? null : () { if (!_held) widget.onStep!(true); }),
+        )),
+      );
 }
 
 /// Prend la main dès 8 dp quand un doigt est sur une pièce : sinon la page, qui défile sur les écrans moins hauts,
@@ -864,7 +1370,7 @@ class _CanvasGesture extends ScaleGestureRecognizer {
   }
 }
 
-/// Bouton d'outil carré (angles vifs), cible 52 dp, libellé lu par TalkBack et affiché en infobulle.
+/// Bouton d'outil, cible 48 dp, libellé lu par TalkBack et affiché en infobulle.
 class _ToolBtn extends StatelessWidget {
   const _ToolBtn(this.icon, this.label, {super.key, this.onPressed});
   final IconData icon;
@@ -876,8 +1382,8 @@ class _ToolBtn extends StatelessWidget {
         tooltip: label,
         onPressed: onPressed,
         style: IconButton.styleFrom(
-          shape: const RoundedRectangleBorder(),
-          fixedSize: const Size(52, 52),
+          shape: const RoundedRectangleBorder(borderRadius: MuRadius.control),
+          fixedSize: const Size(48, 48), tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           minimumSize: const Size(48, 48),
           foregroundColor: MuColors.tx,
           disabledForegroundColor: MuColors.tx3.withValues(alpha: 0.45),
@@ -939,17 +1445,17 @@ class _DraftsSheetState extends State<_DraftsSheet> {
         child: SizedBox(
           height: MediaQuery.sizeOf(context).height * 0.6,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('BROUILLONS', style: MuText.d3)),
+            Padding(padding: const EdgeInsets.fromLTRB(MuSpace.lg, MuSpace.lg, MuSpace.lg, MuSpace.sm), child: Text('Brouillons', style: MuText.d3)),
             Expanded(
               child: FutureBuilder<List<Draft>>(
                 future: _f,
                 builder: (context, s) {
-                  if (s.hasError) return Padding(padding: const EdgeInsets.all(16), child: Text('Brouillons indisponibles : ${s.error}', style: MuText.sm));
-                  if (!s.hasData) return const Center(child: CircularProgressIndicator(color: MuColors.acc));
+                  if (s.hasError) return Padding(padding: const EdgeInsets.all(MuSpace.lg), child: Text('Brouillons indisponibles : ${s.error}', style: MuText.sm));
+                  if (!s.hasData) return const Center(child: CircularProgressIndicator());
                   final list = s.data!;
-                  if (list.isEmpty) return const Padding(padding: EdgeInsets.all(16), child: Text('Aucun brouillon. Ton canvas est enregistré automatiquement.', style: MuText.sm));
+                  if (list.isEmpty) return Padding(padding: EdgeInsets.all(MuSpace.lg), child: Text('Aucun brouillon. Ton canvas est enregistré automatiquement.', style: MuText.sm));
                   return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(MuSpace.md, 0, MuSpace.md, MuSpace.md),
                     itemCount: list.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 8),
                     itemBuilder: (_, i) {
@@ -959,7 +1465,7 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                       final label = p.caption.isEmpty ? '${p.items.length} pièces' : p.caption;
                       return Container(
                         key: Key('draft.${d.id}'),
-                        decoration: BoxDecoration(color: MuColors.bg, border: Border.all(color: d.id == widget.currentId ? MuColors.tx2 : MuColors.line2)),
+                        decoration: BoxDecoration(color: MuColors.bg, border: Border.all(color: d.id == widget.currentId ? MuColors.tx2 : MuColors.line2), borderRadius: MuRadius.control),
                         child: Row(children: [
                           Expanded(
                             child: Semantics(
@@ -969,21 +1475,21 @@ class _DraftsSheetState extends State<_DraftsSheet> {
                               child: InkWell(
                                 onTap: () => Navigator.of(context).pop(d),
                                 child: Padding(
-                                  padding: const EdgeInsets.all(8),
+                                  padding: const EdgeInsets.all(MuSpace.sm),
                                   child: Row(children: [
-                                    SizedBox(width: 54, height: 96, child: FlatLay(pieces: [for (final x in p.items) Piece(garment: x.garment, isInherited: x.garment.id == p.keptGarmentId)], placements: p.items, compact: true, marks: false)),
+                                    SizedBox(width: 54, height: 96, child: FlatLay(pieces: [for (final x in p.items) Piece(garment: x.garment, isInherited: x.garment.id == p.keptGarmentId)], placements: p.items, compact: true)),
                                     const SizedBox(width: 12),
                                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                       Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.body),
                                       const SizedBox(height: 4),
-                                      Text('${d.parentOutfitId == null ? '' : 'MUTATION · '}${p.items.length} PIÈCES · ${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}', style: MuText.monoSm),
+                                      Text('${d.parentOutfitId == null ? '' : 'Mutation · '}${p.items.length} pièces · ${when.day.toString().padLeft(2, '0')}/${when.month.toString().padLeft(2, '0')} ${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}', style: MuText.caption),
                                     ])),
                                   ]),
                                 ),
                               ),
                             ),
                           ),
-                          _ToolBtn(Icons.delete_outline, 'Supprimer le brouillon', key: Key('draft.delete.${d.id}'), onPressed: () => _delete(d)),
+                          _ToolBtn(MuIcons.delete, 'Supprimer le brouillon', key: Key('draft.delete.${d.id}'), onPressed: () => _delete(d)),
                         ]),
                       );
                     },
@@ -1005,7 +1511,7 @@ class _LoadError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(MuSpace.xl),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('$error', style: MuText.sm, textAlign: TextAlign.center),
             const SizedBox(height: 12),
@@ -1015,59 +1521,31 @@ class _LoadError extends StatelessWidget {
       );
 }
 
-class _KeepStep extends StatelessWidget {
-  const _KeepStep({required this.parent, required this.onKeep});
-  final Outfit parent;
-  final void Function(Garment) onKeep;
+/// « Catalogue | Ajuster » : le contenu du panneau.
+class _Segments extends StatelessWidget {
+  const _Segments({required this.adjust, required this.onCatalog, required this.onAdjust});
+  final bool adjust;
+  final VoidCallback onCatalog, onAdjust;
   @override
   Widget build(BuildContext context) {
-    final mains = parent.pieces.where((p) => p.garment.canBeKept).toList();
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-      Text('GARDE UNE PIÈCE', style: MuText.d1),
-      const SizedBox(height: 6),
-      Text('De la tenue de @${parent.author?.handle ?? 'anonyme'} (${genLabel(parent.generation)}, ${parent.lineageCode}). Elle survivra dans ta mutation ; tout le reste change.', style: MuText.sm),
-      const SizedBox(height: 16),
-      SizedBox(height: 300, child: FlatLay(pieces: parent.pieces, placements: parent.placements)),
-      const SizedBox(height: 16),
-      for (final p in mains)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
+    Widget part(String key, String label, bool on, VoidCallback tap) => Semantics(
+          button: true, selected: on, label: label, excludeSemantics: true, onTap: tap,
           child: InkWell(
-            key: Key('keep.${p.garment.id}'),
-            onTap: () => onKeep(p.garment),
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: MuColors.line2)),
-              child: Row(children: [
-                SizedBox(width: 56, height: 56, child: _Thumb(garment: p.garment)),
-                const SizedBox(width: 12),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.garment.name, style: MuText.h2),
-                  Text(familyLabel(p.garment.family) + (p.survivalStreak > 0 ? ' · SURVIE ×${p.survivalStreak}' : ''), style: MuText.monoSm),
-                ])),
-                Text('GARDER →', style: MuText.mono.copyWith(color: MuColors.acc)),
-              ]),
-            ),
+            key: Key(key), onTap: tap, borderRadius: MuRadius.control,
+            child: SizedBox(height: 48, child: Center(child: Container(
+              height: 36, alignment: Alignment.center, padding: const EdgeInsets.symmetric(horizontal: 9),
+              decoration: BoxDecoration(color: on ? MuColors.s1 : Colors.transparent, borderRadius: const BorderRadius.all(Radius.circular(8))),
+              child: Text(label, maxLines: 1, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.1), style: MuText.label.copyWith(fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? MuColors.tx : MuColors.tx2)),
+            ))),
           ),
-        ),
+        );
+    return Stack(alignment: Alignment.center, children: [
+      Positioned.fill(top: 4, bottom: 4, child: DecoratedBox(decoration: BoxDecoration(color: MuColors.s3, borderRadius: MuRadius.control))),
+      Padding(padding: const EdgeInsets.symmetric(horizontal: 3), child: Row(mainAxisSize: MainAxisSize.min, children: [
+        part('builder.tab.catalog', 'Catalogue', !adjust, onCatalog), part('builder.tab.adjust', 'Ajuster', adjust, onAdjust),
+      ])),
     ]);
   }
-}
-
-class _RulesBar extends StatelessWidget {
-  const _RulesBar({required this.rc});
-  final RuleCheck rc;
-  @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        color: MuColors.s1,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Wrap(spacing: 12, runSpacing: 4, children: [
-          if (rc.ok) Text('✓ TENUE COMPLÈTE · ${rc.pieces.length} PIÈCES', key: const Key('builder.complete'), style: MuText.monoSm.copyWith(color: MuColors.acc)),
-          for (final (label, ok) in rc.lines)
-            if (!ok) Text('· ${label.toUpperCase()}', style: MuText.monoSm.copyWith(color: MuColors.tx2)),
-        ]),
-      );
 }
 
 class _GarmentSearch extends StatefulWidget {
@@ -1114,8 +1592,9 @@ class _GarmentSearchState extends State<_GarmentSearch> {
         child: FractionallySizedBox(
           heightFactor: 0.9,
           child: Column(children: [
+            const SizedBox(height: MuSpace.md),
             Row(children: [
-              _ToolBtn(Icons.arrow_back, 'Fermer la recherche', key: const Key('search.close'),
+              _ToolBtn(MuIcons.back, 'Fermer la recherche', key: const Key('search.close'),
                   onPressed: () => Navigator.pop(context)),
               Expanded(child: TextField(
                 key: const Key('search.query'),
@@ -1131,12 +1610,12 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                   isDense: true,
                 ),
               )),
-              _ToolBtn(Icons.clear, 'Effacer la recherche', key: const Key('search.clear'),
+              _ToolBtn(MuIcons.close, 'Effacer la recherche', key: const Key('search.clear'),
                   onPressed: _text.text.isEmpty ? null : () => setState(_text.clear)),
             ]),
             const SizedBox(height: 8),
             Expanded(child: matches.isEmpty
-                ? const Center(child: Text('Aucune pièce trouvée', style: MuText.body))
+                ? Center(child: Text('Aucune pièce trouvée', style: MuText.body))
                 : ListView.builder(
                     keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     itemCount: matches.length,
@@ -1151,7 +1630,7 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                         leading: SizedBox.square(dimension: 52, child: _Thumb(garment: g)),
                         title: Text(g.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                         subtitle: Text(kept ? 'Héritée' : blocked ? 'Déjà dans la tenue d’origine' : familyLabel(g.family)),
-                        trailing: Icon(kept || blocked ? Icons.lock_outline : selected ? Icons.remove_circle_outline : Icons.add_circle_outline,
+                        trailing: Icon(kept || blocked ? MuIcons.private : selected ? MuIcons.removeCircle : MuIcons.addCircle,
                             semanticLabel: kept || blocked ? 'Verrouillée' : selected ? 'Retirer' : 'Ajouter'),
                         onTap: kept || blocked ? null : () => Navigator.pop(context, g),
                       );
@@ -1171,14 +1650,15 @@ class _GarmentSearchState extends State<_GarmentSearch> {
                       onTap: () => setState(() => _universe = _universe == u.key ? null : u.key)),
               ]),
             if (_colors.isNotEmpty || _universes.isNotEmpty)
-              Row(children: [
+              Padding(padding: const EdgeInsets.fromLTRB(MuSpace.md, MuSpace.xs, MuSpace.md, MuSpace.sm), child: Row(children: [
                 if (_colors.isNotEmpty)
                   Expanded(child: _FilterChip('Couleur${_color == null ? '' : ' : ${_colors.firstWhere((c) => c.$1 == _color).$2}'}',
                       key: const Key('search.filter.color'), selected: _color != null, open: _open == true, onTap: () => _toggleFilter(true))),
+                if (_colors.isNotEmpty && _universes.isNotEmpty) const SizedBox(width: MuSpace.sm),
                 if (_universes.isNotEmpty)
                   Expanded(child: _FilterChip('Univers${_universe == null ? '' : ' : ${universeLabels[_universe]}'}',
                       key: const Key('search.filter.universe'), selected: _universe != null, open: _open == false, onTap: () => _toggleFilter(false))),
-              ]),
+              ])),
           ]),
         ),
       ),
@@ -1192,7 +1672,7 @@ class _FilterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 48,
-        child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: children)),
+        child: SingleChildScrollView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: MuSpace.md), child: Row(children: [for (final c in children) Padding(padding: const EdgeInsets.only(right: MuSpace.sm), child: c)])),
       );
 }
 
@@ -1211,16 +1691,16 @@ class _FilterChip extends StatelessWidget {
           onTap: onTap,
           child: Container(
             height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: MuColors.s2, border: Border.all(color: selected ? MuColors.acc : MuColors.line2)),
+            padding: const EdgeInsets.symmetric(horizontal: MuSpace.md),
+            decoration: BoxDecoration(color: selected ? MuColors.ink : MuColors.s1, border: Border.all(color: selected ? MuColors.ink : MuColors.line2), borderRadius: MuRadius.pill),
             child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               if (swatch != null) ...[
-                Container(width: 14, height: 14, decoration: BoxDecoration(color: swatch, border: Border.all(color: MuColors.tx3))),
+                Container(width: 14, height: 14, decoration: BoxDecoration(color: swatch, border: Border.all(color: selected ? MuColors.onInk : MuColors.tx3), shape: BoxShape.circle)),
                 const SizedBox(width: 8),
               ],
-              Flexible(child: Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: MuText.mono.copyWith(color: selected ? MuColors.acc : MuColors.tx2))),
-              if (open != null) Icon(open! ? Icons.expand_more : Icons.expand_less, size: 18, color: MuColors.tx2),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: MuText.label.copyWith(color: selected ? MuColors.onInk : MuColors.tx))),
+              if (open != null) Icon(open! ? MuIcons.unfold : MuIcons.fold, size: 18, color: selected ? MuColors.onInk : MuColors.tx),
             ]),
           ),
         ),
@@ -1237,33 +1717,10 @@ class _FamilyTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
         height: 48,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 8), children: [
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.only(left: MuSpace.md), children: [
           for (final f in Family.values)
-            Semantics(button: true, selected: f == value, child: InkWell(
-              key: Key('tab.${f.name}'),
-              onTap: () => onChanged(f),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: f == value ? MuColors.acc : Colors.transparent, width: 2))),
-                child: Text('${familyLabel(f)}${counts[f]! > 0 ? ' ${counts[f]}' : ''}', style: MuText.mono.copyWith(color: f == value ? MuColors.tx : MuColors.tx3)),
-              ),
-            )),
-          Semantics(
-            button: true, selected: value == null, label: 'Mon dressing, pièces importées privées',
-            child: InkWell(
-              key: const Key('tab.wardrobe'),
-              onTap: onWardrobe,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(border: Border(bottom: BorderSide(color: value == null ? MuColors.acc : Colors.transparent, width: 2))),
-                child: ExcludeSemantics(
-                  child: Text('DRESSING${wardrobeCount > 0 ? ' $wardrobeCount' : ''}', style: MuText.mono.copyWith(color: value == null ? MuColors.tx : MuColors.tx3)),
-                ),
-              ),
-            ),
-          ),
+            Padding(padding: const EdgeInsets.only(right: 6), child: MuChip('${familyLabel(f)}${counts[f]! > 0 ? ' ${counts[f]}' : ''}', key: Key('tab.${f.name}'), selected: f == value, onTap: () => onChanged(f))),
+          Padding(padding: const EdgeInsets.only(right: 6), child: MuChip('Dressing${wardrobeCount > 0 ? ' $wardrobeCount' : ''}', key: const Key('tab.wardrobe'), semantic: 'Mon dressing, pièces importées privées', selected: value == null, onTap: onWardrobe)),
         ]),
       );
 }
@@ -1272,18 +1729,16 @@ class _Thumb extends ConsumerWidget {
   const _Thumb({required this.garment});
   final Garment garment;
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Container(
-        color: MuColors.floorLit,
-        padding: const EdgeInsets.all(4),
-        child: garment.imagePath == null
-            ? const SizedBox.shrink()
-            : GarmentImage(url: ref.watch(apiProvider).imageUrl(garment.imagePath!), side: 110, cacheWidth: 360),
+  Widget build(BuildContext context, WidgetRef ref) => ColoredBox(
+        color: MuColors.support,
+        child: garment.imagePath == null ? const SizedBox.expand() : GarmentShot(garment: garment, url: ref.watch(apiProvider).imageUrl(garment.imagePath!), padding: 0.06),
       );
 }
 
 class _GarmentTile extends StatelessWidget {
-  const _GarmentTile({super.key, required this.garment, required this.selected, required this.kept, required this.forbidden, required this.onTap});
+  const _GarmentTile({super.key, required this.garment, required this.width, required this.selected, required this.kept, required this.forbidden, required this.onTap});
   final Garment garment;
+  final double width;
   final bool selected, kept, forbidden;
   final VoidCallback onTap;
   @override
@@ -1291,22 +1746,21 @@ class _GarmentTile extends StatelessWidget {
         button: true, selected: selected, excludeSemantics: true, onTap: onTap,
         label: '${garment.name}${kept ? ', pièce héritée' : forbidden ? ', indisponible : déjà dans la tenue d\'origine' : ''}',
         child: InkWell(
-          onTap: onTap,
-          child: Container(
-              decoration: BoxDecoration(color: MuColors.s1, border: Border.all(color: selected ? MuColors.acc : MuColors.line, width: selected ? 2 : 1)),
-              child: Column(children: [
-                Expanded(child: Stack(children: [
-                  Positioned.fill(child: Opacity(opacity: forbidden ? 0.35 : 1, child: _Thumb(garment: garment))),
-                  if (kept) const Positioned(left: 0, top: 0, child: MuTag('HÉRITÉE', color: MuColors.acc, filled: true)),
-                  if (selected && !kept) const Positioned(right: 4, top: 4, child: Icon(Icons.check_box, color: MuColors.acc, size: 18)),
-                  if (forbidden) const Positioned(left: 0, top: 0, child: MuTag('PARENT', color: MuColors.tx3)),
-                ])),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
-                  child: Text(garment.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: MuText.monoSm.copyWith(color: MuColors.tx2, fontSize: 10.5)),
-                ),
-              ]),
-            ),
+          onTap: onTap, borderRadius: MuRadius.control,
+          child: SizedBox(width: width, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(borderRadius: MuRadius.control, border: selected && !kept ? Border.all(color: MuColors.acc, width: 2) : null),
+              child: ClipRRect(borderRadius: MuRadius.control, child: Stack(children: [
+                Positioned.fill(child: Opacity(opacity: forbidden ? 0.35 : 1, child: _Thumb(garment: garment))),
+                if (kept) const Positioned(left: 4, top: 4, child: MuTag('Héritée', filled: true)),
+                if (selected && !kept) Positioned(right: 5, top: 5, child: DecoratedBox(decoration: BoxDecoration(color: MuColors.onAcc, shape: BoxShape.circle), child: Icon(MuIcons.selected, color: MuColors.acc, size: 20))),
+                if (forbidden) const Positioned(left: 4, top: 4, child: MuTag('Parent')),
+              ])),
+            )),
+            const SizedBox(height: 3),
+            Text(garment.name, maxLines: 1, overflow: TextOverflow.ellipsis, textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3), style: MuText.caption.copyWith(color: selected ? MuColors.tx : MuColors.tx2)),
+          ])),
         ),
       );
 }

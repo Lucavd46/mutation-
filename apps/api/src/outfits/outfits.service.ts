@@ -10,6 +10,7 @@ import { garmentInclude, nodeInclude, outfitInclude } from './includes';
 import { Access, notFoundOutfit, Viewer } from '../social/access';
 import { eraseFiles, releaseImported } from '../social/imported';
 import { awaitingRelay, relaySlots } from './awaiting-relay';
+import { findRelays, relayQuery } from './relays';
 import { NotificationsService, pieceKey } from '../social/notifications';
 import { Prisma } from '../generated/prisma/client';
 import { DailyDrops } from './daily-drops';
@@ -38,6 +39,7 @@ interface ItemIn { garmentId: string; x: number; y: number; scale: number; rotat
 export interface OutfitIn { items: ItemIn[]; caption?: string; styleTags: string[]; mutationsEnabled: boolean; canvas?: unknown; dailyDropId?: string }
 
 const MAX_Z = 100;
+const DNA_FROM = 3;
 /** Champ de transform absent → valeur par défaut ; présent mais hors contrat → 400, jamais corrigé en silence. */
 function parseTransform(raw: unknown, i: number, v: V) {
   const at = `items[${i}].transform`;
@@ -365,6 +367,11 @@ export class OutfitsService {
     return rows.map((r) => ({ universe: r.slug, name: r.name, percent: Math.round((r.n * 100) / total) }));
   }
 
+  /** ADN montré sur un profil : à partir de trois créations (D-020). Le classement du fil garde `taste`, privé. */
+  async publicStyleDna(userId: string, creations: number) {
+    return creations >= DNA_FROM ? this.styleDna(userId) : [];
+  }
+
   /** Goût utilisé par le fil : l'ADN réel, ou les univers choisis à l'inscription tant qu'il est vide. */
   private async taste(userId: string): Promise<{ universe: string; percent: number }[]> {
     const dna = await this.styleDna(userId);
@@ -423,6 +430,18 @@ export class OutfitsService {
       page: { ...p.page, nextCursor },
       feedRequestId: crypto.randomUUID(),
     };
+  }
+
+  /** « Trouver une pièce à reprendre » : exploration voulue, à part du fil. */
+  async relays(family?: string, cursor?: string, limit?: string, viewerId?: string) {
+    const q = relayQuery(family, cursor, limit), v = await this.access.viewer(viewerId);
+    const { rows, nextCursor, alternatives } = await findRelays(this.db, v, q);
+    const found = new Map((await this.byIds(rows.map((r) => r.id), viewerId)).map((o) => [o.id, o]));
+    const data = rows.flatMap((r) => {
+      const outfit = found.get(r.id);
+      return outfit && outfit.viewer.cannotMutateReason !== 'cooldown' ? [{ outfit, garmentId: r.garment_id }] : [];
+    });
+    return { data, page: { nextCursor, hasMore: nextCursor !== null }, alternatives };
   }
 
   children(id: string, cursor?: string, limit?: string, viewerId?: string) {
@@ -501,10 +520,7 @@ export class OutfitsService {
         FROM outfit_items i JOIN outfits o ON o.id = i.outfit_id JOIN garments g ON g.id = i.garment_id
        WHERE o.root_id = ${focus.rootId}::uuid AND i.inherited_from_item_id IS NOT NULL
          -- Une pièce de dressing n'est nommée que si le lecteur peut ouvrir la tenue qui la porte.
-         AND (g.source = 'CATALOG' OR (o.status = 'PUBLISHED' AND o.deleted_at IS NULL
-           AND (o.visibility = 'PUBLIC' OR o.author_id = ANY(${[...v.followees, ...(v.id ? [v.id] : [])]}::uuid[]))
-           AND NOT o.author_id = ANY(${[...v.blocked]}::uuid[])
-           AND EXISTS (SELECT 1 FROM users u WHERE u.id = o.author_id AND u.status = 'ACTIVE')))
+         AND (g.source = 'CATALOG' OR ${this.access.sqlFor(v)})
        ORDER BY i.survival_generations DESC, o.published_at LIMIT 1`;
     const topGarment = top[0] ? await this.db.garment.findUnique({ where: { id: top[0].garment_id }, include: garmentInclude }) : null;
     return {

@@ -48,12 +48,12 @@ class ProgressScreen extends ConsumerWidget {
     final progress = ref.watch(_progress);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('PROGRESSION', style: MuText.mono),
+        title: Text('Progression', style: MuText.h2),
         actions: [
           IconButton(
             tooltip: 'Actualiser',
             onPressed: () => ref.invalidate(_progress),
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(MuIcons.refresh),
           ),
         ],
       ),
@@ -77,28 +77,27 @@ class ProgressScreen extends ConsumerWidget {
             ),
           ),
           data: (p) => ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+            padding: const EdgeInsets.fromLTRB(20, MuSpace.md, 20, MuSpace.xxl),
             children: [
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   color: MuColors.s1,
-                  border: Border.all(color: MuColors.line2),
+                  border: Border.all(color: MuColors.line), borderRadius: MuRadius.card,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     MuTag(
                       'Niveau ${p.level}',
-                      color: MuColors.acc,
                       filled: true,
                     ),
                     const SizedBox(height: 10),
-                    Text(p.rank.toUpperCase(), style: MuText.d1),
+                    Text(p.rank.isEmpty ? '' : p.rank[0].toUpperCase() + p.rank.substring(1), style: MuText.d1),
                     const SizedBox(height: 16),
                     Text(
                       '${p.xp} XP',
-                      style: MuText.d3.copyWith(color: MuColors.acc),
+                      style: MuText.h1,
                     ),
                     if (p.level < 50 && p.next > p.xp) ...[
                       _Meter(p.xp, p.next, 'XP cumulée'),
@@ -107,7 +106,7 @@ class ProgressScreen extends ConsumerWidget {
                         style: MuText.sm,
                       ),
                     ] else
-                      const Text('Niveau maximum atteint', style: MuText.sm),
+                      Text('Niveau maximum atteint', style: MuText.sm),
                     const Divider(height: 30),
                     Text(
                       'Aujourd’hui · ${p.today} / ${p.cap} XP',
@@ -124,11 +123,11 @@ class ProgressScreen extends ConsumerWidget {
               const SizedBox(height: 28),
               Semantics(
                 header: true,
-                child: const Text('MISSIONS', style: MuText.d3),
+                child: Text('Missions', style: MuText.d3),
               ),
               const SizedBox(height: 12),
               if (p.missions.isEmpty)
-                const Text('Aucune mission en cours.', style: MuText.sm),
+                Text('Aucune mission en cours.', style: MuText.sm),
               for (final m in p.missions) ...[
                 Text(m.label, style: MuText.h2),
                 const SizedBox(height: 6),
@@ -136,21 +135,21 @@ class ProgressScreen extends ConsumerWidget {
                   spacing: 10,
                   runSpacing: 4,
                   children: [
-                    Text('${m.progress} / ${m.target}', style: MuText.mono),
+                    Text('${m.progress} / ${m.target}', style: MuText.label),
                     Text(
                       '+${m.reward} XP',
-                      style: MuText.mono.copyWith(
+                      style: MuText.label.copyWith(
                         color: m.status == 'expired'
                             ? MuColors.tx2
-                            : MuColors.acc,
+                            : MuColors.ink,
                       ),
                     ),
                     Text(switch (m.status) {
-                      'completed' => 'TERMINÉE',
-                      'expired' => 'EXPIRÉE',
+                      'completed' => 'Terminée',
+                      'expired' => 'Expirée',
                       _ =>
-                        'AVANT LE ${_date(m.expires)} À ${m.expires.hour} H ${m.expires.minute.toString().padLeft(2, '0')}',
-                    }, style: MuText.mono),
+                        'Avant le ${_date(m.expires)} à ${m.expires.hour} h ${m.expires.minute.toString().padLeft(2, '0')}',
+                    }, style: MuText.label),
                   ],
                 ),
                 _Meter(m.progress, m.target, m.label),
@@ -159,21 +158,21 @@ class ProgressScreen extends ConsumerWidget {
               const SizedBox(height: 10),
               Semantics(
                 header: true,
-                child: Text('BADGES · ${p.badges.length}', style: MuText.d3),
+                child: Text('Badges · ${p.badges.length}', style: MuText.d3),
               ),
               const SizedBox(height: 12),
               if (p.badges.isEmpty)
-                const Text(
+                Text(
                   'Tes premiers badges apparaîtront ici.',
                   style: MuText.sm,
                 ),
               for (final badge in p.badges)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.workspace_premium_outlined,
-                    color: MuColors.acc,
-                    size: 32,
+                  leading: Icon(
+                    MuIcons.badge,
+                    color: MuColors.tx2,
+                    size: 28,
                   ),
                   title: Text(badge.label, style: MuText.h2),
                   subtitle: Text(
@@ -199,12 +198,12 @@ class _Meter extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 10),
-    child: LinearProgressIndicator(
+    child: ClipRRect(borderRadius: MuRadius.pill, child: LinearProgressIndicator(
       value: target <= 0 ? 0 : (value / target).clamp(0.0, 1.0).toDouble(),
-      minHeight: 6,
+      minHeight: 4,
       backgroundColor: MuColors.s3,
-      color: MuColors.acc,
+      color: MuColors.ink,
       semanticsLabel: '$label, $value sur $target',
-    ),
+    )),
   );
 }

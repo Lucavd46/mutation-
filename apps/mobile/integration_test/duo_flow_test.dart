@@ -61,7 +61,7 @@ void main() {
     Future<void> findInFeed(String id) async {
       await tapKey(t, 'nav.0');
       final pager = key('feed.pager');
-      await pumpUntil(t, pager);
+      await openFeed(t);
       final height = t.view.physicalSize.height / t.view.devicePixelRatio;
       Future<void> fling(double dy, double speed) async {
         await t.fling(pager, Offset(0, dy), speed);
@@ -75,7 +75,7 @@ void main() {
 
     Future<void> mutate(String id, Map kept, List<Map> added) async {
       await tapKey(t, 'feed.mutate.$id');
-      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await pumpUntil(t, find.text('Garde une pièce'));
       await capture('garde-une-piece');
       await tapKey(t, 'keep.${kept['id']}', scroll: true);
       for (final g in added) { await pickGarment(t, g); }
@@ -88,8 +88,9 @@ void main() {
     Future<void> openAlert() async {
       await pumpUntil(t, find.descendant(of: key('nav.badge.3'), matching: find.byType(Text)), timeout: const Duration(seconds: 100));
       await tapKey(t, 'nav.3');
-      await pumpUntil(t, starts('notif.outfit_mutated.'), timeout: const Duration(seconds: 60));
+      await pumpUntil(t, starts('changes.'), timeout: const Duration(seconds: 60));
       await capture('alerte');
+      await alertRows(t);
       await t.tap(starts('notif.outfit_mutated.').first);
       await pumpUntil(t, key('lineage.code'));
     }
@@ -100,7 +101,7 @@ void main() {
     await typeKey(t, 'register.handle', handle(_me));
     await typeKey(t, 'register.password', _password);
     await typeKey(t, 'register.birth', '2003-04-12');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await submitText(t, TextInputAction.done);
     await tapKey(t, 'register.universe.workwear', scroll: true);
     await tapKey(t, 'register.terms', scroll: true);
     await tapKey(t, 'register.submit', scroll: true);
@@ -139,7 +140,7 @@ void main() {
       await capture('fil-g0');
       await tapKey(t, 'feed.author.${g0['id']}');
       await tapKey(t, 'user.follow');
-      await pumpUntil(t, find.text('ABONNÉ·E'));
+      await pumpUntil(t, find.text('Abonné·e'));
       await capture('profil-joueur1');
       await goBack(t);
       await mutate(g0['id'] as String, pants, [relayTop, piece('FOOTWEAR', 3)]);
@@ -171,7 +172,7 @@ void main() {
     final kept = _me == 1 ? await life(full[1], pants) : await life(full[2], relayTop);
     ProviderScope.containerOf(t.element(find.byType(MutationApp))).read(routerProvider).push('/piece/${kept['id'] ?? kept['pieceId']}');
     await pumpUntil(t, key('piece.name'));
-    await pumpUntil(t, find.text('2 GÉNÉRATIONS · 2 STYLISTES'));
+    await pumpUntil(t, find.text('2 générations · 2 stylistes'));
     await capture('vie-de-ma-piece');
     debugPrint('JOUEUR $_me : échange vérifié');
   }

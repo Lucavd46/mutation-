@@ -49,11 +49,11 @@ class _OfflineState extends ConsumerState<OfflineScreen> with WidgetsBindingObse
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(MuSpace.xl),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                const Text('HORS LIGNE', key: Key('offline.title'), style: MuText.d1),
+                Text('Hors ligne', key: Key('offline.title'), style: MuText.d1),
                 const SizedBox(height: 12),
-                const Text('Le serveur ne répond pas. Tu restes connecté : on réessaie automatiquement.', style: MuText.body),
+                Text('Le serveur ne répond pas. Tu restes connecté : on réessaie automatiquement.', style: MuText.body),
                 const SizedBox(height: 24),
                 MuButton('Réessayer', key: const Key('offline.retry'), loading: _busy, onPressed: _retry),
                 const SizedBox(height: 12),
@@ -64,7 +64,7 @@ class _OfflineState extends ConsumerState<OfflineScreen> with WidgetsBindingObse
                     await showServerDialog(context, ref);
                     if (mounted) _retry();
                   },
-                  child: Text('SERVEUR : ${ref.watch(apiProvider).baseUrl}', style: MuText.monoSm),
+                  child: Text('Serveur : ${ref.watch(apiProvider).baseUrl}', style: MuText.caption),
                 ),
               ]),
             ),

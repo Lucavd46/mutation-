@@ -56,12 +56,12 @@ void main() {
       await typeKey(t, 'register.handle', handle);
       await typeKey(t, 'register.password', password);
       await typeKey(t, 'register.birth', '2002-06-01');
-      await t.testTextInput.receiveAction(TextInputAction.done);
+      await submitText(t, TextInputAction.done);
       for (final k in ['register.universe.workwear', 'register.terms', 'register.submit']) {
         await t.scrollUntilVisible(find.byKey(Key(k)), 200, scrollable: find.byType(Scrollable).first);
         await tapKey(t, k);
       }
-      await pumpUntil(t, find.byKey(const Key('feed.pager')));
+      await openFeed(t);
     }
 
     Future<void> noSnack() async {
@@ -116,10 +116,10 @@ void main() {
       await tapKey(t, 'nav.1');
       expect(find.byKey(Key("canvas.${leftover['id']}")), findsNothing, reason: 'le canvas du compte précédent est visible');
       await tapKey(t, 'nav.2');
-      await pumpUntil(t, find.text('@$handle'.toUpperCase()));
+      await pumpUntil(t, find.text('@$handle'));
       expect(find.byKey(Key("profile.outfit.${parent['id']}")), findsNothing, reason: 'tenue du compte précédent dans le profil');
       await open("/mutate/${parent['id']}");
-      await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+      await pumpUntil(t, find.text('Garde une pièce'));
       await tapKey(t, "keep.${shared['id']}", scroll: true);
       await pickGarment(t, fresh('TOP'));
       await pickGarment(t, fresh('FOOTWEAR'));
@@ -184,11 +184,11 @@ void main() {
     // ============ Réponses 500, puis retour pendant un chargement ============
     relay.net = Net.error500;
     await open('/saves');
-    await pumpUntil(t, find.text('RÉESSAYER'));
+    await pumpUntil(t, find.text('Réessayer'));
     await shot(t, '93-favoris-erreur-500');
     relay.net = Net.up;
-    await t.tap(find.text('RÉESSAYER').last);
-    await pumpUntil(t, find.textContaining('Touche FAVORI'));
+    await t.tap(find.text('Réessayer').last);
+    await pumpUntil(t, find.textContaining('Touche Favori'));
     await goBack(t);
     relay.net = Net.slow;
     for (final route in ["/lineage/${g0['id']}", "/mutate/${g0['id']}", '/drop', '/progress', '/wardrobe']) {
@@ -206,9 +206,9 @@ void main() {
     await pumpUntil(t, find.byKey(const Key('offline.title')));
     relay.net = Net.up;
     await tapKey(t, 'offline.retry');
-    await pumpUntil(t, find.byKey(const Key('feed.pager')));
+    await openFeed(t);
     await tapKey(t, 'nav.2');
-    await pumpUntil(t, find.text('@$chloe'.toUpperCase()));
+    await pumpUntil(t, find.text('@$chloe'));
     debugPrint('ÉTAPE 5 relance hors ligne, session conservée');
 
     // ============ Rotation (vue simulée, Linux seulement) ============

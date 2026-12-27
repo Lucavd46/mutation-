@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,8 +56,29 @@ Future<void> typeKey(WidgetTester t, String key, String text) async {
   final f = find.byKey(Key(key));
   await pumpUntil(t, f);
   if (f.hitTestable().evaluate().isEmpty) await t.ensureVisible(f);
-  await t.enterText(f, text);
+  await enter(t, f, text);
   await t.pump(const Duration(milliseconds: 100));
+}
+
+EditableTextState _field(WidgetTester t, Finder f) => t.state<EditableTextState>(find.descendant(of: f, matching: find.byType(EditableText), matchRoot: true));
+
+/// Écrit dans un champ. Hors du mode debug, Flutter ignore le clavier simulé des essais : on passe par la même entrée que le vrai clavier.
+Future<void> enter(WidgetTester t, Finder f, String text) async {
+  if (kDebugMode) return t.enterText(f, text);
+  final field = _field(t, f)..requestKeyboard();
+  await t.pump(const Duration(milliseconds: 300));
+  field.updateEditingValue(TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length)));
+  await t.pump();
+}
+
+/// Touche d'action du clavier sur le champ en cours.
+Future<void> submitText(WidgetTester t, TextInputAction action) async {
+  if (kDebugMode) return t.testTextInput.receiveAction(action);
+  for (final e in find.byType(EditableText).evaluate()) {
+    final field = (e as StatefulElement).state as EditableTextState;
+    if (field.widget.focusNode.hasFocus) { field.performAction(action); break; }
+  }
+  await t.pump();
 }
 
 Future<void> goBack(WidgetTester t) async {
@@ -64,6 +86,24 @@ Future<void> goBack(WidgetTester t) async {
   await pumpUntil(t, find.byType(BackButton)); // la transition peut ne pas avoir commencé
   await t.tap(find.byType(BackButton).last);
   await t.pump(const Duration(milliseconds: 600));
+}
+
+/// Ouvre le fil en plein écran, tenue après tenue. L'accueil montre « À la une » ; le plein écran s'ouvre
+/// en touchant une tenue de la grille [mode] (0 : Pour toi, 1 : Abonnements).
+Future<void> openFeed(WidgetTester t, {int mode = 0}) async {
+  if (mode == 0 && find.byKey(const Key('feed.pager')).evaluate().isNotEmpty) return;
+  await feedTab(t, 'feed.mode.$mode');
+  final tile = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('feed.tile.') && !(w.key as ValueKey<String>).value.startsWith('feed.tile.save.'));
+  await pumpUntil(t, tile);
+  await t.tap(tile.first);
+  await pumpUntil(t, find.byKey(const Key('feed.pager')));
+  await t.pump(const Duration(milliseconds: 300));
+}
+
+/// Touche un onglet du fil (`feed.home`, `feed.mode.0`, `feed.mode.1`), en quittant d'abord le plein écran.
+Future<void> feedTab(WidgetTester t, String key) async {
+  if (find.byKey(const Key('feed.back')).evaluate().isNotEmpty) await tapKey(t, 'feed.back');
+  await tapKey(t, key);
 }
 
 /// Ouvre un onglet du studio, même sorti de la rangée défilante (liste paresseuse : hors écran, il n'existe pas).
@@ -87,8 +127,9 @@ Future<void> tapTab(WidgetTester t, String name) async {
 Future<void> pickGarment(WidgetTester t, Map g) async {
   await tapTab(t, (g['family'] as String).toLowerCase());
   final tile = find.byKey(Key('garment.${g['id']}'));
+  await pumpUntil(t, find.byKey(const Key('builder.grid')));
   await t.scrollUntilVisible(tile, 200, scrollable: find.descendant(of: find.byKey(const Key('builder.grid')), matching: find.byType(Scrollable)));
-  // centre la tuile (sinon elle peut rester sous la barre « Publier »)
+  // centre la tuile, sinon elle peut n'être visible qu'en partie
   await Scrollable.ensureVisible(t.element(tile), alignment: 0.5);
   await t.pump(const Duration(milliseconds: 300));
   await t.tap(tile);
@@ -110,6 +151,27 @@ Future<String> mailTo(String email, String subject) async {
 /// Le code à 8 caractères d'un message « Ton code MUTATION ».
 String codeIn(String text) => RegExp(r'^[0-9A-Z]{4}-[0-9A-Z]{4}\r?$', multiLine: true).firstMatch(text)!.group(0)!.trim();
 
+/// Inscription complète depuis l'accueil, au clavier.
+Future<void> register(WidgetTester t, String handle, {String password = 'mot-de-passe-e2e'}) async {
+  await tapKey(t, 'welcome.register');
+  await typeKey(t, 'register.email', '$handle@test.invalid');
+  await typeKey(t, 'register.handle', handle);
+  await typeKey(t, 'register.password', password);
+  await typeKey(t, 'register.birth', '2003-04-12');
+  await submitText(t, TextInputAction.done);
+  for (final k in ['universe.workwear', 'terms', 'submit']) { await tapKey(t, 'register.$k', scroll: true); }
+  await pumpUntil(t, find.byKey(const Key('nav.1')), timeout: const Duration(minutes: 1));
+}
+
+/// Les nouvelles d'une pièce se lisent d'abord dans une carte (D-070). « TOUT LIRE » rend les alertes ordinaires, avec leur lien vers l'arbre.
+Future<void> alertRows(WidgetTester t, {Duration timeout = const Duration(seconds: 60)}) async {
+  final cards = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('changes.'));
+  await pumpUntil(t, cards, timeout: timeout);
+  await tapKey(t, 'notif.readAll');
+  for (var i = 0; i < 100 && cards.evaluate().isNotEmpty; i++) { await t.pump(const Duration(milliseconds: 100)); }
+  expect(cards, findsNothing);
+}
+
 /// Déconnexion depuis l'onglet PROFIL : réglages, puis confirmation.
 Future<void> logout(WidgetTester t) async {
   await tapKey(t, 'nav.2');
@@ -123,7 +185,8 @@ Future<void> logout(WidgetTester t) async {
 /// Capture d'écran privée (si SHOTS_DIR est défini, ex. en local sous Linux) — sans effet sinon.
 /// [pixelRatio] : taille du PNG par rapport aux pixels physiques (0,5 par défaut, suffisant en CI).
 /// SHOTS_PREFIX : préfixe du nom de fichier (ex. `petit-`), pour enchaîner plusieurs formats sur le même collecteur.
-Future<void> shot(WidgetTester t, String name, {double pixelRatio = 0.5}) async {
+/// SHOTS_PLEIN=true : taille réelle de l'écran, pour une galerie.
+Future<void> shot(WidgetTester t, String name, {double pixelRatio = const bool.fromEnvironment('SHOTS_PLEIN') ? 1 : 0.5}) async {
   name = '${const String.fromEnvironment('SHOTS_PREFIX')}$name';
   const dir = String.fromEnvironment('SHOTS_DIR');
   const runner = bool.fromEnvironment('SHOTS_ON_RUNNER');
@@ -131,7 +194,9 @@ Future<void> shot(WidgetTester t, String name, {double pixelRatio = 0.5}) async 
   await t.pump(const Duration(milliseconds: 300));
   await t.runAsync(() async {
     final view = t.binding.renderViews.first;
-    final layer = view.debugLayer! as OffsetLayer;
+    // `debugLayer` est nul hors du mode debug : les APK de profil servent aux émulateurs sans accélération.
+    // ignore: invalid_use_of_protected_member
+    final layer = view.layer! as OffsetLayer;
     // Le calque racine est en pixels physiques (après l'échelle devicePixelRatio).
     final img = await layer.toImage(Offset.zero & (view.size * t.view.devicePixelRatio), pixelRatio: pixelRatio);
     final png = await img.toByteData(format: ui.ImageByteFormat.png);

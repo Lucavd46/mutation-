@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Injectable, Logger, Post, Query } from
 import { NotificationType, Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma.service';
 import { Present } from '../common/present';
+import { badRequest } from '../common/problem';
 import { TX } from '../common/retry';
 import { decodeCursor, encodeCursor, queryInt, UUID_RE } from '../common/validate';
 import { AuthUser, CurrentUser } from '../auth/auth.guard';
@@ -19,8 +20,12 @@ const SINGLES_PER_HOUR = 3;
 export const pieceKey = (originItemId: string) => `piece:${originItemId}`;
 /** Porteurs successifs regroupés dans une alerte de pièce : gardés dans `payload`, jamais renvoyés tels quels. */
 interface Step { outfitId: string; actorId: string; generation: number; record: boolean; at: string }
-const MAX_STEPS = 50;
+const MAX_STEPS = 60;
 const stepsOf = (n: { payload: unknown }): Step[] => (n.payload as { steps?: Step[] } | null)?.steps ?? [];
+
+/** Tenues déjà vues d'une alerte encore non lue : ensemble qui ne fait que grandir, donc deux appareils ne se contredisent pas (D-070). */
+const seenOf = (n: { payload: unknown }): string[] => (n.payload as { seen?: string[] } | null)?.seen ?? [];
+const NEWS = ['OUTFIT_MUTATED', 'PIECE_SURVIVAL'] as const;
 
 interface Note { recipientId: string | null | undefined; actorId: string; type: NotificationType; outfitId?: string | null; groupKey?: string; data?: Record<string, unknown> }
 
@@ -69,16 +74,19 @@ export class NotificationsService {
       const further = await tx.outfitItem.count({ where: { originItemId: p.originItemId, outfitId: { not: p.outfitId }, survivalGenerations: { gte: p.survival } } });
       const open = await tx.notification.findFirst({ where, orderBy: { createdAt: 'desc' } });
       const steps = [...(open ? stepsOf(open) : []), { outfitId: p.outfitId, actorId: a, generation: p.generation, record: !further, at: p.at.toISOString() }]
-        .sort((x, y) => x.at.localeCompare(y.at)).slice(-MAX_STEPS);
-      const data = this.pieceRow(p.originItemId, steps);
+        .sort((x, y) => x.at.localeCompare(y.at));
+      const seen = open ? seenOf(open) : [];
+      // Trop d'étapes : les plus anciennes déjà vues partent d'abord, pour ne pas perdre une branche inédite.
+      while (steps.length > MAX_STEPS) steps.splice(Math.max(0, steps.findIndex((s) => seen.includes(s.outfitId))), 1);
+      const data = this.pieceRow(p.originItemId, steps, seen);
       if (open) await tx.notification.update({ where: { id: open.id }, data: { ...data, createdAt: new Date() } });
       else await tx.notification.create({ data: { ...data, recipientId: r, type: 'PIECE_SURVIVAL', groupKey } });
     });
   }
 
-  private pieceRow(originItemId: string, steps: Step[]) {
+  private pieceRow(originItemId: string, steps: Step[], seen: string[]) {
     const actorIds = [...new Set(steps.map((s) => s.actorId))];
-    return { actorId: steps[steps.length - 1].actorId, groupCount: actorIds.length, payload: { originItemId, steps, actorIds } as unknown as Prisma.InputJsonObject };
+    return { actorId: steps[steps.length - 1].actorId, groupCount: actorIds.length, payload: { originItemId, steps, actorIds, ...(seen.length ? { seen: seen.filter((id) => steps.some((s) => s.outfitId === id)) } : {}) } as unknown as Prisma.InputJsonObject };
   }
 
   /** Même règle que `lockMutations`. */
@@ -91,7 +99,7 @@ export class NotificationsService {
     for (const n of await tx.notification.findMany({ where: { recipientId, groupKey: pieceKey(originItemId) } })) {
       const rest = stepsOf(n).filter((s) => s.outfitId !== outfitId);
       if (!rest.length) await tx.notification.delete({ where: { id: n.id } });
-      else await tx.notification.update({ where: { id: n.id }, data: this.pieceRow(originItemId, rest) });
+      else await tx.notification.update({ where: { id: n.id }, data: this.pieceRow(originItemId, rest, seenOf(n)) });
     }
   }
 
@@ -146,7 +154,7 @@ export class NotificationsService {
       : null;
     const actorIds = open ? actorsOf(open) : [];
     if (actorIds.includes(n.actorId)) return;
-    const payload = { ...n.data, ...(n.groupKey ? { actorIds: [...actorIds, n.actorId].slice(-MAX_GROUP_ACTORS) } : {}) } as object;
+    const payload = { ...n.data, ...(open && seenOf(open).length ? { seen: seenOf(open) } : {}), ...(n.groupKey ? { actorIds: [...actorIds, n.actorId].slice(-MAX_GROUP_ACTORS) } : {}) } as object;
     if (open) await tx.notification.update({ where: { id: open.id }, data: { groupCount: { increment: 1 }, actorId: n.actorId, createdAt: new Date(), payload } });
     else await tx.notification.create({ data: { recipientId: n.recipientId!, actorId: n.actorId, type: n.type, outfitId: n.outfitId ?? null, groupKey: n.groupKey ?? null, payload } });
   }
@@ -205,12 +213,13 @@ export class NotificationsService {
           const { actor, ...rest } = piece;
           return { id: n.id, type: 'piece_survival', createdAt: n.createdAt.toISOString(), read: !!n.readAt, groupCount: count, actors: actor ? [actor] : [], ...rest };
         }
-        const { actorIds: _internal, ...data } = (n.payload ?? {}) as Record<string, unknown>;
+        const { actorIds: _internal, seen: _seen, ...data } = (n.payload ?? {}) as Record<string, unknown>;
         const lineageOf = (data.lineageOutfitId as string | undefined) ?? n.outfitId;
         const actor = actorId ? users.get(actorId) : undefined;
         return {
           id: n.id, type: n.type.toLowerCase(), createdAt: n.createdAt.toISOString(), read: !!n.readAt, groupCount: count,
-          actors: actor?.profile ? [this.present.user(actor, actor.profile)] : [],
+          // Réactions : l'app promet une synthèse anonyme, le nom ne sort donc jamais d'ici (D-035, B-099).
+          actors: actor?.profile && n.type !== 'CRITIQUE_RECEIVED' ? [this.present.user(actor, actor.profile)] : [],
           outfitId: n.outfitId, thumbnail: null, data,
           deepLink: n.type === 'NEW_FOLLOWER' || n.type === 'FOLLOW_REQUEST'
             ? `mutation://users/${n.actorId}`
@@ -230,9 +239,50 @@ export class NotificationsService {
     return { count: count - groups.filter((g) => actorsOf(g).every((a) => blocked.includes(a))).length };
   }
 
-  async markRead(userId: string, ids?: unknown) {
+  async markRead(userId: string, ids?: unknown, upTo?: unknown) {
     const list = Array.isArray(ids) ? ids.filter((i): i is string => typeof i === 'string' && UUID_RE.test(i)).slice(0, 200) : undefined;
-    await this.db.notification.updateMany({ where: { recipientId: userId, readAt: null, ...(list ? { id: { in: list } } : {}) }, data: { readAt: new Date() } });
+    // Une alerte complétée après `upTo` a une date plus récente : elle reste non lue.
+    const until = typeof upTo === 'string' ? new Date(upTo) : undefined;
+    if (upTo !== undefined && (!until || Number.isNaN(until.getTime()))) throw badRequest([{ field: 'upTo', code: 'TYPE' }]);
+    await this.db.notification.updateMany({ where: { recipientId: userId, readAt: null, ...(list ? { id: { in: list } } : {}), ...(until ? { createdAt: { lte: until } } : {}) }, data: { readAt: new Date() } });
+  }
+
+  /** Tenues inédites de chaque alerte non lue de mutation ou de pièce (D-070). */
+  async unseen(userId: string, db: Prisma.TransactionClient = this.db, id?: string) {
+    const notes = await db.notification.findMany({
+      where: { recipientId: userId, readAt: null, type: { in: [...NEWS] }, ...(id ? { id } : {}) }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 200,
+      select: { id: true, type: true, outfitId: true, groupKey: true, payload: true, actorId: true },
+    });
+    const groups = notes.filter((n) => n.type === 'OUTFIT_MUTATED' && n.groupKey && n.outfitId);
+    // Une personne ne mute une tenue qu'une fois : parent et auteur désignent la mutation.
+    const kids = groups.length ? await db.outfit.findMany({ where: { OR: groups.map((g) => ({ parentId: g.outfitId, authorId: { in: actorsOf(g) } })) }, select: { id: true, parentId: true, authorId: true } }) : [];
+    return notes.map((n) => {
+      const all = n.type === 'PIECE_SURVIVAL' ? stepsOf(n).map((s) => s.outfitId)
+        : n.groupKey ? kids.filter((k) => k.parentId === n.outfitId && actorsOf(n).includes(k.authorId!)).map((k) => k.id) : n.outfitId ? [n.outfitId] : [];
+      const seen = seenOf(n);
+      return { id: n.id, groupKey: n.groupKey, outfitIds: all.filter((x) => !seen.includes(x)) };
+    });
+  }
+
+  /** Point de lecture par tenue vue. L'alerte devient lue quand plus rien de ce que la personne peut ouvrir ne reste à voir. */
+  async markSeen(userId: string, outfitIds: string[]) {
+    const v = await this.access.viewer(userId);
+    for (const a of await this.unseen(userId)) {
+      if (!a.outfitIds.some((id) => outfitIds.includes(id))) continue;
+      await this.db.$transaction(async (tx) => {
+        if (a.groupKey) await this.lock(tx, userId, a.groupKey);
+        const [now] = await this.unseen(userId, tx, a.id); // relue sous le verrou : une étape a pu s'ajouter
+        if (!now) return;
+        const left = now.outfitIds.filter((id) => !outfitIds.includes(id));
+        if (!left.length || !await tx.outfit.count({ where: { AND: [{ id: { in: left } }, this.access.whereFor(v)] } })) {
+          await tx.notification.update({ where: { id: a.id }, data: { readAt: new Date() } });
+          return;
+        }
+        const n = await tx.notification.findUniqueOrThrow({ where: { id: a.id }, select: { payload: true } });
+        const seen = [...new Set([...seenOf(n), ...now.outfitIds.filter((id) => outfitIds.includes(id))])];
+        await tx.notification.update({ where: { id: a.id }, data: { payload: { ...(n.payload as object), seen } } });
+      }, TX);
+    }
   }
 }
 
@@ -241,5 +291,5 @@ export class NotificationsController {
   constructor(private readonly n: NotificationsService) {}
   @Get() list(@CurrentUser() u: AuthUser, @Query('cursor') c?: string, @Query('limit') l?: string) { return this.n.list(u.id, c, l); }
   @Get('unread-count') unread(@CurrentUser() u: AuthUser) { return this.n.unreadCount(u.id); }
-  @Post('read') @HttpCode(204) read(@CurrentUser() u: AuthUser, @Body() b: any) { return this.n.markRead(u.id, b?.ids); }
+  @Post('read') @HttpCode(204) read(@CurrentUser() u: AuthUser, @Body() b: any) { return this.n.markRead(u.id, b?.ids, b?.upTo); }
 }

@@ -1,4 +1,35 @@
 # CHANGELOG
+## [Non publié] — 2026-12-27 · refonte visuelle B + C (D-072 à D-075), toujours en 0.9.0-beta.1
+
+### Ajouté
+- Thème clair, sombre ou « comme le téléphone », mémorisé. Accueil « À la une », fil en grille puis plein écran.
+- Logo : M en deux bandes de tissu, mot-symbole, icône 24 px et icône Android.
+- Monogramme en ruban et sneaker de démonstration en vraie 3D, au doigt ou avec deux boutons.
+### Changé
+- Tous les écrans : police Inter, casse naturelle, cobalt réservé à l'action principale et à la sélection.
+- Vêtements agrandis à l'affichage selon leurs contours visibles, proportions et compositions inchangées.
+- Studio : catalogue dans un panneau repliable, messages au-dessus du panneau.
+- L'API lancée sans Docker demande un `JWT_SECRET` et refuse de démarrer sans lui (B-101).
+### Corrigé
+- Studio : plus de double publication après une coupure, plus de variante ni de retouches perdues (B-096 à B-098).
+- Les alertes de réaction ne nomment plus personne (B-099).
+- Changer de mot de passe, supprimer son compte ou se déconnecter ferme les sessions, même ouvertes au même moment (B-100).
+### Retiré
+- Fond noir, vert fluo, polices Anton, Inter Tight et IBM Plex Mono.
+
+## [0.9.0-beta.1] — 2026-12-27 · première vague jouable (D-064 à D-071)
+
+### Ajouté
+- **Premier essai guidé** depuis le fil, sans compte pour composer.
+- **Studio d'un seul doigt**, **trois looks proposés**, **deux variantes privées** avec comparaison.
+- **Trouver une pièce à reprendre** : haut, couche, bas ou chaussures. Route `GET /relays`, contrat 0.7.1.
+- **Depuis ta dernière visite** : les nouvelles d'une pièce, par branche, dans les alertes. Contrat 0.7.2.
+- **Rapport privé** : reprises à 72 h, retours, Drops. Aucune nouvelle collecte.
+### Corrigé
+- Bilan du Drop identique pour tous, ADN public à partir de trois créations (B-080, B-081).
+- Message technique à la place de la vraie erreur dans le studio (B-087), pièce du Drop qui remplaçait le choix (B-088).
+- Une personne bloquée disparaît aussitôt des alertes et des listes déjà chargées (B-089).
+
 ## [0.8.0-beta.1] — 2026-12-26 · audit et stabilisation avant la bêta privée (D-062, D-063)
 
 ### Ajouté

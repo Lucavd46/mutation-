@@ -9,12 +9,14 @@ Family familyOf(String s) => switch (s) {
       _ => Family.accessory,
     };
 
+String familyCode(Family f) => switch (f) { Family.top => 'TOP', Family.outerwear => 'OUTERWEAR', Family.bottom => 'BOTTOM', Family.footwear => 'FOOTWEAR', Family.accessory => 'ACCESSORY' };
+
 String familyLabel(Family f) => switch (f) {
-      Family.top => 'HAUTS',
-      Family.outerwear => 'COUCHES',
-      Family.bottom => 'BAS',
-      Family.footwear => 'CHAUSSURES',
-      Family.accessory => 'ACCESSOIRES',
+      Family.top => 'Hauts',
+      Family.outerwear => 'Couches',
+      Family.bottom => 'Bas',
+      Family.footwear => 'Chaussures',
+      Family.accessory => 'Accessoires',
     };
 
 double? _aspect(Map? image) {
@@ -100,8 +102,10 @@ class Outfit {
     required this.rootId, required this.lineageCode, required this.generation, required this.children,
     required this.descendants, required this.likes, required this.canMutate, required this.myMutationId,
     required this.cannotMutateReason, required this.isDemo, required this.publishedAt, this.inheritedFrom,
-    this.saves = 0, this.liked = false, this.saved = false, this.freeLayout = false,
+    this.saves = 0, this.liked = false, this.saved = false, this.freeLayout = false, this.isPublic = true, this.isOpen = true,
   });
+  /// Tenue publique ; ouverte aux mutations (réglage de son auteur).
+  final bool isPublic, isOpen;
   final int saves;
   bool liked, saved;
   /// Glissée dans le fil parce que personne ne l'a encore mutée.
@@ -118,6 +122,15 @@ class Outfit {
   final DateTime publishedAt;
   final UserSummary? inheritedFrom;
   Piece? get inherited => pieces.where((p) => p.isInherited).firstOrNull;
+
+  /// Pourquoi [g] ne peut pas être gardée par [me], ou null. Mêmes règles que le serveur, qui reste juge
+  /// (D-021, D-034, D-041).
+  String? whyNotKept(Garment g, {String? me}) {
+    if (!g.isPrincipal) return 'Accessoire : il ne se transmet pas.';
+    if (g.isWithdrawn) return 'Photo retirée : la pièce ne se transmet plus.';
+    if (g.isPrivate && !isPublic && (me == null || author?.id != me)) return 'Photo protégée : elle reste entre abonnés.';
+    return null;
+  }
   /// La même tenue comme porteur d'une pièce, sans ses autres pièces : la pièce seule.
   LineageNode get bareNode => LineageNode(
         id: id, parentId: parentId, generation: generation, author: author, inherited: inherited?.garment, survivalStreak: inherited?.survivalStreak ?? 0,
@@ -156,6 +169,8 @@ class Outfit {
       canMutate: viewer['canMutate'] == true,
       myMutationId: viewer['myMutationId'] as String?,
       cannotMutateReason: viewer['cannotMutateReason'] as String?,
+      isPublic: (j['visibility'] ?? 'public') == 'public',
+      isOpen: j['mutationsEnabled'] != false && (j['status'] ?? 'published') == 'published',
       isDemo: j['isDemo'] == true,
       publishedAt: DateTime.parse(j['publishedAt'] as String),
       inheritedFrom: inh?['fromAuthor'] == null ? null : UserSummary.fromJson(inh!['fromAuthor'] as Map<String, dynamic>),
@@ -227,6 +242,9 @@ typedef PieceHeir = ({String outfitId, UserSummary? author, int generation, int 
 /// « Devine l'ancêtre » : une tenue lointaine et quatre racines, dont la sienne.
 typedef AncestorQuestion = ({LineageNode outfit, List<LineageNode> options, bool isDemo});
 typedef AncestorAnswer = ({bool correct, String rootId, String? code});
+/// Exploration des pièces à reprendre (D-069) ; `alternatives` : familles qui ont une offre quand la page est vide.
+typedef RelayCard = ({Outfit outfit, String garmentId});
+typedef RelayPage = ({List<RelayCard> cards, String? nextCursor, List<Family> alternatives});
 typedef DropRelay = ({Outfit outfit, String reason});
 
 UserSummary? _author(Object? j) => j == null ? null : UserSummary.fromJson(j as Map<String, dynamic>);
@@ -366,6 +384,26 @@ class AppNotification {
         thumbnail: (j['thumbnail'] as Map?)?['variants']?['medium'] as String?,
       );
 }
+
+/// « Depuis ta dernière visite » (D-070) : une pièce, ses branches inédites. Tout ce qui arrive ici est consultable par le lecteur.
+class PieceChange {
+  PieceChange({required this.originId, required this.name, required this.alertIds, required this.branches});
+  final String originId, name;
+  final Set<String> alertIds;
+  final List<ChangeBranch> branches;
+  /// Compté sur ce qui est réellement affichable, jamais sur un total annoncé.
+  int get styles => branches.fold(0, (n, b) => n + b.steps.length);
+  factory PieceChange.fromJson(Map<String, dynamic> j) => PieceChange(
+        originId: j['originItemId'] as String, name: j['garment']['name'] as String, alertIds: {...(j['alertIds'] as List).cast<String>()},
+        branches: [for (final b in j['branches'] as List) (
+          before: b['lastSeen'] == null ? null : Outfit.fromJson(b['lastSeen'] as Map<String, dynamic>),
+          latest: Outfit.fromJson(b['latest'] as Map<String, dynamic>), stopped: b['stopped'] == true,
+          steps: [for (final s in b['steps'] as List) (outfitId: s['outfitId'] as String, generation: s['generation'] as int, handle: s['author']['handle'] as String)],
+        )],
+      );
+}
+typedef ChangeStep = ({String outfitId, int generation, String handle});
+typedef ChangeBranch = ({Outfit? before, Outfit latest, bool stopped, List<ChangeStep> steps});
 
 class CollectionInfo {
   CollectionInfo({required this.id, required this.title, required this.itemsCount, required this.isPublic});

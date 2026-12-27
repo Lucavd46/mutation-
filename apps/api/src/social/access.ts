@@ -50,7 +50,7 @@ export class Access {
   }
 
   /** Filtre Prisma des tenues visibles : publiées, non supprimées, auteur actif et non bloqué.
-   *  Même règle que `canSee` : modifier les deux ensemble. */
+   *  Même règle que `canSee` et `sqlFor` : modifier les trois ensemble. */
   whereFor(v: Viewer): Prisma.OutfitWhereInput {
     return {
       status: 'PUBLISHED', deletedAt: null, author: { status: 'ACTIVE' },
@@ -67,6 +67,15 @@ export class Access {
   canSee(v: Viewer, o: { status: string; deletedAt: Date | null; visibility: string; authorId: string | null; author: { status: string } | null }): boolean {
     if (o.status !== 'PUBLISHED' || o.deletedAt || !o.authorId || o.author?.status !== 'ACTIVE' || v.blocked.has(o.authorId)) return false;
     return o.visibility === 'PUBLIC' || o.authorId === v.id || v.followees.has(o.authorId);
+  }
+
+  /** `whereFor` en SQL, pour une table `outfits` nommée `o`. */
+  sqlFor(v: Viewer): Prisma.Sql {
+    return Prisma.sql`(o.status = 'PUBLISHED' AND o.deleted_at IS NULL
+      AND (o.visibility = 'PUBLIC' OR o.author_id = ANY(${[...(v.id ? [v.id] : [])]}::uuid[])
+        OR (o.visibility = 'FOLLOWERS' AND o.author_id = ANY(${[...v.followees]}::uuid[])))
+      AND NOT o.author_id = ANY(${[...v.blocked]}::uuid[])
+      AND EXISTS (SELECT 1 FROM users u WHERE u.id = o.author_id AND u.status = 'ACTIVE'))`;
   }
 
   async outfitWhere(viewerId?: string): Promise<Prisma.OutfitWhereInput> {

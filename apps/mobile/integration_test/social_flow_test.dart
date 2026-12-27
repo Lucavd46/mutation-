@@ -84,10 +84,11 @@ void main() {
     await typeKey(t, 'register.handle', enzoHandle);
     await typeKey(t, 'register.password', 'mot-de-passe-e2e');
     await typeKey(t, 'register.birth', '2003-04-12');
-    await t.testTextInput.receiveAction(TextInputAction.done);
+    await submitText(t, TextInputAction.done);
     await tapKey(t, 'register.universe.workwear', scroll: true);
     await tapKey(t, 'register.terms', scroll: true);
     await tapKey(t, 'register.submit', scroll: true);
+    await openFeed(t);
     await pumpUntil(t, find.byKey(Key('feed.like.$g0')));
     await shot(t, '01-fil-enzo');
     debugPrint('ÉTAPE 1 Enzo voit G0 $g0');
@@ -101,7 +102,7 @@ void main() {
     // Suivre Luca depuis son profil
     await tapInFeed(t, 'feed.author.$g0');
     await tapKey(t, 'user.follow');
-    await pumpUntil(t, find.text('ABONNÉ·E'));
+    await pumpUntil(t, find.text('Abonné·e'));
     await goBack(t);
     // Aimer, enregistrer, ranger dans une collection
     await tapInFeed(t, 'feed.like.$g0');
@@ -124,7 +125,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 300));
     }
     await tapInFeed(t, 'feed.mutate.$g0');
-    await pumpUntil(t, find.text('GARDE UNE PIÈCE'));
+    await pumpUntil(t, find.text('Garde une pièce'));
     await tapKey(t, 'keep.$pants', scroll: true);
     final parentIds = {piece['id'], pants, byName('Baskets montantes blanc et gris')};
     for (final fam in ['TOP', 'FOOTWEAR']) {
@@ -169,6 +170,7 @@ void main() {
     await shot(t, '05-badge-alertes');
     await tapKey(t, 'nav.3');
     final mutated = find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.outfit_mutated.'));
+    await alertRows(t);
     await pumpUntil(t, mutated);
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.new_follower.')), findsOneWidget);
     expect(find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('notif.likes_grouped.')), findsOneWidget);
@@ -196,7 +198,7 @@ void main() {
     await t.tap(survived.first);
     await pumpUntil(t, find.byKey(const Key('piece.relay')));
     expect(find.text('Introduite par @${luca['handle']} en G0'), findsOneWidget);
-    expect(find.text('3 GÉNÉRATIONS · 3 STYLISTES'), findsOneWidget);
+    expect(find.text('3 générations · 3 stylistes'), findsOneWidget);
     await shot(t, '11-vie-de-la-piece');
     for (final i in [0, 1, 2]) {
       await t.scrollUntilVisible(find.byKey(Key('piece.step.$i')), 200, scrollable: find.descendant(of: find.byKey(const Key('piece.scroll')), matching: find.byType(Scrollable)).first);
@@ -205,7 +207,7 @@ void main() {
     await shot(t, '12-dernier-porteur');
     await tapKey(t, 'piece.relay');
     await pumpUntil(t, find.byKey(const Key('builder.grid')));
-    expect(find.text('GARDE UNE PIÈCE'), findsNothing);
+    expect(find.text('Garde une pièce'), findsNothing);
     final g3Ids = {...g1Ids, yTop, yShoes};
     for (final fam in ['TOP', 'FOOTWEAR']) {
       await pickGarment(t, catalog.firstWhere((g) => g['family'] == fam && !g3Ids.contains(g['id']) && !parentIds.contains(g['id'])));
@@ -225,10 +227,10 @@ void main() {
     await launch();
     await pumpUntil(t, find.byKey(const Key('nav.3')));
     final lucaTok = (await dio.post('/auth/login', data: {'email': 'luca.$run@test.invalid', 'password': 'mot-de-passe-e2e'})).data['tokens']['accessToken'] as String;
-    expect((await dio.get('/notifications/unread-count', options: as(lucaTok))).data['count'], 2);
+    expect((await dio.get('/notifications/unread-count', options: as(lucaTok))).data['count'], 0, reason: 'TOUT LIRE est gardé par le serveur');
     await tapKey(t, 'nav.2');
-    await pumpUntil(t, find.descendant(of: find.byKey(const Key('profile.followers')), matching: find.text('1')));
-    expect(find.text('@LUCA_$run'.toUpperCase()), findsOneWidget);
+    await pumpUntil(t, find.descendant(of: find.byKey(const Key('profile.followers')), matching: find.textContaining('1 abonné'), matchRoot: true));
+    expect(find.text('@luca_$run'), findsOneWidget);
     await shot(t, '08-profil-apres-relance');
     debugPrint('ÉTAPE 6 persistance après relance OK');
 
@@ -239,6 +241,7 @@ void main() {
     await shot(t, '09-progression');
     await goBack(t);
     await tapKey(t, 'nav.0');
+    await feedTab(t, 'feed.mode.0');
     await tapKey(t, 'feed.drop');
     await pumpUntil(t, find.byKey(const Key('drop.enter')));
     await shot(t, '10-daily-drop');

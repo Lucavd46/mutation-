@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MUTATION API
-  version: 0.6.0
+  version: 0.7.2
   summary: Contrat HTTP du MVP de MUTATION (réseau social gamifié streetwear).
   description: |
     Contrat **contract-first** maintenu par l'Architecte (agent 05). Toute modification passe
@@ -1738,6 +1738,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         default: { $ref: '#/components/responses/Default' }
+  /relays:
+    get:
+      tags: [feed]
+      operationId: exploreRelays
+      summary: Trouver une pièce à reprendre
+      description: |
+        Exploration volontaire (D-069) : tenues publiques ouvertes, sans mutation, publiées depuis 90 jours au plus, avec une pièce de `family` que l'appelant peut garder.
+        Mêmes exclusions que `awaiting_relay` (D-057) ; les racines de Drop en sont absentes. Une tenue par auteur d'abord, trois au plus ; ordre stable par jour et par lecteur.
+        `alternatives` n'est rempli que lorsque la première page est vide.
+      security:
+        - bearerAuth: []
+        - {}
+      parameters:
+        - name: family
+          in: query
+          required: true
+          schema: { type: string, enum: [TOP, OUTERWEAR, BOTTOM, FOOTWEAR] }
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 30, default: 12 }
+      responses:
+        '200':
+          description: Page de pièces à reprendre.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RelayPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Default' }
   /feed/impressions:
     post:
       tags: [feed]
@@ -2035,6 +2065,51 @@ paths:
       responses:
         '204': { description: Marquées. }
         '400': { $ref: '#/components/responses/BadRequest' }
+        default: { $ref: '#/components/responses/Default' }
+  /notifications/changes:
+    get:
+      tags: [notifications]
+      operationId: listChangesSinceLastVisit
+      summary: Alertes non lues de mutation et de pièce, par pièce puis par branche
+      description: |
+        Ne crée aucune alerte (D-070). Ne contient que des tenues que l'appelant peut ouvrir. Cinq pièces, six branches par pièce et soixante étapes au plus ;
+        le reste demeure non lu. `alertIds` : alertes entièrement couvertes par la carte.
+      responses:
+        '200':
+          description: Pièces qui ont changé, la plus récente d'abord.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PieceChange' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Default' }
+  /notifications/seen:
+    post:
+      tags: [notifications]
+      operationId: markOutfitsSeen
+      summary: Point de lecture par tenue, qui ne recule jamais
+      description: Une alerte devient lue quand plus aucune de ses tenues consultables ne reste à voir. Rejouable sans effet.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outfitIds]
+              properties:
+                outfitIds:
+                  type: array
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/Uuid' }
+      responses:
+        '204': { description: Enregistré. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         default: { $ref: '#/components/responses/Default' }
 
 components:
@@ -2457,7 +2532,7 @@ components:
             pinnedTitle: { type: [string, 'null'] }
             styleDna:
               type: array
-              description: Les six univers les plus fréquents des pièces publiées, avec leurs parts arrondies. Liste vide si le profil est masqué.
+              description: Les six univers les plus fréquents des pièces publiées, avec leurs parts arrondies. Liste vide si le profil est masqué ou avant trois créations publiées (D-020).
               maxItems: 6
               items:
                 type: object
@@ -3251,6 +3326,56 @@ components:
           description: Explication courte de la présence (transparence de reco).
           enum: [following, popular_mutations, fresh, new_creator, daily_drop, universe_match, discovery, awaiting_relay]
         position: { type: integer, minimum: 0 }
+    PieceChange:
+      type: object
+      required: [originItemId, garment, count, alertIds, branches]
+      properties:
+        originItemId: { $ref: '#/components/schemas/Uuid' }
+        garment:
+          type: object
+          required: [name, category]
+          properties:
+            name: { type: string }
+            category: { type: string }
+            image: { oneOf: [{ $ref: '#/components/schemas/ImageAsset' }, { type: 'null' }] }
+        count: { type: integer, minimum: 1, description: Tenues inédites et consultables. }
+        alertIds: { type: array, items: { $ref: '#/components/schemas/Uuid' } }
+        branches:
+          type: array
+          items:
+            type: object
+            required: [lastSeen, latest, stopped, steps]
+            properties:
+              lastSeen: { oneOf: [{ $ref: '#/components/schemas/Outfit' }, { type: 'null' }] }
+              latest: { $ref: '#/components/schemas/Outfit' }
+              stopped: { type: boolean, description: La tenue suivante a gardé une autre pièce. }
+              steps:
+                type: array
+                items:
+                  type: object
+                  required: [outfitId, generation, publishedAt, author]
+                  properties:
+                    outfitId: { $ref: '#/components/schemas/Uuid' }
+                    generation: { type: integer, minimum: 1 }
+                    publishedAt: { type: string, format: date-time }
+                    author: { $ref: '#/components/schemas/UserSummary' }
+    RelayPage:
+      type: object
+      required: [data, page, alternatives]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [outfit, garmentId]
+            properties:
+              outfit: { $ref: '#/components/schemas/Outfit' }
+              garmentId: { $ref: '#/components/schemas/Uuid' }
+        page: { $ref: '#/components/schemas/PageInfo' }
+        alternatives:
+          type: array
+          description: Familles qui ont au moins une pièce à reprendre, quand la page est vide.
+          items: { type: string, enum: [TOP, OUTERWEAR, BOTTOM, FOOTWEAR] }
     FeedPage:
       type: object
       required: [data, page, feedRequestId]
@@ -3283,16 +3408,18 @@ components:
     DropChain:
       type: object
       description: |
-        Relais de la pièce imposée, calculé sur les seules participations : même valeur pour tout le monde.
-        Aucun classement individuel.
-      required: [generations, maxGeneration, stylists, endOutfitId]
+        Relais de la pièce imposée, calculé sur les seules participations. Les nombres sont les mêmes pour tout le monde
+        (D-053) ; `endOutfitId` et `endGeneration` dépendent du lecteur et ne désignent jamais une tenue qu'il ne peut
+        pas ouvrir. Aucun classement individuel.
+      required: [generations, maxGeneration, stylists, endOutfitId, endGeneration]
       properties:
         generations: { type: integer, minimum: 1, description: 'Porteurs successifs de la plus longue chaîne, racine comprise.' }
         maxGeneration: { type: integer, minimum: 0, description: '« Chaîne la plus longue : G4 ».' }
         stylists: { type: integer, minimum: 0, description: Participants. }
         endOutfitId:
           $ref: '#/components/schemas/Uuid'
-          description: Bout de cette chaîne ; la racine si personne n'a participé.
+          description: Participation la plus avancée que ce lecteur peut ouvrir ; la racine s'il n'y en a pas.
+        endGeneration: { type: integer, minimum: 0, description: 'Génération de `endOutfitId` ; inférieure à `maxGeneration` si la suite est masquée.' }
     DailyDrop:
       type: object
       required: [id, date, market, startsAt, endsAt, serverNow, status, rootOutfit, imposedGarment, imposedPieceId, participantsCount, myParticipationOutfitId, myParticipationGeneration, chain, recap]
@@ -3313,7 +3440,7 @@ components:
         participantsCount:
           type: integer
           minimum: 0
-          description: Nombre de participations visibles par cet appelant.
+          description: Nombre total de participations, le même pour tout le monde (égal à `chain.stylists`).
         myParticipationOutfitId: { type: [string, 'null'], format: uuid }
         myParticipationGeneration: { type: [integer, 'null'], minimum: 1 }
         imposedPieceId:
@@ -3324,7 +3451,7 @@ components:
           description: |
             Résultat du Drop, nul tant qu'il est en cours. Une mutation faite après la fermeture prolonge l'arbre sans
             changer ce résultat : pour le rejouer, lire `/pieces/{imposedPieceId}?through={endOutfitId}` et garder
-            les `generations` premiers porteurs. Seule la suppression d'une tenue
+            les porteurs jusqu'à `endGeneration`. Seule la suppression d'une tenue
             participante par son auteur peut encore le modifier.
           oneOf:
             - $ref: '#/components/schemas/DropChain'

@@ -18,40 +18,33 @@ class WelcomeScreen extends ConsumerWidget {
     return Scaffold(
       body: SafeArea(
         child: Stack(children: [
-          const Positioned.fill(child: RegistrationMarks()),
           // Défile si la hauteur manque (petit écran, grande police) ; sinon le texte reste calé en bas.
           CustomScrollView(slivers: [SliverFillRemaining(hasScrollBody: false, child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            padding: const EdgeInsets.fromLTRB(MuSpace.xl, MuSpace.xl, MuSpace.xl, MuSpace.xl),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                const Text('MUTATION', style: TextStyle(fontFamily: MuFonts.display, fontSize: 20, letterSpacing: 2, color: MuColors.tx)),
-                const SizedBox(width: 12),
-                const Expanded(child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: MuTag('LAB · v$kAppVersion')))),
-              ]),
+              const MuMark(word: true, height: 26),
               if (ref.watch(sessionExpiredProvider))
                 Padding(
-                  padding: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.only(top: MuSpace.lg),
                   child: Semantics(
                     liveRegion: true,
-                    child: Text('Session expirée. Reconnecte-toi pour retrouver ton compte.', key: const Key('welcome.expired'), style: MuText.body.copyWith(color: MuColors.acc)),
+                    child: Text('Session expirée. Reconnecte-toi pour retrouver ton compte.', key: const Key('welcome.expired'), style: MuText.body.copyWith(color: MuColors.ink)),
                   ),
                 ),
               if (ref.watch(deletionDateProvider) case final at?)
                 Padding(
-                  padding: const EdgeInsets.only(top: 16),
+                  padding: const EdgeInsets.only(top: MuSpace.lg),
                   child: Semantics(
                     liveRegion: true,
-                    child: Text('Suppression demandée. Ton compte sera effacé le ${frenchDate(at)}. Tu changes d\'avis ? Reconnecte-toi avant.', key: const Key('welcome.deleted'), style: MuText.body.copyWith(color: MuColors.acc)),
+                    child: Text('Suppression demandée. Ton compte sera effacé le ${frenchDate(at)}. Tu changes d\'avis ? Reconnecte-toi avant.', key: const Key('welcome.deleted'), style: MuText.body.copyWith(color: MuColors.ink)),
                   ),
                 ),
               const Expanded(child: _WelcomeOutfit()),
               const SizedBox(height: 12),
-              const Text('CREATE.', style: MuText.hero),
-              const Text('MUTATE.', style: TextStyle(fontFamily: MuFonts.display, fontSize: 64, height: 0.95, color: MuColors.acc)),
-              const Text('INFLUENCE.', style: MuText.hero),
-              const SizedBox(height: 20),
-              const Text('Publie une tenue. Les autres la mutent en gardant une seule de tes pièces. Ton style se transmet de génération en génération.', style: MuText.sm),
-              const SizedBox(height: 32),
+              Semantics(header: true, child: Text('Garde une pièce.\nChange le reste.', style: MuText.d1)),
+              const SizedBox(height: 12),
+              Text('Publie une tenue. Les autres la reprennent en gardant une seule de tes pièces, et ton style passe de main en main.', style: MuText.body.copyWith(color: MuColors.tx2)),
+              const SizedBox(height: 24),
               MuButton('Créer un compte', key: const Key('welcome.register'), onPressed: () => context.push('/register')),
               const SizedBox(height: 12),
               MuButton('J\'ai déjà un compte', key: const Key('welcome.login'), primary: false, onPressed: () => context.push('/login')),
@@ -60,14 +53,14 @@ class WelcomeScreen extends ConsumerWidget {
                 child: TextButton(
                   key: const Key('welcome.explore'),
                   onPressed: () => context.go('/'),
-                  child: Text('EXPLORER LE FIL SANS COMPTE →', style: MuText.mono.copyWith(color: MuColors.tx)),
+                  child: Text('Explorer le fil sans compte', style: MuText.label.copyWith(color: MuColors.tx)),
                 ),
               ),
               Center(
                 child: TextButton(
                   key: const Key('welcome.server'),
                   onPressed: () => showServerDialog(context, ref),
-                  child: Text('SERVEUR : ${ref.watch(apiProvider).baseUrl}', style: MuText.monoSm),
+                  child: Text('Version $kAppVersion · serveur ${ref.watch(apiProvider).baseUrl}', style: MuText.caption),
                 ),
               ),
             ]),
@@ -94,7 +87,7 @@ class _WelcomeOutfit extends StatelessWidget {
             // Le cadre 9:16 a du vide en haut et en bas : on l'agrandit pour que la tenue remplisse la place.
             child: LayoutBuilder(builder: (_, c) {
               if (c.maxHeight < 180) return const SizedBox.shrink();
-              final h = c.maxHeight * 1.12, size = Size(h * 9 / 16, h);
+              final h = c.maxHeight * 1.14, size = Size(h * 9 / 16, h);
               return Center(
                 child: OverflowBox(
                   maxWidth: size.width, maxHeight: size.height,
@@ -119,17 +112,15 @@ Future<void> showServerDialog(BuildContext context, WidgetRef ref) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: MuColors.s1,
-      shape: const RoundedRectangleBorder(side: BorderSide(color: MuColors.line2)),
-      title: const Text('ADRESSE DU SERVEUR', style: MuText.d3),
+      title: Text('Adresse du serveur', style: MuText.d3),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Émulateur : http://10.0.2.2:3000\nTéléphone : http://<IP du PC>:3000 (même Wi-Fi)', style: MuText.sm),
+        Text('Émulateur : http://10.0.2.2:3000\nTéléphone : http://<IP du PC>:3000 (même Wi-Fi)', style: MuText.sm),
         const SizedBox(height: 12),
         TextField(controller: ctrl, keyboardType: TextInputType.url, style: MuText.body, decoration: const InputDecoration(labelText: 'URL')),
       ]),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('ANNULER', style: MuText.mono)),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text('TESTER ET ENREGISTRER', style: MuText.mono.copyWith(color: MuColors.acc))),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
+        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tester et enregistrer')),
       ],
     ),
   );

@@ -203,14 +203,12 @@ export class SocialService {
     const canSee = await this.access.canSeeProfileContent(viewerId, id, p.isPrivate);
     return {
       user: this.present.user(u, p),
-      profile: { bio: canSee ? p.bio : null, pinnedTitle: p.pinnedTitle, styleDna: canSee ? await this.styleDna(id) : [] },
+      profile: { bio: canSee ? p.bio : null, pinnedTitle: p.pinnedTitle, styleDna: canSee ? await this.outfits.publicStyleDna(id, outfits) : [] },
       stats: { followers: p.followersCount, following: p.followingCount, outfits, rootsStarted, influence: p.influencePublic ? p.influenceScore : null },
       isPrivate: p.isPrivate,
       viewer: { isSelf: viewerId === id, follow: follow ? follow.status.toLowerCase() : 'none', canSeeContent: canSee },
     };
   }
-
-  styleDna(userId: string) { return this.outfits.styleDna(userId); }
 
   byId(viewerId: string | undefined, id: string) { return this.publicProfile(viewerId, id); }
 
